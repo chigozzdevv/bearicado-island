@@ -2,7 +2,16 @@ extends RefCounted
 ## Builds the village envelopes from batched stone, timber and layered slate.
 ## Construction coordinates are in metres. Window and door apertures are cut into the siding.
 
+const Geometry := preload("res://world/geometry.gd")
 const WINTER_PANORAMA := "res://assets/textures/winter-sky.hdr"
+const LODGE_WIDTH := 8.90
+const LODGE_DEPTH := 5.34
+const LODGE_DOOR := Rect2(-1.02, 0.35, 1.42, 2.12)
+const CABIN_WIDTH := [4.56, 4.50, 4.81]
+const CABIN_DEPTH := [2.99, 3.18, 3.31]
+const CABIN_EAVE := [2.52, 2.71, 2.62]
+const CABIN_DOOR := [Rect2(-1.36, 0.22, 1.08, 1.93), Rect2(0.02, 0.24, 1.02, 1.96),
+	Rect2(-1.18, 0.20, 2.02, 2.10)]
 
 const GLAZING := """
 shader_type spatial;
@@ -58,9 +67,11 @@ void fragment() {
 class MeshBatch:
 	var surfaces: Dictionary = {}
 	var materials: Dictionary
+	var mobile: bool
 
-	func _init(palette: Dictionary) -> void:
+	func _init(palette: Dictionary, compact := false) -> void:
 		materials = palette
+		mobile = compact
 
 	func quad(key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3,
 			uv_scale := Vector2.ONE, uv_offset := Vector2.ZERO) -> void:
@@ -99,29 +110,58 @@ class MeshBatch:
 		var axes := Basis(Quaternion(Vector3.UP, course.normalized()))
 		box(Transform3D(axes, (a + b) * 0.5), Vector3.ZERO, Vector3(width.x, course.length(), width.y), key)
 
-	func bake(parent: Node3D) -> void:
+	func mesh() -> ArrayMesh:
 		var shape := ArrayMesh.new()
 		for key in surfaces:
 			var surface: SurfaceTool = surfaces[key]
 			surface.generate_normals()
 			surface.generate_tangents()
-			surface.set_material(materials.get(key, materials["wood"]))
+			if mobile: surface.index()
+			if not materials.is_empty(): surface.set_material(materials.get(key, materials["wood"]))
 			surface.commit(shape)
+			shape.surface_set_name(shape.get_surface_count() - 1, key)
+		return shape
+
+	func bake(parent: Node3D) -> void:
 		var model := MeshInstance3D.new()
 		model.name = "Envelope"
-		model.mesh = shape
+		model.mesh = mesh()
 		parent.add_child(model)
 
 
-static func lodge(parent: Node3D, palette: Dictionary) -> Node3D:
+static func mobile_buildings() -> Dictionary:
+	var meshes := {"lodge": _lodge_mesh(true)}
+	for variant in CABIN_WIDTH.size():
+		var siding := "red_boards" if variant == 1 else "blue_boards"
+		meshes[_cabin_key(variant, siding)] = _cabin_mesh(variant, siding, true)
+	return meshes
+
+
+static func _cabin_key(variant: int, siding: String) -> String:
+	return "cabin/%d/%s" % [variant, siding]
+
+
+static func lodge(parent: Node3D, palette: Dictionary, mobile := OS.has_feature("mobile")) -> Node3D:
 	var house := _node(parent, "Lodge", Vector3(-0.8, 0.0, -5.75))
-	var batch := MeshBatch.new(_building_materials(palette, house.get_world_3d().environment))
-	var width := 8.90
-	var depth := 5.34
+	_envelope(house, Geometry.shape("lodge", _lodge_mesh.bind(mobile)), palette)
+	_collider(house, Vector3(0.0, 1.57, 0.0), Vector3(LODGE_WIDTH, 3.14, LODGE_DEPTH))
+	var porch_front := LODGE_DEPTH * 0.5 + 1.38
+	_collider(house, Vector3(0, 0.188, porch_front - 0.68), Vector3(4.91, 0.412, 1.36))
+	for side in [-1.0, 1.0]:
+		_collider(house, Vector3(side * 2.22, 1.25, porch_front - 0.13), Vector3(0.165, 2.50, 0.165))
+		_collider(house, Vector3(side * 2.22, 0.66, porch_front - 0.69), Vector3(0.105, 0.58, 1.28))
+	_stoop_collision(house, LODGE_DOOR.get_center().x, porch_front + 0.255, 2.02, 0.61, 0.392)
+	return house
+
+
+static func _lodge_mesh(mobile: bool) -> ArrayMesh:
+	var batch := MeshBatch.new({}, mobile)
+	var width := LODGE_WIDTH
+	var depth := LODGE_DEPTH
 	var eave := 3.17
 	var peak := 5.02
 	var front := _facade(0.0, Vector3(0.0, 0.0, depth * 0.5))
-	var doorway := Rect2(-1.02, 0.35, 1.42, 2.12)
+	var doorway := LODGE_DOOR
 	var left := Rect2(-3.80, 1.10, 1.31, 1.22)
 	var right := Rect2(1.54, 1.18, 1.53, 1.13)
 	_foundation(batch, width, depth, 0.36)
@@ -146,31 +186,32 @@ static func lodge(parent: Node3D, palette: Dictionary) -> Node3D:
 	_roof(batch, width * 0.5, depth * 0.5 + 0.47, eave, peak, 0.47, 0.16)
 	_chimney(batch, Vector3(2.14, 4.87, -0.90), 0.76, 1.52)
 	_lodge_porch(batch, depth * 0.5, doorway.get_center().x)
-	batch.bake(house)
-	_collider(house, Vector3(0.0, 1.57, 0.0), Vector3(width, 3.14, depth))
-	var porch_front := depth * 0.5 + 1.38
-	_collider(house, Vector3(0, 0.188, porch_front - 0.68), Vector3(4.91, 0.412, 1.36))
-	for side in [-1.0, 1.0]:
-		_collider(house, Vector3(side * 2.22, 1.25, porch_front - 0.13), Vector3(0.165, 2.50, 0.165))
-		_collider(house, Vector3(side * 2.22, 0.66, porch_front - 0.69), Vector3(0.105, 0.58, 1.28))
-	_stoop_collision(house, doorway.get_center().x, porch_front + 0.255, 2.02, 0.61, 0.392)
-	return house
+	return batch.mesh()
 
 
 static func cabin(parent: Node3D, label: String, at: Vector3, yaw: float, siding: String,
-		size: float, palette: Dictionary) -> Node3D:
+		size: float, palette: Dictionary, mobile := OS.has_feature("mobile")) -> Node3D:
 	var house := _node(parent, label, at)
 	house.rotation.y = yaw
 	house.scale = Vector3.ONE * size
-	var batch := MeshBatch.new(_building_materials(palette, house.get_world_3d().environment))
 	var variant := 0 if label == "NetMenders" else (1 if label == "Watchkeepers" else 2)
-	var width: float = [4.56, 4.50, 4.81][variant]
-	var depth: float = [2.99, 3.18, 3.31][variant]
-	var eave: float = [2.52, 2.71, 2.62][variant]
+	_envelope(house, Geometry.shape(_cabin_key(variant, siding), _cabin_mesh.bind(variant, siding, mobile)), palette)
+	var depth: float = CABIN_DEPTH[variant]
+	var eave: float = CABIN_EAVE[variant]
+	var doorway: Rect2 = CABIN_DOOR[variant]
+	_collider(house, Vector3(0.0, eave * 0.49, 0.0), Vector3(CABIN_WIDTH[variant], eave, depth))
+	_stoop_collision(house, doorway.get_center().x, depth * 0.5 + 0.25, doorway.size.x, 0.56, doorway.position.y)
+	return house
+
+
+static func _cabin_mesh(variant: int, siding: String, mobile: bool) -> ArrayMesh:
+	var batch := MeshBatch.new({}, mobile)
+	var width: float = CABIN_WIDTH[variant]
+	var depth: float = CABIN_DEPTH[variant]
+	var eave: float = CABIN_EAVE[variant]
 	var peak: float = [3.62, 4.17, 3.63][variant]
 	var front := _facade(0.0, Vector3(0.0, 0.0, depth * 0.5))
-	var doorway: Rect2 = [Rect2(-1.36, 0.22, 1.08, 1.93), Rect2(0.02, 0.24, 1.02, 1.96),
-		Rect2(-1.18, 0.20, 2.02, 2.10)][variant]
+	var doorway: Rect2 = CABIN_DOOR[variant]
 	var opening: Rect2 = [Rect2(0.43, 0.95, 1.21, 1.05), Rect2(-1.61, 1.09, 1.14, 1.11),
 		Rect2(1.10, 1.12, 0.58, 0.81)][variant]
 	var board_batten := variant != 0
@@ -194,14 +235,21 @@ static func cabin(parent: Node3D, label: String, at: Vector3, yaw: float, siding
 	if variant != 2:
 		_chimney(batch, Vector3(0.90 if variant == 1 else -1.05, peak - 0.18, -0.66), 0.52, 0.93)
 	_stoop(batch, doorway.get_center().x, depth * 0.5, doorway.size.x + 0.22, doorway.position.y)
-	batch.bake(house)
-	_collider(house, Vector3(0.0, eave * 0.49, 0.0), Vector3(width, eave, depth))
-	_stoop_collision(house, doorway.get_center().x, depth * 0.5 + 0.25, doorway.size.x, 0.56, doorway.position.y)
-	return house
+	return batch.mesh()
 
 
-static func _building_materials(palette: Dictionary, environment: Environment) -> Dictionary:
-	var result := palette.duplicate()
+static func _envelope(house: Node3D, mesh: ArrayMesh, palette: Dictionary) -> void:
+	if not palette.has("pane"):
+		_add_glazing(palette, house.get_world_3d().environment)
+	var model := MeshInstance3D.new()
+	model.name = "Envelope"
+	model.mesh = mesh
+	for index in mesh.get_surface_count():
+		model.set_surface_override_material(index, palette[mesh.surface_get_name(index)])
+	house.add_child(model)
+
+
+static func _add_glazing(palette: Dictionary, environment: Environment) -> void:
 	var shader := Shader.new()
 	shader.code = GLAZING
 	var reflection: Texture2D
@@ -211,9 +259,8 @@ static func _building_materials(palette: Dictionary, environment: Environment) -
 		yaw = environment.sky_rotation.y
 	else:
 		reflection = load("res://assets/textures/watch-sky.jpg" if OS.has_feature("mobile") else WINTER_PANORAMA) as Texture2D
-	result["pane"] = _pane(shader, reflection, yaw, 0.86, 1.0)
-	result["pane_dim"] = _pane(shader, reflection, yaw, 0.24, 0.0)
-	return result
+	palette["pane"] = _pane(shader, reflection, yaw, 0.86, 1.0)
+	palette["pane_dim"] = _pane(shader, reflection, yaw, 0.24, 0.0)
 
 
 static func _pane(shader: Shader, reflection: Texture2D, yaw: float, glow: float, drapes: float) -> ShaderMaterial:
@@ -526,7 +573,7 @@ static func _roof(b: MeshBatch, half_span: float, depth: float, wall_top: float,
 ## Wind scours the exposed fascia but builds a rounded lip above it. Drips
 ## collect at the low points. All facets go into the existing envelope batch.
 static func _cornice(b: MeshBatch, a: Vector3, end: Vector3, out: Vector3, phase: float, height: float) -> void:
-	var steps := ceili(a.distance_to(end)/(0.31 if OS.has_feature("mobile") else 0.19))
+	var steps := ceili(a.distance_to(end)/(0.31 if b.mobile else 0.19))
 	var previous: Array[Vector3] = []
 	for i in steps+1:
 		var u := float(i)/steps

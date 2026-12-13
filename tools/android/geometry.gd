@@ -1,6 +1,7 @@
 extends SceneTree
 ## Prepare fixed surfaces and joint meshes for the Android package.
 const Geometry := preload("res://world/geometry.gd")
+const Architecture := preload("res://outpost/architecture.gd")
 const Landscape := preload("res://outpost/landscape.gd")
 const Coast := preload("res://outpost/skerries.gd")
 const Sculpture := preload("res://characters/visuals/mesh.gd")
@@ -22,6 +23,8 @@ func build() -> void:
 			return
 	var coast := Coast.new()
 	var meshes := patterns.duplicate()
+	var buildings := Architecture.mobile_buildings()
+	meshes.merge(buildings)
 	meshes.merge({
 		"shelf": Landscape.island(), "rim": Landscape.bluffs(),
 		"ice": Landscape.shoreline_ice(), "channel": Landscape.river(),
@@ -42,6 +45,11 @@ func build() -> void:
 			push_error("Changed surface at " + str(key))
 			quit(1)
 			return
+	for key in buildings:
+		if not same_envelope(buildings[key], library[key]):
+			push_error("Changed building surfaces for " + key)
+			quit(1)
+			return
 	for key: String in CAST:
 		var loaded := geometry(outfit(key))
 		var original: Dictionary = patterns[key]
@@ -55,6 +63,15 @@ func build() -> void:
 				quit(1)
 				return
 	quit()
+
+
+func same_envelope(source: ArrayMesh, baked: ArrayMesh) -> bool:
+	if source.get_surface_count() != baked.get_surface_count(): return false
+	for i in source.get_surface_count():
+		var slot := baked.surface_get_name(i)
+		if slot.is_empty() or slot != source.surface_get_name(i) or baked.surface_get_material(i): return false
+		if baked.surface_get_array_index_len(i) != source.surface_get_array_index_len(i): return false
+	return true
 
 
 func outfit(key: String) -> Node3D:

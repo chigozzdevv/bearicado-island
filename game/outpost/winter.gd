@@ -427,7 +427,7 @@ func _drift_point(angle: float, radius: float) -> Vector3:
 
 
 func _build_lodge() -> void:
-	var lodge := Architecture.lodge(self, _materials)
+	var lodge := Architecture.lodge(self, _materials, _mobile)
 	_lantern(lodge, Vector3(1.12, 2.26, 2.84))
 	_lantern(lodge, Vector3(-1.79, 2.16, 2.84))
 	_chimney_smoke(lodge, Vector3(2.14, 5.72, -0.90))
@@ -1240,7 +1240,7 @@ func _build_village() -> void:
 
 
 func _cabin(parent: Node3D, label: String, at: Vector3, yaw: float, siding: String, size: float) -> void:
-	Architecture.cabin(parent, label, at, yaw, siding, size, _materials)
+	Architecture.cabin(parent, label, at, yaw, siding, size, _materials, _mobile)
 
 
 func _watchtower(parent: Node3D, at: Vector3) -> void:

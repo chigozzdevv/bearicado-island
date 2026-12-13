@@ -30,6 +30,10 @@ func apply(view: Viewport, phone: bool, mode: int) -> void:
 		# Bound catch-up work after a stall without changing the 60 Hz simulation.
 		Engine.max_physics_steps_per_frame = 4 if mode == 0 else 8
 	_viewport = view
+	if phone and view is Window:
+		var output := DisplayServer.window_get_size()
+		var compact := mode==0 and mini(output.x,output.y)>720
+		view.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if compact else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_width = PHONE_WIDTHS[mode]
 	_span = 0.0
 	_frames = 0
@@ -46,6 +50,10 @@ func resize() -> void:
 		_viewport.scaling_3d_scale = [0.70,0.85,1.0][current]
 		return
 	var size := DisplayServer.window_get_size()
+	# The HUD is composited at the design resolution on high-density phones.
+	# Scale the world relative to that render target, avoiding a second reduction.
+	if _viewport is Window and _viewport.content_scale_mode==Window.CONTENT_SCALE_MODE_VIEWPORT:
+		size = Vector2i(_viewport.get_visible_rect().size)
 	_viewport.scaling_3d_scale = scale_for(_width, maxi(size.x,size.y))
 
 
@@ -54,7 +62,7 @@ static func scale_for(width: int, screen: int) -> float:
 
 
 func sample(delta: float) -> void:
-	# Keep the interface native. Change only the scene after sustained slow frames.
+	# Keep the interface stable. Change only the scene after sustained slow frames.
 	if not _phone or current!=0 or delta<=0.0: return
 	_span += minf(delta,0.1)
 	_frames += 1
