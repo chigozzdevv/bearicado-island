@@ -170,7 +170,7 @@ func _ready() -> void:
 		"traps":
 			_make_field_glasses(sculpt)
 	sculpt.bake(self)
-	var overcoat: ShaderMaterial = _body.get_node("Mesh").mesh.surface_get_material(0)
+	var overcoat: ShaderMaterial = _body.get_node("Mesh").get_active_material(0)
 	overcoat.set_shader_parameter("winter_finish", true)
 	var plaits := _head.get_node_or_null("Plaits/Mesh") as MeshInstance3D
 	if plaits:

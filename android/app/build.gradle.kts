@@ -106,7 +106,7 @@ val geometry = layout.buildDirectory.file("godot/geometry.res")
 val prepareGeometry by tasks.registering(Exec::class) {
     dependsOn(packGame)
     val script = rootProject.file("../tools/android/geometry.gd")
-    inputs.files(gameArchive, script)
+    inputs.files(gameArchive, script, script.resolveSibling("wardrobe.gd"))
     outputs.file(geometry)
     workingDir(godotProject)
     doFirst {

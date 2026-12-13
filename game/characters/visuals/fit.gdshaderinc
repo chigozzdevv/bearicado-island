@@ -32,6 +32,12 @@ vec2 hem_ease(float y) {
 }
 
 void vertex() {
+#ifdef BAKED_WARDROBE
+	if (fabric_row >= 0 && COLOR.a < 0.5) {
+		ivec2 slot = ivec2(round(COLOR.rg * 255.0));
+		COLOR = texelFetch(swatches, slot + ivec2(0, fabric_row), 0);
+	}
+#endif
 	garment_position = VERTEX;
 	garment_normal = NORMAL;
 	if (plaits) {

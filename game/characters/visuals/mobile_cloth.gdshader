@@ -2,6 +2,9 @@ shader_type spatial;
 render_mode diffuse_lambert, vertex_lighting, specular_disabled;
 
 uniform sampler2D fiber_map : repeat_enable, filter_linear_mipmap;
+#define BAKED_WARDROBE
+uniform sampler2D swatches : repeat_disable, filter_nearest;
+uniform int fabric_row = -1;
 #include "res://characters/visuals/fit.gdshaderinc"
 
 void fragment() {

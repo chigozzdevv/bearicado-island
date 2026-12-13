@@ -7,22 +7,36 @@ const Coast := preload("res://outpost/skerries.gd")
 const Sculpture := preload("res://characters/visuals/mesh.gd")
 const Crew := preload("res://characters/visuals/crew.gd")
 const Hands := preload("res://characters/defender/hands.gd")
-const CAST := ["runner/Edda", "traps/Liv", "wall/", "runner/Mara", "sleeves"]
+const Cast := preload("res://characters/visuals/cast.gd")
+
+const Wardrobe := preload("wardrobe.gd")
 
 func _initialize() -> void:
 	build.call_deferred()
 
 
 func build() -> void:
+	var outfits := ["traps/Liv", "traps/Tova", "wall/", "sleeves"]
+	# Any resident can be reassigned to the barricade or a supply run.
+	for resident: String in Cast.PEOPLE:
+		outfits.append("wall/" + resident)
+		outfits.append("runner/" + resident)
 	var patterns := {}
-	for key: String in CAST:
+	var wardrobe := Wardrobe.new()
+	for key: String in outfits:
 		patterns[key] = geometry(outfit(key), true)
 		if patterns[key].is_empty():
 			push_error("Missing clothing for " + key)
 			quit(1)
 			return
+	var fabric := wardrobe.pack(patterns)
+	if fabric.is_empty():
+		push_error("Could not encode the cast's clothing")
+		quit(1)
+		return
 	var coast := Coast.new()
 	var meshes := patterns.duplicate()
+	meshes.merge(fabric)
 	var buildings := Architecture.mobile_buildings()
 	meshes.merge(buildings)
 	meshes.merge({
@@ -40,6 +54,10 @@ func build() -> void:
 		return
 	var library: Dictionary = load(file).get_meta("meshes")
 	root.set_meta(Geometry.CACHE, library)
+	if not wardrobe.matches(library):
+		push_error("Changed clothing colors")
+		quit(1)
+		return
 	for key in meshes:
 		if meshes[key] is ArrayMesh and not meshes[key].get_aabb().is_equal_approx(library[key].get_aabb()):
 			push_error("Changed surface at " + str(key))
@@ -50,7 +68,7 @@ func build() -> void:
 			push_error("Changed building surfaces for " + key)
 			quit(1)
 			return
-	for key: String in CAST:
+	for key: String in outfits:
 		var loaded := geometry(outfit(key))
 		var original: Dictionary = patterns[key]
 		if loaded.size() != original.size():
@@ -82,7 +100,7 @@ func outfit(key: String) -> Node3D:
 	return person
 
 
-func geometry(actor: Node3D, simplify := false) -> Dictionary:
+func geometry(actor: Node3D, strip_materials := false) -> Dictionary:
 	root.add_child(actor)
 	var meshes := {}
 	for part: MeshInstance3D in actor.find_children("Mesh", "MeshInstance3D", true, false):
@@ -95,15 +113,7 @@ func geometry(actor: Node3D, simplify := false) -> Dictionary:
 			push_error("Unstable joint path " + str(path))
 			actor.free()
 			return {}
-		mesh.surface_set_material(0, null)
-		meshes[path] = with_lods(mesh) if simplify else mesh
+		if strip_materials: mesh.surface_set_material(0, null)
+		meshes[path] = mesh
 	actor.free()
 	return meshes
-
-
-func with_lods(mesh: ArrayMesh) -> ArrayMesh:
-	if mesh.surface_get_array_index_len(0) < 900: return mesh
-	var importer := ImporterMesh.new()
-	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(0))
-	importer.generate_lods(60.0, 25.0, [])
-	return importer.get_mesh() if importer.get_surface_lod_count(0) else mesh

@@ -28,6 +28,7 @@ class Batch:
 const Geometry := preload("res://world/geometry.gd")
 
 var _pattern: Dictionary
+var _dyed := false
 var prepared: bool:
 	get: return not _pattern.is_empty()
 var _parts: Dictionary = {}
@@ -45,6 +46,14 @@ func _init(textured: bool = false, pattern := "") -> void:
 		var clothing := ShaderMaterial.new()
 		clothing.shader = preload("res://characters/visuals/mobile_cloth.gdshader") if OS.has_feature("mobile") else GARMENT
 		clothing.set_shader_parameter("fiber_map", WEAVE)
+		if prepared and OS.has_feature("mobile"):
+			var library := Geometry.library()
+			if library.has("dyes") and library.dyes.has(pattern):
+				if not library.has("swatches"):
+					library.swatches = ImageTexture.create_from_image(library.fabric)
+				clothing.set_shader_parameter("swatches",library.swatches)
+				clothing.set_shader_parameter("fabric_row",library.dyes[pattern])
+				_dyed = true
 		_cloth = clothing
 	else:
 		var matte := StandardMaterial3D.new()
@@ -202,9 +211,11 @@ func bake(root: Node3D = null) -> void:
 
 
 func _mount(parent: Node3D, art: ArrayMesh) -> void:
-	if art.surface_get_material(0) == null:
-		art.surface_set_material(0, _cloth)
 	var display := MeshInstance3D.new()
+	if _dyed:
+		display.material_override = _cloth
+	elif art.surface_get_material(0) == null:
+		art.surface_set_material(0, _cloth)
 	display.name = "Mesh"
 	display.mesh = art
 	parent.add_child(display)
