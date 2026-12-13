@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bearicado Island · Wallet</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 10% 0,#234356,#0b1821 66%);color:#f1f3e9;min-height:100vh;display:grid;place-items:center;margin:0;font:17px/1.45 system-ui}
+main{max-width:32em;padding:2em}small{letter-spacing:.14em;color:#8addcd;font-weight:700}h1{font:2.65em/1 Georgia;margin:1em 0 .25em}
+strong,a{color:#f1ba70}p{color:#c9d8d9}button{font:inherit;font-weight:700;padding:1em 1.4em;width:100%;background:#f1ba70;color:#102029;border:0;border-radius:7px;cursor:pointer}button:disabled{opacity:.6}
+#wallet{font:14px monospace;overflow-wrap:anywhere}#status{min-height:3em}
+</style>
+<main>
+<small>BEARICADO ISLAND &nbsp; / &nbsp; {{net}}</small>
+<h1>{{title}}</h1>
+<strong>{{caption}}</strong>
+<p>{{details}}</p>
+<p id="wallet"></p>
+<button>Connect wallet</button>
+<p id="status" role="status"></p>
+<a hidden target="_blank" rel="noreferrer">View deed in Solana Explorer ↗</a>
+</main>
+<script id="parcel" type="application/json">{{parcel}}</script>
+<script src="{{path}}/claim.js"></script>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "bearicado-claims",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node templates.js && esbuild browser.js --bundle --platform=browser --inject:./buffer.js --define:process.env.NODE_ENV=\\\"production\\\" --minify --legal-comments=inline --outfile=../../game/platform/claim.js"
+  },
+  "dependencies": {
+    "@solana/spl-token": "0.4.14",
+    "@solana/spl-token-metadata": "0.1.6",
+    "@solana/web3.js": "1.98.4",
+    "buffer": "6.0.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  }
+}
