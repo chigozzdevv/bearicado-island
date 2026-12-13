@@ -1,0 +1,747 @@
+extends Node3D
+## Night encounter controller. Movement, line of sight and strikes use the live island's physics world.
+signal damaged_player(amount:int)
+signal knockback(impulse: Vector3)
+signal struck_post(post:String,amount:int)
+signal defeated(id:int,kind:String)
+signal warned(at:Vector3)
+signal injured_crew(post:String)
+signal hit(at:Vector3,kind:String,remaining_hp:int)
+signal confirmed(at: Vector3, remaining: float)
+signal landed(at: Vector3, mass: float)
+signal skidded(at: Vector3, blocked: bool)
+const TELL := 0.94
+const RUN_SPEED := 10.2
+var _voice_wait := 0.0
+signal paw_step(at:Vector3,weight:float,ice:bool)
+var _step_wait := 0.0
+signal trapped(at: Vector3)
+var river_traps := 0
+var hunt := false
+var freeze := ""
+var route_name := ""
+const WorkSite := preload("res://raids/sites/site.gd")
+var worksite: WorkSite
+const Paths := preload("res://raids/night/pack/paths.gd")
+var paths: Paths
+const LANES := {
+	"pine": [Vector3(-25,0.06,-5.7),Vector3(-13.3,0.08,-15.2),Vector3(-24,0.12,1.5),Vector3(-11.5,0.07,-10.3)],
+	"cove": [Vector3(23.8,0.09,-19.8),Vector3(13.8,0.06,-12.2),Vector3(15.4,0.08,-2.4),Vector3(30.7,0.06,-3.1)],
+	"flats": [Vector3(-2.8,0.05,19.9),Vector3(10.9,0.05,15.6),Vector3(-0.8,0.08,29.7),Vector3(13.7,0.09,27.2)],
+	"wharf": [Vector3(-24.5,0.04,-2.8),Vector3(-20.68,0.05,14.52),Vector3(-28,0.05,0.7),Vector3(-26,0.08,14)],
+	"harbour": [Vector3(-24,0.04,17.9),Vector3(-12.0,0.08,25.2),Vector3(-22,0.08,10.9),Vector3(-6.3,0.04,18.42)],
+	"pass": [Vector3(-2.9,0.04,-24.5),Vector3(4,0.06,-14.35),Vector3(-17.6,0.05,-16.7),Vector3(-11,0.06,-12)]
+}
+var convoy: Node3D
+var escort: Node3D
+var delivery_safe := false
+var _rush := 0
+const Bear:=preload("res://raids/night/pack/ursid.gd")
+const WARNING:=.80
+const BARRIER_ATTACKS := {
+	"cub": {"force": 8, "windup": 0.80, "recovery": 1.26, "speed": 1.66},
+	"grizzly": {"force": 27, "windup": 0.91, "recovery": 1.72, "speed": 2.25},
+	"old_red": {"force": 47, "windup": 1.14, "recovery": 2.04, "speed": 2.65},
+}
+const MAX_PACK:=8
+const FACING:={"gate":Vector3.BACK,"river":Vector3.RIGHT}
+var bears:Array[Bear]=[]
+var _posts:Dictionary={"gate":Vector3(0,0,10.05),"river":Vector3(12.6,.1,2.03)}
+var _starts:Dictionary={"gate":Vector3(0,0,25),"river":Vector3(24,0,2)}
+var _store:=Vector3.ZERO
+var _crew:Dictionary={}
+var _crew_cleared:Dictionary={}
+var _absent := {}
+var _old_scars:=0
+var _next_id:=0
+var _crowd_time:=0.0
+var _voice:Array[AudioStreamPlayer3D]=[]
+var _voice_index:=0
+var _warm_time:=0.0
+
+func _ready() -> void:
+	for i in 4:
+		var voice:=AudioStreamPlayer3D.new()
+		voice.stream=preload("res://assets/audio/bear.wav")
+		voice.unit_size=6.8
+		voice.max_distance=44
+		voice.max_db=-2
+		add_child(voice)
+		_voice.append(voice)
+
+func configure(posts:Dictionary,entry:Dictionary,store:Vector3) -> void:
+	_posts=posts.duplicate()
+	_starts=entry.duplicate()
+	_store=store
+	_crew={"gate":_post("gate")-Vector3.BACK*2.55,"river":_post("river")-Vector3.RIGHT*2.3}
+	clear()
+	set_process(true)
+
+func _new_bear() -> Bear:
+	var b:=Bear.new()
+	bears.append(b)
+	b.landed.connect(landed.emit)
+	add_child(b)
+	return b
+
+func _process(delta:float) -> void:
+	# Pay for one rig at a time while the bell counts in, before the rush needs eight in one frame.
+	if bears.size()>=MAX_PACK + 2:
+		set_process(false)
+		return
+	_warm_time-=delta
+	if _warm_time<=0:
+		_warm_time=.13
+		_new_bear()
+
+func set_crew(post:String,at:Vector3) -> void:
+	_crew[post]=at
+	_absent.erase(post)
+
+func clear_crew(post: String) -> void:
+	_absent[post] = true
+	_crew_cleared[post] = true
+
+func set_audio_bus(bus:StringName) -> void:
+	for voice in _voice:voice.bus=bus
+
+func set_old_red_scars(count:int) -> void: _old_scars=clampi(count,0,3)
+
+func _post(side:String) -> Vector3:
+	return _posts.get(side,Vector3.ZERO)
+
+func clear() -> void:
+	for b in bears:b.reset()
+	_crew_cleared.clear()
+	_absent.clear()
+	for v in _voice:v.stop()
+
+func alive() -> int:
+	var n:=0
+	for b in bears:
+		if b.hp>0:n+=1
+	return n
+
+func alive_at(post:String) -> int:
+	var n:=0
+	for b in bears:
+		if b.hp>0 and b.post==post:n+=1
+	return n
+
+func positions() -> Array[Vector3]:
+	var points:Array[Vector3]=[]
+	for b in bears:
+		if b.hp>0:points.append(b.global_position)
+	return points
+
+func spawn_wave(sides:Array[String],kinds:Array[String]) -> void:
+	if alive()==0:
+		_crew_cleared = _absent.duplicate()
+		_rush += 1
+	for i in mini(sides.size(),kinds.size()):
+		if sides[i] not in ["gate","river"] or kinds[i] not in ["cub","grizzly","old_red"]:continue
+		var b:Bear
+		for pooled in bears:
+			if pooled.state == "out":
+				b=pooled
+				break
+		if not b and bears.size() < MAX_PACK + 2:
+			b = _new_bear()
+		if not b:
+			for pooled in bears:
+				if pooled.state == "fallen" and (b == null or pooled.left < b.left):
+					b = pooled
+		if not b:
+			break
+		var front:=sides[i]
+		var slot:=alive_at(front)
+		var outward:Vector3=FACING[front]
+		var tangent:=outward.cross(Vector3.UP)
+		var origin:Vector3=_starts.get(front,_post(front)+outward*14.)
+		var lane:float=[0.,-1.72,1.72,-3.22,3.22,-1.04,1.04,0.0][slot%8]
+		var rank:float=[0.,1.38,1.38,2.1,2.1,4.2,4.2,6.55][slot%8]
+		if front=="river":
+			lane*=.78
+			rank+=.25
+		_next_id+=1
+		b.deploy(_next_id,kinds[i],front,slot,origin+tangent*lane+outward*rank,-outward,_old_scars)
+		if not hunt and front == "river" and freeze in ["frost","red","storm"] and slot > 0:
+			# Animals use the ice above and below the bridge, closing on the
+			# river barricade from the bank instead of sharing one runway.
+			var flank := -1.0 if (slot + _rush) % 2 == 0 else 1.0
+			var width := 8.0 if freeze == "storm" else (5.6 if freeze == "red" else 3.8)
+			var lane_z := 2.03 + flank * width
+			b.global_position = Vector3(20.4 + rank, 0.05, lane_z)
+			b.assignment = "ice"
+			b.route.assign([Vector3(15.5,0.05,2.03 + flank * width*0.65),Vector3(14.75,0.05,2.03+flank*1.04)])
+			b.face(b.route.front()-b.global_position,TAU)
+		elif not route_name.is_empty():
+			_trail_route(b)
+		elif convoy:
+			_crossing_route(b)
+		elif hunt and b.kind == "cub":
+			b.route.assign([origin + Vector3(4.2 * b.sway_side, 0, -3.0)])
+		b.pelt.eyeshine = not hunt
+		b.pelt.exposure(freeze)
+	_crowd_time=0
+
+func _trail_route(b: Bear) -> void:
+	# Approach from different edges of the actual clearing. The player can flank the first group.
+	var points := [Vector3(-20,0.07,14),Vector3(3,0.07,27),Vector3(-17,0.07,28),Vector3(9,0.07,14)]
+	if worksite:
+		# Avoid emerging on the keeper or stacking two waves on one spot.
+		var lanes: Array = LANES[route_name]
+		var camera := get_viewport().get_camera_3d()
+		var best_distance := -1.0
+		for n in lanes.size():
+			var source: Vector3 = lanes[(b.id + _rush + n) % lanes.size()]
+			var distance := minf(9,source.distance_to(camera.global_position)) if camera else 9.0
+			for other in bears:
+				if other!=b and other.hp>0:
+					distance = minf(distance,source.distance_to(other.global_position)*2.4)
+			# A lead runner cuts across the job in the player's view. A
+			# freeze opens the far side to the next runner in the group.
+			if camera and distance>6.4:
+				var alignment := (-camera.global_basis.z).dot(camera.global_position.direction_to(source))
+				if b.id==1 or b.slot==0: distance+=2.7*alignment
+				elif freeze in ["red","storm"]: distance-=1.7*alignment
+			if distance>best_distance:
+				best_distance=distance
+				b.global_position=source
+		# Work changes how each pack splits. The largest animal still
+		# challenges the keeper while others can divert to an exposed load.
+		var raider := b.id%3==1
+		match route_name:
+			"pine": raider = b.global_position.z < -9.0
+			"cove":
+				b.ice_run = true
+				raider = b.kind=="cub" or b.global_position.x>27.0
+			"pass": raider = b.kind=="grizzly" and b.id%2==1
+			"flats": raider = b.global_position.z>24
+			"wharf": raider = b.global_position.z<2.0
+		if paths: b.global_position=paths.spawn(b.global_position)
+		if freeze in ["frost","red","storm"] and b.kind=="cub": raider=true
+		if b.kind!="old_red" and (raider or b.id==1): b.assignment="raider"
+		if b.id%3==0 and b.kind!="old_red": b.assignment="pursue"
+		b.face(worksite.objective-b.global_position,TAU)
+		return
+	if route_name == "winch":
+		points = [Vector3(22,0.07,-20),Vector3(26,0.07,-3),Vector3(13,0.07,-20),Vector3(15,0.07,0)]
+	elif route_name == "last":
+		points = [Vector3(-16,0.07,21),Vector3(11,0.07,26),Vector3(-4,0.07,28),Vector3(14,0.07,14)]
+	elif route_name == "pass":
+		points = [Vector3(-2.9,0.04,-24.5),Vector3(4,0.06,-14.35),Vector3(-17.6,0.05,-16.7),Vector3(-11,0.06,-12)]
+	elif route_name == "harbour":
+		points = [Vector3(-24,0.04,23.9),Vector3(-13.1,0.05,26.0),Vector3(-22,0.08,11.8),Vector3(-8.1,0.04,12.9)]
+	elif route_name == "ridge":
+		points = [Vector3(-15,0.04,13.8),Vector3(5,0.04,22),Vector3(-8,0.04,29),Vector3(4,0.05,13)]
+	elif route_name == "river":
+		points = [Vector3(26,0.04,-9),Vector3(15.3,0.04,9),Vector3(17.8,0.05,-10),Vector3(31,0.05,2.5)]
+	# Runners on the frozen routes cut across the rescue instead of
+	# following the keeper around the perimeter.
+	if route_name in ["winch","guide"] and b.kind=="cub" and freeze in ["frost","red","storm"]:
+		b.assignment="intercept"
+	var i := posmod(b.id + _rush, points.size())
+	b.global_position = points[i]
+	if route_name == "last" and i == 1:
+		b.route.assign([Vector3(4,0.07,19)])
+	elif route_name == "last" and i == 0:
+		b.route.assign([Vector3(-5,0.07,18)])
+	var center: Vector3 = {"winch":Vector3(15,0,-9), "pass":Vector3(-7.2,0,-16.2), "river":Vector3(18,0,2), "harbour":Vector3(-16,0,17)}.get(route_name, Vector3(-6,0,17))
+	b.face(center-b.global_position,TAU)
+
+
+func _crossing_route(b: Bear) -> void:
+	if b.id==1 and freeze in ["frost","red","storm"]:
+		# The exposed ice gives the first bear a shortcut in front of the convoy.
+		b.assignment="sled"
+		b.ice_run=true
+		b.global_position=Vector3(20.3,0.06,-14.3)
+		b.route.assign([Vector3(21.4,0.04,-9.65)])
+	elif b.kind == "cub" and not delivery_safe:
+		b.assignment = "sled"
+		if b.slot % 2 == 0:
+			b.global_position = Vector3(14.9, 0.05, -17.1)
+			b.route.assign([Vector3(16.8, 0.04, -9.7)])
+		else:
+			b.global_position = Vector3(28.5, 0.05, -9.4)
+			b.route.assign([Vector3(25.1, 0.04, -7.4)])
+	elif b.kind == "grizzly" and (b.slot == 0 or _rush == 2 and b.slot == 1):
+		b.assignment = "bridge"
+		b.global_position = Vector3(30.2, 0.05, 2.02)
+		b.route.assign([Vector3(21.6, 0.18, 2.03), Vector3(15.4, 0.18, 2.03)])
+	else:
+		b.assignment = "pursue"
+		b.global_position = Vector3(18.5 + b.slot * 1.6, 0.05, 12.0 + b.slot)
+		if b.kind == "cub":
+			b.route.assign([Vector3(13.8, 0.05, 6.5)])
+	b.face((b.route.front() if not b.route.is_empty() else Vector3(19, 0, 0)) - b.global_position, TAU)
+
+
+func _follow_route(b: Bear, delta: float) -> bool:
+	while not b.route.is_empty() and b.global_position.distance_to(b.route[0]) < 1.1:
+		b.route.pop_front()
+	if b.route.is_empty():
+		return false
+	b.travel_to(b.route[0], b.pace, delta)
+	return true
+
+
+func _pursue(b: Bear, player: Node3D, delta: float) -> void:
+	# Runners peel away on opposite arcs in open snow. Keep the last few
+	# metres straight so the direction of the committed attack stays readable.
+	var goal := player.global_position
+	if b.kind == "cub" and not b.crossed:
+		var line := goal - b.global_position
+		var gap := line.length()
+		if gap > 4.25 and gap < 14.0:
+			var side := line.cross(Vector3.UP).normalized() * (-1.0 if b.id % 2 else 1.0)
+			var arc := sin(PI * (gap - 4.25) / 9.75) * 3.6
+			if _visible_line(b.global_position + Vector3.UP * 0.6, goal + Vector3.UP * 0.6 + side * arc):
+				goal += side * arc
+	if paths: goal=paths.waypoint(b,goal,delta)
+	b.travel_to(goal, b.pace, delta)
+
+func _crossing_approach(b: Bear, delta: float, player: Node3D, opened: Dictionary) -> void:
+	var bridge := b.assignment == "bridge" and not _open(opened, "river")
+	var cargo := b.assignment == "sled" and not delivery_safe
+	if not bridge and not cargo and b.assignment != "pursue":
+		b.route.clear()
+		b.assignment = "pursue"
+	# A raider can be intercepted at close range, but never drawn across the map.
+	var reach := 2.35 if bridge or cargo else (5.6 if b.kind == "old_red" else 3.85)
+	if _can_swipe(b, player, reach):
+		_attack(b, "player", player.global_position)
+		return
+	if _follow_route(b, delta):
+		return
+	if bridge:
+		var post := _post("river")
+		if b.global_position.distance_to(post) < 2.23:
+			_attack(b, "post", post)
+		else:
+			b.travel_to(post, b.pace, delta)
+	elif cargo:
+		var goal := convoy.global_position
+		goal.x += clampf(b.global_position.x - goal.x, -1.18, 1.18)
+		if b.global_position.distance_to(goal) < 1.92:
+			_attack(b, "sled", goal)
+		else:
+			b.travel_to(goal, b.pace, delta)
+	else:
+		_pursue(b, player, delta)
+
+
+func _open(opened:Dictionary,side:String) -> bool: return bool(opened.get(side,false))
+
+func _front_stance(b:Bear,behind:float) -> Vector3:
+	var normal:Vector3=FACING[b.post]
+	var spread:=1.0 if b.post=="gate" else .68
+	var lane:float=[0.,-.92,.92,-1.42,1.42,-.5,.5,0.][b.slot%8]
+	return _post(b.post)+normal*behind+normal.cross(Vector3.UP)*(lane*spread)
+
+func _visible_line(a:Vector3,b:Vector3,allow:String="",person:Node3D=null) -> bool:
+	if a.distance_squared_to(b)<.01:return true
+	var ray:=PhysicsRayQueryParameters3D.create(a,b,1|4)
+	var obstacle:=get_world_3d().direct_space_state.intersect_ray(ray)
+	if obstacle.is_empty():return true
+	# A villager's own body ends the sightline. Other bodies and walls still block it.
+	if person and person.is_ancestor_of(obstacle.collider): return true
+	return allow!="" and obstacle.collider.get_meta("night_post","")==allow
+
+func _can_swipe(b:Bear,player:Node3D,reach:float) -> bool:
+	var at:=player.global_position
+	var origin:=b.global_position+Vector3.UP*.91*b.size
+	return b.global_position.distance_squared_to(at)<reach*reach and _visible_line(origin,at+Vector3.UP*.84)
+
+func _attack(b:Bear,what:String,at:Vector3) -> void:
+	b.target=what
+	b.committed=at
+	var diff:=at-b.global_position
+	diff.y=0
+	b.aim=diff.normalized() if diff.length_squared()>.002 else -b.global_basis.z
+	b.stop()
+	b.state="warn"
+	var side := b.aim.dot(b.global_basis.x)
+	b.pelt.striking_paw = (1-b.pelt.striking_paw) if absf(side)<.13 else int(side>0)
+	b.left = _attack_warning(b)
+	b.pelt.set_pose("windup",.01)
+	warned.emit(b.global_position)
+	if _voice_wait > 0 and b.kind != "old_red": return
+	if not _voice.is_empty() and DisplayServer.get_name()!="headless":
+		_voice_wait = 0.115
+		var voice:=_voice[_voice_index]
+		_voice_index=(_voice_index+1)%_voice.size()
+		voice.global_position=b.global_position+Vector3.UP*b.size
+		voice.pitch_scale=(1.17 if b.kind=="cub" else (.77 if b.kind=="old_red" else .96))+float(b.slot%3)*.025
+		voice.max_db = -5 if b.kind == "old_red" else -7
+		voice.volume_db=-4.5 if b.kind=="old_red" else -7.5
+		voice.stream = preload("res://outpost/soundscape.gd").select("bear")
+		voice.play()
+
+func _attack_warning(b: Bear) -> float:
+	if b.target in ["post", "store", "sled"]:
+		return float(BARRIER_ATTACKS[b.kind].windup)
+	if hunt:
+		return 0.52 if b.kind == "cub" else (1.12 if b.kind == "old_red" else WARNING)
+	return WARNING
+
+
+# A sudden crash or vent gives the keeper room to move. Cover shields
+# animals on the far side, and a committed charge cannot be interrupted.
+func scatter(at: Vector3, radius: float) -> void:
+	for b in bears:
+		if b.hp<=0 or b.state not in ["approach","warn","rest"] or b.kind=="old_red": continue
+		var offset := b.global_position-at
+		offset.y=0
+		if offset.length()>radius or offset.length()<0.12 or not _exposed(b,at): continue
+		b.startle(offset.normalized())
+
+func _exposed(b: Bear, point: Vector3) -> bool:
+	# Test to the near face of the load. A wall or stack of logs between
+	# the attacker and that face still blocks the blow.
+	var from := b.global_position + Vector3.UP*0.84
+	var to := point + Vector3.UP*0.84
+	var ray := PhysicsRayQueryParameters3D.create(from,to,1|4)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit.is_empty() or hit.position.distance_to(to)<1.03
+
+func _raid(b: Bear, delta: float, player: Node3D) -> bool:
+	if not worksite: return false
+	var point := worksite.cargo
+	var at := b.global_position
+	# The jetty is too narrow for the pack. They cut off the walk back
+	# to dry land, then follow the medicine once it has been set down.
+	var on_jetty := route_name=="harbour" and player.global_position.z>24.7
+	if on_jetty and (not point.is_finite() or b.assignment!="raider"):
+		if _can_swipe(b,player,2.05):
+			_attack(b,"player",player.global_position)
+			return true
+		var bank := Vector3(-22.68+(b.id%3-1)*1.65,0,22.89)
+		if at.distance_to(bank)>1.45:
+			b.travel_to(paths.waypoint(b,bank,delta) if paths else bank,b.pace,delta)
+		else:
+			b.stop()
+			b.face(player.global_position-at,delta*4.0)
+			b.pelt.set_pose("idle")
+		return true
+	if not point.is_finite() or b.assignment!="raider": return false
+	if _can_swipe(b,player,2.85):
+		_attack(b,"player",player.global_position)
+	elif at.distance_to(point)<2.05 and _exposed(b,point):
+		_attack(b,"cargo",point)
+	else:
+		b.travel_to(paths.waypoint(b,point,delta) if paths else point,b.pace,delta)
+	return true
+
+func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
+	if _raid(b,delta,player): return
+	if convoy:
+		_crossing_approach(b, delta, player, opened)
+		return
+	if b.assignment=="intercept" and is_instance_valid(escort):
+		# Pin the rescue briefly, then turn on the keeper. An intervening
+		# keeper can draw the runner away before it reaches the survivor.
+		var survivor := escort.global_position
+		var offset := survivor-b.global_position
+		offset.y=0
+		if _can_swipe(b,player,2.85):
+			b.assignment="pursue"
+		elif offset.length()<2.36:
+			b.stop()
+			b.face(offset,delta*5.1)
+			b.pelt.set_pose("windup",.44)
+			b.pin_time+=delta
+			if b.pin_time>1.8: b.assignment="pursue"
+			return
+		elif _visible_line(b.global_position+Vector3.UP*.8,survivor+Vector3.UP,"",escort):
+			b.travel_to(survivor,b.pace,delta)
+			return
+		else:
+			b.assignment="pursue"
+	if (hunt or b.assignment=="ice") and _follow_route(b, delta):
+		return
+	var open:=_open(opened,b.post)
+	var at:=b.global_position
+	var normal:Vector3=FACING[b.post]
+	var depth:float=(at-_post(b.post)).dot(normal)
+	if not hunt and b.post == "river" and river_traps > 0 and depth < 5.2 and not b.snagged and not b.crossed:
+		b.snagged = true
+		river_traps -= 1
+		_impact(b, 30, at - normal, at + Vector3.UP * b.size * 0.55, true, false)
+		trapped.emit(at)
+		return
+	if hunt or (b.crossed and _open(opened, "storehouse")):
+		if b.kind == "old_red" and hunt and b.charge_rest <= 0.0 and at.distance_squared_to(player.global_position)>22.0 and _can_swipe(b,player,10.6):
+			# Pick one line in open ground. No retargeting when the player moves.
+			_attack(b, "player", player.global_position)
+			b.state = "brace"
+			b.left = TELL
+			b.committed += b.aim * 2.6
+			b.charge_rest = 6.5
+			return
+		if _can_swipe(b, player, 3.5 * b.size + 1.15):
+			_attack(b, "player", player.global_position)
+		else:
+			_pursue(b, player, delta)
+		return
+	if open and depth<-.48:b.crossed=true
+	# Rifle lanes remain open outside the palisade. A watchkeeper who goes out there can draw a bear off the post.
+	if (not open or b.slot == 0) and _can_swipe(b,player,3.5*b.size+1.15):
+		_attack(b,"player",player.global_position)
+		return
+	if not open and not b.crossed:
+		var stance:=_front_stance(b,1.23*b.size+.24)
+		if at.distance_squared_to(stance)<pow(1.12*b.size+.48,2):
+			_attack(b,"post",_front_stance(b,0))
+		else:b.travel_to(stance,b.pace,delta)
+		return
+	if not b.crossed:
+		b.travel_to(_front_stance(b,-1.37),b.pace,delta)
+		return
+	var crew_at:Vector3=_crew.get(b.post,_post(b.post)-normal*2.5)
+	if not bool(_crew_cleared.get(b.post,false)):
+		if at.distance_squared_to(crew_at)<6.5:
+			_attack(b,"crew",crew_at)
+		else:b.travel_to(crew_at,b.pace,delta)
+		return
+	# The river lane comes off a narrow bridge and passes the winch on its south. Turn inland only after the gate.
+	if b.post=="river" and at.x>_post("river").x-4.2:
+		var landing:=_post("river")-normal*4.45+Vector3.FORWARD*.42
+		b.travel_to(landing,b.pace,delta)
+		return
+	if b.kind == "cub" and _can_swipe(b, player, 4.1):
+		_attack(b, "player", player.global_position)
+		return
+	# The bridge path meets the north wall. Sending both groups to the
+	# south door traps the river group between the bell and the building.
+	var offset := (b.slot % 3 - 1) * 0.74
+	var goal := _store + Vector3(offset, 0.0, 0.0)
+	if b.post == "river":
+		goal = _store + Vector3(offset + 0.41, 0.0, -2.26)
+	if at.distance_squared_to(goal) < pow(1.83 * b.size + 0.38, 2):
+		_attack(b,"store",goal)
+	else:b.travel_to(goal,b.pace,delta)
+
+func _contact(b:Bear,player:Node3D,opened:Dictionary) -> void:
+	var feet:=b.global_position
+	var amount:=b.damage
+	var force := int(BARRIER_ATTACKS[b.kind].force) + (_old_scars * 3 if b.kind == "old_red" else 0)
+	match b.target:
+		"cargo":
+			# A lunge commits to its start point. A moving wagon can escape it.
+			if worksite and worksite.cargo.distance_to(b.committed)<1.2 and feet.distance_to(worksite.cargo)<2.22 and _exposed(b,worksite.cargo):
+				worksite.strike(13 if b.kind=="cub" else 22)
+		"player":
+			var to:=player.global_position-feet
+			to.y=0
+			if _can_swipe(b,player,1.56*b.size+.66) and (to.is_zero_approx() or to.normalized().dot(b.aim)>.40):
+				if b.kind != "cub":
+					knockback.emit(b.aim * (5.7 if b.kind == "old_red" else 2.9))
+				damaged_player.emit(amount)
+		"sled":
+			if not convoy or delivery_safe:
+				return
+			var closest := convoy.global_position
+			closest.x += clampf(feet.x - closest.x, -1.35, 1.35)
+			if feet.distance_to(closest) < 1.96 and _visible_line(feet + Vector3.UP * 0.7, closest + Vector3.UP * 0.7, "sled"):
+				struck_post.emit("sled", 24)
+		"post":
+			if not _open(opened,b.post) and feet.distance_to(b.committed)<1.66*b.size+.70 and _visible_line(feet+Vector3.UP*.78,b.committed+Vector3.UP*.78,b.post):
+				struck_post.emit(b.post, force)
+		"crew":
+			if feet.distance_to(_crew.get(b.post,b.committed))<2.5 and b.crossed and not _crew_cleared.get(b.post,false):
+				_crew_cleared[b.post]=true
+				injured_crew.emit(b.post)
+		"store":
+			if feet.distance_to(b.committed) < 1.93 * b.size + 0.72:
+				struck_post.emit("storehouse", force)
+
+func _drive(b: Bear, delta: float, player: Node3D) -> void:
+	# The shoulder follows the same collision body as the animal. Stop on
+	# contact rather than sliding around an obstacle or damaging twice.
+	var before := b.global_position
+	var left := (b.committed - before).dot(b.aim)
+	if left > 0.10:
+		var speed := clampf(sqrt(2.0*25.0*left), 1.6, RUN_SPEED)
+		b.travel_to(b.committed, speed, delta, false)
+	var to := player.global_position - b.global_position
+	to.y = 0
+	var hit := to.dot(b.aim) >= -0.18 and absf(to.cross(b.aim).y)<1.25 and _can_swipe(b,player,2.0)
+	var blocked := (b.global_position - before).dot(b.aim) < 0.13*delta and left > 0.15
+	if not hit and not blocked and left>0.10 and b.left>0: return
+	b.stop()
+	b.state = "recover"
+	b.left = 1.38 if hit else 2.16
+	if hit:
+		knockback.emit(b.aim * 5.7)
+		damaged_player.emit(b.damage)
+	skidded.emit(b.global_position, blocked and not hit)
+
+func _step(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
+	b.left-=delta
+	b.charge_rest = maxf(0.0, b.charge_rest - delta)
+	match b.state:
+		"approach":_approach(b,delta,player,opened)
+		"brace":
+			b.face(b.aim,delta*5.4)
+			b.pelt.set_pose("windup",smoothstep(0.0,0.62,1.0-b.left/TELL))
+			if b.left<=0:
+				b.state="drive"
+				b.left=1.8
+		"drive": _drive(b,delta,player)
+		"recover":
+			b.pelt.set_pose("stagger", smoothstep(0.12,1.2,b.left))
+			if b.left<=0: b.state="approach"
+		"warn":
+			b.face(b.aim,delta*5.4)
+			b.pelt.set_pose("windup",1.-maxf(0,b.left)/_attack_warning(b))
+			if b.left<=0:
+				b.state="lunge"
+				b.left=.48
+		"lunge":
+			if b.left > 0.12:
+				var charge := float(BARRIER_ATTACKS[b.kind].speed) if b.target in ["post", "store"] else 2.20
+				if b.target == "player":
+					charge = 3.65 if b.kind == "old_red" else (2.7 if b.kind == "grizzly" else 2.35)
+				b.travel_to(b.committed, b.pace * charge, delta, false)
+			b.pelt.set_pose("attack",smoothstep(.02,.355,.48-b.left))
+			if b.left<=.076:
+				b.state="rest"
+				b.left = (float(BARRIER_ATTACKS[b.kind].recovery) if b.target in ["post", "store"] else 1.38) + float(b.slot % 4) * 0.21
+				b.stop()
+				_contact(b,player,opened)
+		"stagger":
+			b.settle_impact(delta)
+			b.pelt.set_pose("stagger", minf(1.0, b.left * 4.0))
+			if b.left <= 0.0: b.state = "approach"
+		"rest":
+			b.pelt.set_pose("idle")
+			if b.left<=0:b.state="approach"
+
+func _physics_process(delta:float) -> void:
+	# Let the final fallen bear finish moving even when the night has moved into the repair break.
+	for b in bears:
+		if b.state!="fallen":continue
+		b.settle(delta)
+
+func _separate() -> void:
+	for b in bears:
+		b.shove=Vector3.ZERO
+		if b.hp<=0:continue
+		for other in bears:
+			if other == b or other.state == "out": continue
+			var away:=b.global_position-other.global_position
+			away.y=0
+			var squared:=away.length_squared()
+			var clearance := (b.size + other.size) * (0.70 if other.state == "fallen" else 0.81)
+			if squared<clearance*clearance and squared>.0001:
+				var dist:=sqrt(squared)
+				b.shove+=away/dist*(1.-dist/clearance)*1.62
+
+func advance(delta:float,player:Node3D,opened:Dictionary) -> void:
+	_voice_wait = maxf(0, _voice_wait-delta)
+	_step_wait = maxf(0,_step_wait-delta)
+	_crowd_time-=delta
+	if _crowd_time<=0:
+		_crowd_time=.13
+		_separate()
+	var camera:=get_viewport().get_camera_3d()
+	var eye:=camera.global_position if camera else player.global_position+Vector3.UP*1.60
+	for b in bears:
+		if b.hp<=0:continue
+		_step(b,delta,player,opened)
+		if b.state=="out":continue
+		var on_screen:=not camera or camera.is_position_in_frustum(b.global_position+Vector3.UP*b.size)
+		var before := b.pelt._foot_load
+		var range_sq := b.global_position.distance_squared_to(eye)
+		b.pelt.tick_pose(delta,eye,on_screen,range_sq<22.)
+		if range_sq>116 or _step_wait>0 or b.pelt._speed<.75: continue
+		for paw in 2:
+			if before[paw]>.84 or b.pelt._foot_load[paw]<.93: continue
+			_step_wait=.17
+			paw_step.emit(b.global_position,b.size,b.ice_run or b.assignment=="ice")
+			break
+
+func _ellipsoid(local_from:Vector3,local_ray:Vector3,center:Vector3,radii:Vector3) -> float:
+	var o:=(local_from-center)/radii
+	var d:=local_ray/radii
+	var aa:=d.dot(d)
+	var bb:=o.dot(d)
+	var disc:=bb*bb-aa*(o.dot(o)-1.)
+	if disc<0 or aa<.000001:return INF
+	var root:=sqrt(disc)
+	var t:=(-bb-root)/aa
+	return t if t>=0 else (0. if (-bb+root)/aa>=0 else INF)
+
+func _impact(b: Bear, amount: int, origin: Vector3, contact: Vector3, stagger := false, direct := true) -> void:
+	b.hit(amount, origin, contact, stagger)
+	hit.emit(contact, b.kind, b.hp)
+	if direct:
+		self.confirmed.emit(contact, float(b.hp)/maxi(1,b.initial_hp))
+	if b.hp==0:defeated.emit(b.id,b.kind)
+
+func shoot(from:Vector3,dir:Vector3,reach:float,amount:int) -> bool:
+	var forward:=dir.normalized()
+	if forward.is_zero_approx() or amount<=0:return false
+	var nearest:Bear
+	var best:=reach
+	for b in bears:
+		if b.hp<=0:continue
+		var origin:=b.to_local(from)/b.size
+		var ray:Vector3=b.global_basis.inverse()*forward/b.size
+		var fur:=_ellipsoid(origin,ray,Vector3(0,1.05,.14),Vector3(.585,.79,1.17))
+		var muzzle:=_ellipsoid(origin,ray,Vector3(0,1.37,-.98),Vector3(.34,.36,.48))
+		var t:=minf(fur,muzzle)
+		if t<best:
+			best=t
+			nearest=b
+	if nearest==null or not _visible_line(from,from+forward*best):return false
+	_impact(nearest, amount, from, from + forward * best)
+	return true
+
+func _sweep(from:Vector3,dir:Vector3,reach:float,degrees:float) -> Bear:
+	var forward:=dir.normalized()
+	var nearest:Bear
+	var best:=reach*reach
+	for b in bears:
+		if b.hp<=0:continue
+		var target:=b.global_position+Vector3.UP*1.11*b.size
+		var diff:=target-from
+		var d:=diff.length_squared()
+		if d<best and forward.dot(diff.normalized())>=cos(deg_to_rad(degrees)) and _visible_line(from,target):
+			best=d
+			nearest=b
+	return nearest
+
+func strike(from:Vector3,dir:Vector3,radius:float,amount:int) -> bool:
+	if amount<=0:return false
+	var forward := dir.normalized()
+	var sweep := forward.cross(Vector3.UP).normalized()
+	var target: Bear
+	var distance := radius
+	var contact := Vector3.ZERO
+	var clean := false
+	for angle: float in [0.0, 12.0, -12.0, 23.0, -23.0, 34.0, -34.0]:
+		var stroke := (forward + sweep * tan(deg_to_rad(angle)) - Vector3.UP * 0.09).normalized()
+		for b in bears:
+			if b.hp <= 0:
+				continue
+			var origin := b.to_local(from) / b.size
+			var ray := b.global_basis.inverse() * stroke / b.size
+			var fur := _ellipsoid(origin, ray, Vector3(0, 0.98, 0.14), Vector3(0.66, 0.71, 1.21))
+			var head := _ellipsoid(origin, ray, Vector3(0, 1.37, -0.98), Vector3(0.36, 0.40, 0.52))
+			var depth := minf(fur, head)
+			if depth < distance and _visible_line(from, from + stroke * depth):
+				distance = depth
+				contact = from + stroke * depth
+				clean = absf(angle) <= 23.0 and depth <= radius * 0.88
+				target = b
+	if not target:
+		return false
+	_impact(target, amount if clean else roundi(amount * 0.68), from, contact, clean)
+	return true
+
+func closest_in_cone(from:Vector3,dir:Vector3,distance:float,angle_degrees:float) -> Vector3:
+	var b:=_sweep(from,dir,distance,angle_degrees)
+	return b.global_position+Vector3.UP*1.11*b.size if b else Vector3.INF

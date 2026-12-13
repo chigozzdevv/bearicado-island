@@ -1,0 +1,94 @@
+extends SceneTree
+## A planted forepaw should stay on the ground while the body travels over it.
+const Actor := preload("res://characters/visuals/bear.gd")
+var failures := 0
+var animal := Actor.new()
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(value: bool, label: String) -> void:
+	if value:
+		print("PASS ",label)
+	else:
+		printerr("FAILED ",label)
+		failures += 1
+
+func paw(index:=0) -> Vector3:
+	return animal._skeleton.to_global(animal._skeleton.get_bone_global_pose(animal._legs[index].paw).origin)
+
+func all_paws() -> void:
+	for speed: float in [1.2, 4.6]:
+		animal.reset_pose()
+		animal.set_pose("walk" if speed < 2.0 else "charge")
+		var last: Array[Vector3] = [Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO]
+		var planted := [false,false,false,false]
+		var drift := [0.,0.,0.,0.]
+		var samples := [0,0,0,0]
+		for frame in 300:
+			animal.position.z -= speed/60.0
+			animal.travel(speed/60.0,1.0/60.0)
+			animal._animate(1.0/60.0)
+			for i in 4:
+				var run := animal._rush * animal._pace
+				var offset := (i%2)*lerpf(.5,.14,run)
+				if i>=2: offset += lerpf(.19,.55,run)
+				var phase := fposmod(animal._phase+offset,1.0)
+				var stance := phase <= lerpf(.52,.32,run) and frame > 65
+				var p := paw(i)
+				if stance and planted[i]:
+					samples[i] += 1
+					drift[i] = maxf(drift[i],p.distance_to(last[i]))
+				last[i] = p
+				planted[i] = stance
+		check(samples.min()>32 and drift.max()<.006,"All four paws support the moving body at %.1f m/s, peak per-frame drift %.4f m" % [speed,drift.max()])
+
+func run() -> void:
+	root.add_child(animal)
+	animal.set_process(false)
+	animal.scale = Vector3.ONE*1.16
+	var mesh := animal.find_child("Grizzly",true,false) as MeshInstance3D
+	var hair := animal.find_child("GuardHair",true,false) as MeshInstance3D
+	check(mesh and hair and mesh.skin and hair.skin and animal._skeleton.get_bone_count()==17,"Textured grizzly imports with its coat, guard hairs and fitted rig")
+	animal._phase = .27
+	animal._pace = 1.0
+	animal.travel(.02,1.0/60)
+	animal._animate(1.0/60)
+	var planted := paw()
+	for frame in 6:
+		animal.position.z -= .02
+		animal.travel(.02,1.0/60)
+		animal._animate(1.0/60)
+	check(paw().distance_to(planted)<.033,"Contact paw stays planted over twelve centimetres of travel")
+	var stopped := animal._phase
+	for frame in 12:
+		animal.travel(0,1.0/60)
+		animal._animate(1.0/60)
+	check(animal._phase==stopped,"Blocked movement cannot advance the stride")
+	animal.reset_pose()
+	var rest := paw()
+	animal.set_pose("windup",1.0)
+	for frame in 30:
+		animal._animate(1.0/60)
+	var raised := paw()
+	check(raised.y>rest.y+.24,"The threat display visibly lifts a forepaw")
+	animal.set_pose("attack",1.0)
+	for frame in 12:
+		animal._animate(1.0/60)
+	check(paw().z<raised.z-.38,"The raised forepaw sweeps forward on release")
+	animal.reset_pose()
+	animal.striking_paw=1
+	var planted_left := paw()
+	var resting_right := paw(1)
+	animal.set_pose("windup",1.0)
+	for frame in 30: animal._animate(1.0/60)
+	check(paw(1).y>resting_right.y+.24 and paw().distance_to(planted_left)<.035,"The opposite shoulder can wind up without sliding its support paw")
+	var start:=paw(1)
+	for frame in 25:
+		animal.set_pose("attack",smoothstep(.02,.355,float(frame)/60.0))
+		animal._animate(1.0/60)
+	check(paw(1).z<start.z-.38 and animal._swipe>.94,"The extended paw and the collision frame coincide")
+	all_paws()
+	animal.queue_free()
+	await process_frame
+	quit(1 if failures else 0)

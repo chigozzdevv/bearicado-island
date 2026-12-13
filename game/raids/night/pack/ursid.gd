@@ -1,0 +1,311 @@
+extends CharacterBody3D
+## An upright collision body carries the deforming animal, so a flinch never pushes it through cover.
+signal landed(at: Vector3, mass: float)
+var initial_hp := 0
+const Pelt:=preload("res://raids/night/pack/pelt.gd")
+var pelt:=Pelt.new()
+var id:=0
+var kind:="cub"
+var post:="gate"
+var slot:=0
+var hp:=0
+var size:=1.
+var pace:=3.
+var damage:=10
+var state:="out"
+var left:=0.
+var target:=""
+var committed:=Vector3.ZERO
+var charge_rest := 0.0
+var pin_time := 0.0
+var aim:=Vector3.FORWARD
+var crossed:=false
+var snagged := false
+var route: Array[Vector3] = []
+var assignment := ""
+var ice_run := false
+var sway_side:=1.
+var shove:=Vector3.ZERO
+var _shape:=CapsuleShape3D.new()
+var _body:=CollisionShape3D.new()
+var _dust:=CPUParticles3D.new()
+var _blood := CPUParticles3D.new()
+var _stain := MeshInstance3D.new()
+var _fall_age := 0.0
+var _fall_side := 1.0
+var _fall_velocity := Vector3.ZERO
+var _momentum := Vector3.ZERO
+var _impact_velocity := Vector3.ZERO
+var _floor_tick:=0.
+var _accel:=0.
+var _blocked:=0.
+var _detour:=Vector3.ZERO
+var _detour_time:=0.
+
+func _ready() -> void:
+	motion_mode=MOTION_MODE_FLOATING
+	collision_mask=1|2|4|8
+	_body.shape=_shape
+	_body.rotation.x=PI*.5
+	add_child(_body)
+	add_child(pelt)
+	add_child(_dust)
+	_dust.emitting=false
+	_dust.one_shot=true
+	_dust.explosiveness=.94
+	_dust.amount=16
+	_dust.lifetime=.32
+	_dust.local_coords=false
+	_dust.gravity=Vector3(0,-7,0)
+	_dust.direction=Vector3.UP
+	_dust.spread=81
+	_dust.initial_velocity_min=1.1
+	_dust.initial_velocity_max=3.1
+	_dust.scale_amount_min=.5
+	_dust.scale_amount_max=1.15
+	var flake:=BoxMesh.new()
+	flake.size=Vector3(.061,.026,.047)
+	var powder:=StandardMaterial3D.new()
+	powder.albedo_color=Color("#d8e1e6")
+	flake.material=powder
+	_dust.mesh=flake
+	_blood.emitting = false
+	_blood.one_shot = true
+	_blood.amount = 17
+	_blood.lifetime = 0.28
+	_blood.gravity = Vector3.DOWN * 12.0
+	_blood.explosiveness = 1.0
+	_blood.spread = 48.0
+	_blood.local_coords = false
+	_blood.initial_velocity_min = 1.1
+	_blood.initial_velocity_max = 2.7
+	_blood.scale_amount_min = 0.42
+	var blood := StandardMaterial3D.new()
+	blood.albedo_color = Color("#531f24")
+	blood.roughness = 0.91
+	var drop := SphereMesh.new()
+	drop.radial_segments = 5
+	drop.rings = 2
+	drop.radius = 0.019
+	drop.height = 0.045
+	drop.material = blood
+	_blood.mesh = drop
+	add_child(_blood)
+	var patch := PlaneMesh.new()
+	patch.size = Vector2(0.52, 0.76)
+	var soaked := ShaderMaterial.new()
+	soaked.shader = preload("res://raids/night/pack/stain.gdshader")
+	patch.material = soaked
+	_stain.mesh = patch
+	_stain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_stain)
+	reset()
+
+func reset() -> void:
+	state="out"
+	hp=0
+	hide()
+	collision_layer=0
+	_dust.emitting=false
+	_blood.emitting = false
+	_stain.hide()
+
+func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3,scars:int) -> void:
+	id=index
+	kind=breed
+	post=front
+	slot=rank
+	hp=400 + 30 * scars if kind=="old_red" else (100 if kind=="grizzly" else 50)
+	initial_hp = hp
+	size=1.23 if kind=="old_red" else (1.04 if kind=="grizzly" else .72)
+	pace=3.3 if kind=="old_red" else (3.0 if kind=="grizzly" else 3.85)
+	damage=21 if kind=="old_red" else (13 if kind=="grizzly" else 8)
+	_shape.radius=.44*size
+	_shape.height=2.35*size
+	_body.position=Vector3(0,.83*size,0)
+	pelt.scale=Vector3.ONE*size
+	pelt.position=Vector3.ZERO
+	pelt.rotation=Vector3.ZERO
+	pelt.dress(kind,scars)
+	pelt.stride_scale = clampf(size,0.72,1.28)
+	pelt.weight_shift = 0.64 if kind=="cub" else (1.38 if kind=="old_red" else 1.0)
+	pelt.head_lead = 0.0
+	pelt._phase = fposmod(float(rank) * 0.37, 1.0)
+	pelt.fallen_shadow(false)
+	_floor_tick=.025*rank
+	collision_layer=8
+	global_position=at
+	rotation.y=atan2(-look.x,-look.z)
+	state="approach"
+	left=.06*slot
+	target=""
+	_accel=0
+	_blocked=0
+	_detour_time=0
+	crossed=false
+	snagged = false
+	route.clear()
+	assignment = ""
+	ice_run = false
+	charge_rest = 0.0
+	pin_time = 0.0
+	_impact_velocity = Vector3.ZERO
+	_momentum = Vector3.ZERO
+	_stain.hide()
+	sway_side=-1 if rank%2==0 else 1
+	show()
+
+func face(direction:Vector3,rate:float) -> void:
+	if direction.length_squared()>.0001:
+		rotation.y=rotate_toward(rotation.y,atan2(-direction.x,-direction.z),rate)
+
+func travel_to(goal:Vector3,speed:float,delta:float,use_avoidance:bool=true) -> void:
+	var heading:=goal-global_position
+	heading.y=0
+	var dist:=heading.length()
+	if dist<.05:
+		stop()
+		return
+	var desired:=heading/dist
+	if use_avoidance:
+		_detour_time=maxf(0,_detour_time-delta)
+		if _detour_time>0:desired=(desired*.28+_detour).normalized()
+		else:desired=(desired+shove.limit_length(.78)).normalized()
+	var turn := wrapf(atan2(-desired.x,-desired.z)-rotation.y,-PI,PI)
+	pelt.head_lead = clampf(turn,-0.58,0.58)
+	var pivot := 7.6 if kind=="cub" else (4.35 if kind=="old_red" else 5.8)
+	face(desired,delta*(pivot if state!="lunge" else 4.4))
+	var acceleration := 57.0 if state=="lunge" else (30.0 if state=="drive" else 11.0/size)
+	# On the cove ice, weight carries through the turn. Feet lose traction
+	# without changing the actual body or sliding through an obstacle.
+	var on_ice := ice_run and absf(global_position.x-17.72-sin(global_position.z*0.2)*0.54)<3.35
+	if on_ice: acceleration *= 0.6
+	var forward := -global_basis.z
+	var aligning := clampf(0.5+0.5*forward.dot(desired),0.0,1.0)
+	var cornering := lerpf(0.12,1.0,aligning*aligning) if use_avoidance else 1.0
+	_accel=move_toward(_accel,speed*cornering,delta*acceleration)
+	var direction := forward.lerp(desired,0.38).normalized() if use_avoidance else desired
+	var step:=direction*minf(dist,_accel*delta)
+	if on_ice and use_avoidance:
+		var carried := _momentum.move_toward(step/delta,delta*6.4/size)
+		step = carried.limit_length(speed)*delta
+	var before:=global_position
+	var hit:=move_and_collide(step)
+	if hit:
+		var norm:=hit.get_normal()
+		if norm.y < 0.45 and desired.dot(norm) < -0.44:
+			_accel *= 0.38
+		var slide:=hit.get_remainder().slide(norm)
+		slide.y=0
+		if slide.length_squared()>.000001:move_and_collide(slide)
+		if use_avoidance and norm.y<.45 and _detour_time<=0:
+			_blocked+=delta
+			if _blocked>.12:
+				var tangent:=Vector3(-norm.z,0,norm.x).normalized()
+				if absf(tangent.dot(heading.normalized()))<.16: tangent*=sway_side
+				elif tangent.dot(heading)<0: tangent=-tangent
+				_detour=(tangent+Vector3(norm.x,0,norm.z)*.16).normalized()
+				_detour_time=.42
+				_blocked=0
+	else:_blocked=0
+	# Capsule separation can push a bear up a neighbour. Only terrain may change elevation.
+	global_position.y=before.y
+	_floor_tick-=delta
+	if _floor_tick<=0:
+		_floor_tick=.12
+		var at:=global_position
+		var ray:=PhysicsRayQueryParameters3D.create(at+Vector3.UP*.36,at-Vector3.UP*1.45,1)
+		var floor_hit:=get_world_3d().direct_space_state.intersect_ray(ray)
+		if not floor_hit.is_empty() and floor_hit.normal.y>.71 and float(floor_hit.position.y)-at.y<.28:
+			global_position.y=floor_hit.position.y+.018
+	var moved:=global_position-before
+	_momentum = Vector3(moved.x, 0, moved.z)/maxf(delta, .001)
+	pelt.travel(Vector2(moved.x,moved.z).length(),delta)
+	pelt.set_pose("charge" if state=="lunge" else ("rush" if state in ["drive","rush"] else "walk"),1.0)
+
+func stop() -> void:
+	_momentum = Vector3.ZERO
+	pelt.head_lead=0.0
+	_accel=0
+	pelt.set_motion(0)
+
+func hit(amount: int, origin: Vector3, contact: Vector3, stagger: bool) -> void:
+	hp = maxi(0, hp - amount)
+	var direction := (contact - origin).normalized()
+	pelt.startle_from_light(direction.dot(global_basis.x))
+	_blood.global_position = contact
+	_blood.direction = (Vector3.UP * 0.65 + direction * 0.82).normalized()
+	_blood.restart()
+	_blood.emitting = true
+	if hp == 0:
+		state = "fallen"
+		left = 9.0
+		_fall_age = 0.0
+		_fall_side = -1.0 if direction.dot(global_basis.x) < 0.0 else 1.0
+		pelt.fall_side = _fall_side
+		_fall_velocity = (_momentum * .6 + _impact_velocity).limit_length(3.4)
+		_fall_velocity += Vector3(direction.x, 0.0, direction.z) * (0.58 / size)
+		pelt.set_pose("defeat")
+		pelt.fallen_shadow(true)
+		stop()
+	elif stagger and state not in ["lunge","drive"]:
+		state = "stagger"
+		left = 0.22 if kind == "old_red" else 0.34
+		_impact_velocity = Vector3(direction.x, 0.0, direction.z) * (1.55 / maxf(size * size, 0.5))
+		stop()
+
+func startle(away: Vector3) -> void:
+	stop()
+	state="stagger"
+	left=0.72 if kind=="grizzly" else 1.0
+	_impact_velocity = away*(2.94/size)
+	pelt.startle_from_light(away.dot(global_basis.x))
+	_dust.restart()
+	_dust.emitting=true
+
+func settle_impact(delta: float) -> void:
+	if _impact_velocity.length_squared() <= 0.01:
+		return
+	var ground := global_position.y
+	var hit := move_and_collide(_impact_velocity * delta)
+	global_position.y = ground
+	if hit:
+		_impact_velocity = _impact_velocity.slide(hit.get_normal()) * 0.32
+		_impact_velocity.y = 0.0
+	_impact_velocity = _impact_velocity.move_toward(Vector3.ZERO, 7.8 * delta)
+
+func settle(delta: float) -> void:
+	var before := _fall_age
+	_fall_age += delta
+	left -= delta
+	if before < .86:
+		if _fall_velocity.length_squared() > .0001:
+			var ground := global_position.y
+			var obstacle := move_and_collide(_fall_velocity * delta)
+			global_position.y = ground
+			if obstacle:
+				_fall_velocity = _fall_velocity.slide(obstacle.get_normal()) * .25
+				_fall_velocity.y = 0.0
+			_fall_velocity = _fall_velocity.move_toward(Vector3.ZERO, delta * 7.5)
+		# Buckle at the knees, tip about the ribcage, then absorb the
+		# shoulder impact. Rotating about the feet buried the entire flank.
+		var fold := smoothstep(.02, .29, _fall_age)
+		var roll := smoothstep(.11, .52, _fall_age)
+		var rebound := smoothstep(.49, .61, _fall_age) * (1.0-smoothstep(.61, .79, _fall_age))
+		var tilt := 1.56*roll - .093*rebound
+		var height := lerpf(.90 - .10*fold, .507, roll) + .045*rebound
+		pelt.rotation.z = -_fall_side * tilt
+		pelt.position = Vector3((.42*roll-.9*sin(tilt))*_fall_side, height-.9*cos(tilt), .09*fold) * size
+		if before < .40 and _fall_age >= .40:
+			_dust.position = Vector3(.48 * _fall_side, .09, -.21) * size
+			landed.emit(_dust.global_position, size)
+			_dust.restart()
+			_dust.emitting = true
+		if before < .52 and _fall_age >= .52:
+			collision_layer = 0
+			_stain.position = Vector3(.18 * _fall_side, .013, -.65) * size
+			_stain.scale = Vector3(0.64, 1.0, 1.05) * size
+			_stain.show()
+		pelt.tick_pose(delta, global_position, true, false)
+	if left <= 0.0:
+		reset()

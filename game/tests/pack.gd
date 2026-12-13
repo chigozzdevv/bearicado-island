@@ -1,0 +1,210 @@
+extends SceneTree
+## Headless integration with the two real barricades and the same village/entry positions as a night.
+const Pack:=preload("res://raids/night/pack/pack.gd")
+const Posts:=preload("res://raids/night/posts.gd")
+const Winter:=preload("res://outpost/winter.gd")
+const STEP:=1./60.
+const STARTS:={"gate":Vector3(0,.06,25),"river":Vector3(25.2,.09,2.03)}
+const STORE:=Vector3(4,.04,4.4)
+var pack:=Pack.new()
+var posts:=Posts.new()
+var player:=Node3D.new()
+var failures:=0
+var tick:=0
+var first_warning:=-1
+var first_contact:=-1
+var hits:={"gate":0,"river":0,"storehouse":0}
+var crew:={}
+var elapsed:=PackedFloat32Array()
+var player_hits:=0
+var kills:=0
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(ok:bool,label:String) -> void:
+	if not ok: failures+=1
+	print(("PASS " if ok else "FAIL ")+label)
+
+func _mark_warning(_at:Vector3) -> void:
+	if first_warning<0:first_warning=tick
+
+func _mark_contact(post:String,amount:int) -> void:
+	if first_contact<0:first_contact=tick
+	hits[post]+=amount
+
+func simulate(frames:int,opened:Dictionary) -> void:
+	for frame in frames:
+		await physics_frame
+		tick+=1
+		var before:=Time.get_ticks_usec()
+		pack.advance(STEP,player,opened)
+		elapsed.append((Time.get_ticks_usec()-before)*.001)
+
+func run() -> void:
+	var island:=Winter.new()
+	root.add_child(island)
+	root.add_child(player)
+	root.add_child(posts)
+	root.add_child(pack)
+	posts.configure(island)
+	posts.show_markers()
+	check(not posts._bar.gate.visible and not posts._bar.river.visible,"undamaged entrances keep the view clear")
+	posts.sync({"gate":72,"river":100})
+	check(posts._bar.gate.visible and not posts._bar.river.visible, "only the damaged entrance carries a meter")
+	posts.sync({"gate":100,"river":100})
+	check(not posts._bar.gate.visible,"finishing repairs removes the meter")
+	pack.configure({"gate":Posts.GATE,"river":Posts.RIVER},STARTS,STORE)
+	pack.warned.connect(_mark_warning)
+	pack.struck_post.connect(_mark_contact)
+	pack.injured_crew.connect(func(post:String):crew[post]=true)
+	pack.damaged_player.connect(func(_amount:int):player_hits+=1)
+	pack.defeated.connect(func(_id:int,_kind:String):kills+=1)
+	player.position=Vector3(-6,.05,4)
+	await physics_frame
+	pack.spawn_wave(["gate","gate","gate","gate","river","river","river","river"],
+		["old_red","cub","grizzly","cub","grizzly","cub","grizzly","cub"])
+	check(pack.alive()==8 and pack.alive_at("gate")==4 and pack.alive_at("river")==4,"eight simultaneous physical actors, four on each lane")
+	check(pack.bears[0].hp==400 and pack.bears[1].hp==50 and pack.bears[2].hp==100 and pack.bears[1].pace>pack.bears[2].pace,"Old Red, cub and grizzly have the required health and different pace")
+	await simulate(920,{})
+	var outside:=true
+	for b in pack.bears:
+		if b.hp <= 0:
+			continue
+		var outward:=posts.outward(b.post)
+		if (b.position-posts.position_for(b.post)).dot(outward)<.47:
+			outside=false
+			print("Outside depth: ", b.post, " ", b.kind, " at ", b.position, " in ", b.state)
+	check(outside and crew.is_empty() and hits.storehouse==0,"standing barricades contain both packs")
+	if hits.gate<100 or hits.river<100:
+		for b in pack.bears:print(b.post," ",b.slot," ",b.position," ",b.state," ",b.target," ",b.left," line ",pack._visible_line(b.position+Vector3.UP*.78,b.committed+Vector3.UP*.78,b.post))
+	check(hits.gate>=100 and hits.river>=100,"both unprotected posts take sustained damage, gate=%d, river=%d" % [hits.gate,hits.river])
+	check(first_warning>=0 and first_contact-first_warning>=48,"audible warning precedes physical contact by at least 0.8s")
+	posts.sync({"gate":0,"river":0})
+	await simulate(1100,{"gate":true,"river":true})
+	check(crew.has("gate") and crew.has("river"),"bears reach each crew station after the corresponding breach")
+	check(hits.storehouse>=100,"bears then reach and destroy the storehouse")
+	if crew.size()!=2 or hits.storehouse<100:
+		for b in pack.bears:print(b.post," ",b.slot," ",b.position," ",b.state," ",b.target," ",b.crossed)
+	pack.clear()
+	posts.sync({"gate":100,"river":100})
+	await physics_frame
+	pack.spawn_wave(["gate"],["grizzly"])
+	var b:=pack.bears[0]
+	b.position=Vector3(0,.02,12)
+	var behind:=Vector3(0,.9,8.8)
+	var exposed:=b.position+Vector3(0,1.0,2.5)
+	var torso:=b.position+Vector3.UP*1.0
+	check(not pack.shoot(behind,behind.direction_to(torso),50,50) and not pack.strike(behind,behind.direction_to(torso),3.6,34),"sword and rifle respect actual timber cover")
+	check(pack.shoot(exposed,exposed.direction_to(torso),45,50) and b.hp==50,"exposed grizzly takes one rifle round and flinches")
+	check(b.pelt._flinch==1.0 and b._blood.emitting,"contact flinch and localized particles start with the hit")
+	check(not pack.shoot(exposed,Vector3.UP,45,50),"misses do not reduce bear health")
+	check(not pack.strike(exposed,exposed.direction_to(torso),1.05,34) and b.hp==50,"a blade swing outside physical reach misses")
+	exposed = torso + Vector3(0, 0.19, 1.65)
+	check(pack.strike(exposed,exposed.direction_to(torso),2.32,34) and b.hp==16 and b.state=="stagger","close direct blade contact deals 34 and staggers the bear")
+	check(pack.strike(exposed,exposed.direction_to(torso),2.32,34) and b.hp==0 and b.state=="fallen" and kills==1,"defeat starts the physical collapse and reports exactly one kill")
+	await simulate(60, {})
+	check(b.visible and b.collision_layer==0 and b._stain.visible,"fallen bear settles visibly and makes the lane passable")
+	pack.clear()
+	pack.spawn_wave(["gate"],["cub"])
+	b=pack.bears[0]
+	b.position=Vector3(0,.02,16)
+	player.position=Vector3(0,.02,14.1)
+	await simulate(20,{})
+	check(b.state=="warn" and b.pelt._coil>0.08,"a nearby bear winds up before its attack")
+	player.position.x+=3
+	await simulate(61,{})
+	check(player_hits==0,"moving out of the committed swipe avoids damage")
+	player.position=b.position-b.global_basis.z*1.4
+	await simulate(190,{})
+	check(player_hits>0,"standing in reach takes physical damage")
+	pack.clear()
+	var obstacle:=StaticBody3D.new()
+	var collision:=CollisionShape3D.new()
+	var box:=BoxShape3D.new()
+	box.size=Vector3(1.72,1.75,1.26)
+	collision.shape=box
+	obstacle.add_child(collision)
+	root.add_child(obstacle)
+	obstacle.position=Vector3(0,.84,18)
+	player.position=Vector3(-6,.05,4)
+	pack.spawn_wave(["gate"],["grizzly"])
+	await physics_frame
+	var sidestep:=0.0
+	var touched_inside:=false
+	for step in 630:
+		await simulate(1,{})
+		if absf(b.position.z-obstacle.position.z)<.62:
+			sidestep=maxf(sidestep,absf(b.position.x))
+			if absf(b.position.x)<.86:touched_inside=true
+	check(sidestep>1.12 and not touched_inside and b.position.z<15,"a stationary obstacle makes the bear flank it and resume the approach")
+	obstacle.queue_free()
+	await physics_frame
+	await charge_trials()
+	pack.clear()
+	pack.hunt = false
+	pack.spawn_wave(["gate"],["grizzly"])
+	b = pack.bears[0]
+	var contacts: Array[float] = []
+	var landings: Array[Vector3] = []
+	pack.confirmed.connect(func(_here: Vector3, fraction: float): contacts.append(fraction))
+	pack.landed.connect(func(here: Vector3, _weight: float): landings.append(here))
+	pack._impact(b, 50, player.position, b.position + Vector3.UP)
+	pack._impact(b, 50, player.position, b.position + Vector3.UP)
+	check(contacts == [0.5,0.0] and landings.is_empty(),"contact reports the fraction left and finishing blow before the fall")
+	await simulate(15,{})
+	check(landings.is_empty(),"fall cue waits for ground contact")
+	await simulate(35,{})
+	check(landings.size() == 1 and landings[0].distance_to(b.position)<1.5, "one landing cue occurs at the fallen body")
+	elapsed.sort()
+	print("physics/behavior time, excluding rendering, p95 %.3f ms :: p99 %.3f ms" % [elapsed[roundi((elapsed.size()-1)*.95)],elapsed[roundi((elapsed.size()-1)*.99)]])
+	pack.clear()
+	posts.retire()
+	island._wind.stop()
+	posts.queue_free()
+	pack.queue_free()
+	island.queue_free()
+	player.queue_free()
+	await process_frame
+	await process_frame
+	# The audio thread runs in real time even when the simulation is accelerated.
+	OS.delay_msec(90)
+	quit(1 if failures else 0)
+
+
+func charge_trials() -> void:
+	pack.hunt = true
+	var stops := []
+	pack.skidded.connect(func(_at: Vector3, blocked: bool): stops.append(blocked))
+	for response in ["hold","evade","obstruction"]:
+		pack.clear()
+		pack.spawn_wave(["gate"],["old_red"])
+		var boss := pack.bears[0]
+		boss.position = Vector3(0,0.04,22)
+		player.position = Vector3(0,0.04,14.0)
+		var before := player_hits
+		var start := stops.size()
+		await simulate(32,{})
+		check(boss.state=="brace" and boss.position.z > 21.9, "Old Red plants before charging")
+		var line := boss.committed
+		var barrier: StaticBody3D
+		if response == "evade":
+			player.position.x += 3.1
+		if response == "obstruction":
+			barrier = StaticBody3D.new()
+			var collision := CollisionShape3D.new()
+			var bounds := BoxShape3D.new()
+			bounds.size = Vector3(3.0,3.0,0.25)
+			collision.shape = bounds
+			barrier.add_child(collision)
+			root.add_child(barrier)
+			barrier.position = Vector3(0,1.5,17)
+		await simulate(110,{})
+		check(boss.committed==line and stops.size()==start+1 and boss.state=="recover","One committed run ends in recovery")
+		check(player_hits-before == (1 if response=="hold" else 0),"Charge resolves once for "+response)
+		if barrier:
+			check(boss.position.z>17 and stops.back(),"A blocked run stops at solid geometry")
+			barrier.queue_free()
+			await physics_frame
+		elif response=="evade":
+			check(boss.position.z < player.position.z and absf(boss.position.x)<0.15,"Dodging leaves the attacker beyond the player")
