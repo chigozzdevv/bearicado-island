@@ -235,6 +235,9 @@ func begin() -> void:
 	elif convoy or journey == "winch":
 		pack.enable_river_paths()
 	if _spec.get("island",false):
+		if district.is_empty():
+			if convoy or journey == "winch": _winter.set_route_light("river")
+			elif journey in ["lamps","guide","last"]: _winter.set_route_light("ridge")
 		pack.freeze = str(_spec.get("conditions", "offline"))
 		var visiting_site := district if _spec.has("route") and district!="harbour" else ""
 		get_parent()._expansion.settle_world(_winter, _parcel if _hunt and district.is_empty() else "", visiting_site)

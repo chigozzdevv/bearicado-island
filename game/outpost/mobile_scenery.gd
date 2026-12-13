@@ -10,11 +10,6 @@ var _forest: Array[Dictionary] = []
 var _crown_meshes: Dictionary = {}
 var _needles: Dictionary = {}
 var _crown_material: StandardMaterial3D
-var _night_sky: PanoramaSkyMaterial
-var _night_sea: PlaneMesh
-var _sea_surface: StandardMaterial3D
-var _day_sea: Mesh
-var _day_surface: Material
 
 
 func spruce(variant: int, detailed := false) -> ArrayMesh:
@@ -31,31 +26,9 @@ func register_spruce(instances: MultiMesh, variant: int) -> void:
 	_forest.append({"instances":instances, "variant":variant})
 
 
-func set_detail(compact: bool, night: bool, sea: MeshInstance3D, environment: Environment) -> void:
+func set_detail(compact: bool, night: bool) -> void:
 	for stand in _forest:
 		stand.instances.mesh = spruce(stand.variant, not compact and not night)
-	if not _day_sea:
-		_day_sea = sea.mesh
-		_day_surface = sea.material_override
-	if not compact and not night:
-		sea.mesh = _day_sea
-		sea.material_override = _day_surface
-		return
-	if not _night_sky:
-		_night_sky = PanoramaSkyMaterial.new()
-		_night_sky.panorama = load(WATCH_SKY)
-		_night_sea = PlaneMesh.new()
-		_night_sea.size = _day_sea.size
-		_night_sea.subdivide_depth = 5
-		_night_sea.subdivide_width = 5
-		_sea_surface = StandardMaterial3D.new()
-		_sea_surface.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		_sea_surface.albedo_color = Color("#516a78")
-		_sea_surface.roughness = 1.0
-		_sea_surface.metallic_specular = 0.0
-	if night: environment.sky.sky_material = _night_sky
-	sea.mesh = _night_sea
-	sea.material_override = _sea_surface
 
 
 func _spruce_crown(variant: int) -> ArrayMesh:

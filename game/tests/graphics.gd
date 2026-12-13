@@ -26,6 +26,22 @@ func _breakable_scenery() -> void:
 	check(not store._whole.visible and not store._pieces[0].visible and store._pieces[1].visible, "The first loose board exposes the remaining structure")
 	store.damage_to(0)
 	check(store.debris_count == 15 and not store._whole.visible, "A breach leaves no intact facade")
+	var colors := {}
+	for site: String in winter.Daylight.ROUTES:
+		winter.set_route_light(site)
+		winter.set_market_storm(1.0)
+		var sky: Environment = winter.get_node("WinterDusk").environment
+		var mist := sky.fog_density
+		var tint := sky.fog_light_color
+		var sun: Color = winter.get_node("LowWinterSun").light_color
+		colors[tint] = true
+		winter.set_market_storm(10.0)
+		check(sky.fog_density > mist and sky.fog_light_color != tint, "Storm changes visibility at "+site)
+		winter.set_market_storm(1.0)
+		check(sky.fog_light_color.is_equal_approx(tint) and sun.is_equal_approx(winter.get_node("LowWinterSun").light_color), "Light returns after a storm at "+site)
+	check(colors.size() == 8, "Location light survives market updates")
+	winter.set_evening(false)
+	check(winter._route.is_empty() and winter._twilight.get_shader_parameter("tint") == Vector3.ZERO, "Route lighting clears on return")
 	winter.free()
 
 

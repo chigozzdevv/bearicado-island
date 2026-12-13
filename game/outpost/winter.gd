@@ -25,6 +25,8 @@ var _wood: Array[ShaderMaterial] = []
 var _chimneys: Array[CPUParticles3D] = []
 var _mobile := OS.has_feature("mobile")
 var _phone_scenery := MobileScenery.new()
+const Daylight := preload("res://outpost/daylight.gd")
+var _route := ""
 var _night_watch := false
 var _lamp_tick := 0.0
 var _nearest_tick := 0.0
@@ -102,7 +104,7 @@ func _apply_detail() -> void:
 	sun.shadow_enabled = _mode > 0 and not (_mobile and _night_watch)
 	sun.directional_shadow_max_distance = (18.0 if _mode==1 else 27.0) if _mobile else (36.0 if _mode==1 else 70.0)
 	if _mobile:
-		_phone_scenery.set_detail(_mode==0,_night_watch,get_node("Terrain/Sea"),get_node("WinterDusk").environment)
+		_phone_scenery.set_detail(_mode==0,_night_watch)
 	elif _mode==2:
 		for lamp in _lamps: lamp.visible = true
 
@@ -151,7 +153,7 @@ func _palette() -> void:
 		"wood": _timber(Architecture.PAINT.wood),
 		"red_boards": _timber(Architecture.PAINT.red_boards),
 		"blue_boards": _timber(Architecture.PAINT.blue_boards),
-		"ocean": _shader(OCEAN),
+		"ocean": _shader(preload("res://assets/materials/mobile_sea.gdshader") if _mobile else OCEAN),
 		"gold": _material(Color("#f8b871"), 0.5, 1.1),
 		"log": _timber(Architecture.PAINT.log),
 		"dark": _timber(Architecture.PAINT.dark),
@@ -183,6 +185,7 @@ func _palette() -> void:
 		facade.set_shader_parameter("slate",SLATE)
 		facade.set_shader_parameter("snow_scan",SNOW_SCAN)
 		_materials.facade = facade
+		_materials.ocean.set_shader_parameter("ripples",SNOW_SCAN)
 
 
 func _light_world() -> void:
@@ -253,13 +256,14 @@ func set_evening(enabled: bool) -> void:
 	if _night_watch: set_night_watch(false)
 	set_story_weather("")
 	var environment: Environment = get_node("WinterDusk").environment
+	environment.background_energy_multiplier = 1.0
 	environment.sky.sky_material = _twilight if enabled else _daylight
 	environment.fog_light_color = Color("#66758b") if enabled else Color("#788591")
 	_twilight.set_shader_parameter("mist",environment.fog_light_color)
 	environment.ambient_light_color = Color("#95a9cc") if enabled else Color("#b5c0cd")
 	environment.ambient_light_energy = 0.34 if enabled else 0.43
 	var sun := get_node("LowWinterSun") as DirectionalLight3D
-	sun.rotation_degrees.x = -13.0 if enabled else -24.0
+	sun.rotation_degrees = Vector3(-13.0 if enabled else -24.0,-41.0,0.0)
 	_coast.atmosphere(environment.fog_light_color,.21)
 	sun.light_energy = 0.285 if enabled else 0.44
 	sun.light_color = Color("#ffd3aa") if enabled else Color("#ffe6d4")
@@ -294,15 +298,14 @@ func set_night_watch(enabled: bool) -> void:
 	sun.light_energy = 0.19
 
 func set_route_light(site: String) -> void:
-	set_evening(site not in ["pine","flats"])
-	match site:
-		"pass": set_night_watch(true)
-		"harbour": set_story_weather("hearing")
-		"wharf": set_story_weather("provisions")
-		"cove","ridge": set_story_weather("signal")
-		"river": set_story_weather("river")
+	if not Daylight.ROUTES.has(site): return
+	_route = site
+	set_market_storm(1.0)
 
 func set_story_weather(chapter: String) -> void:
+	if not _route.is_empty():
+		_route = ""
+		Daylight.reset(_twilight)
 	_drift.hide()
 	var exposure := float({"river":0.22,"signal":0.33,"crossing":0.9,"provisions":0.58,"pilot":0.055,"patrol":0.14,"ferry":0.26,"hearing":0.10}.get(chapter,0.0))
 	var environment: Environment = get_node("WinterDusk").environment
@@ -330,7 +333,7 @@ func _build_ground() -> void:
 	var terrain := _branch(self, "Terrain")
 	var ocean := PlaneMesh.new()
 	ocean.size = Vector2(840.0, 840.0)
-	ocean.subdivide_depth = 35 if _mobile else 126
+	ocean.subdivide_depth = 8 if _mobile else 126
 	ocean.subdivide_width = ocean.subdivide_depth
 	var water := _show_mesh(terrain, Vector3(0.0, -2.06, 0.0), ocean, "ocean")
 	water.name = "Sea"
@@ -666,8 +669,10 @@ func set_market_storm(range_pct: float) -> void:
 	sun.light_energy = lerpf(.24,.18,weight) if _night_watch else lerpf(.44,.27,weight)
 	var tint := Color("#38465a") if _night_watch else Color("#867e82")
 	environment.fog_light_color=tint.lerp(Color("#546c87"),weight)
+	if not _route.is_empty(): Daylight.apply(_route,self,_twilight,weight)
 	_twilight.set_shader_parameter("mist",environment.fog_light_color)
 	_coast.atmosphere(environment.fog_light_color,weight)
+	if _mobile: _materials.ocean.set_shader_parameter("reflection",environment.fog_light_color)
 	if _wind: _wind.volume_db = lerpf(-20,-12.5,weight)
 	_materials.ocean.set_shader_parameter("wind_strength",0.63+weight*0.85)
 
