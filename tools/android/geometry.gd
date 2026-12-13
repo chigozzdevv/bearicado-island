@@ -55,6 +55,15 @@ func build() -> void:
 	var parcels: Array[String] = []
 	parcels.assign(preload("res://world/territories.gd").catalog().keys())
 	preload("res://world/settlements.gd").show_sites(island,parcels,"")
+	island.set_landing(true,false)
+	island.set_ridge(true,false)
+	var store := preload("res://raids/night/storehouse.gd").new()
+	island.add_child(store)
+	store.build(island._materials)
+	if not store._whole or not island._gate_whole:
+		push_error("Missing intact village buildings")
+		quit(1)
+		return
 	island.free()
 	for id in parcels:
 		if id != "river" and not meshes.has("fittings/"+id):

@@ -5,6 +5,30 @@ const Profile := preload("res://outpost/profile.gd")
 const Graphics := preload("res://outpost/graphics.gd")
 var failures := 0
 
+func _breakable_scenery() -> void:
+	var winter := preload("res://outpost/winter.gd").new()
+	winter._mobile = true
+	root.add_child(winter)
+	var gate := winter._gate_whole
+	var plank := winter._gate_pieces[0]
+	check(gate.visible and not plank.visible, "The closed gate draws once")
+	winter.impact_gate(0.25)
+	check(not gate.visible and plank.visible and plank.transform != winter._gate_rest[0], "Separate boards bend on impact")
+	winter.impact_gate(1.0)
+	check(plank.position.y < 0.2, "Broken gate falls")
+	winter.reset_gate()
+	check(gate.visible and not plank.visible and plank.transform == winter._gate_rest[0], "Rebuilt gate restores the original boards")
+	var store := preload("res://raids/night/storehouse.gd").new()
+	winter.add_child(store)
+	store.build(winter._materials)
+	check(store._whole.visible and not store._pieces[0].visible, "Intact storehouse boards share one surface")
+	store.damage_to(90)
+	check(not store._whole.visible and not store._pieces[0].visible and store._pieces[1].visible, "The first loose board exposes the remaining structure")
+	store.damage_to(0)
+	check(store.debris_count == 15 and not store._whole.visible, "A breach leaves no intact facade")
+	winter.free()
+
+
 func _initialize() -> void:
 	OS.set_environment("BEARRICADE_NO_SAVE","1")
 	run.call_deferred()
@@ -14,6 +38,7 @@ func check(ok: bool, label: String) -> void:
 	if not ok: failures += 1
 
 func run() -> void:
+	_breakable_scenery()
 	var profile := Profile.data()
 	check(Graphics.selected(true)==0 and Graphics.selected(false)==2,"Fresh phones start on Performance and desktops on High")
 	profile.set_value("graphics","mode",19)

@@ -82,25 +82,27 @@ func _spruce_crown(variant: int) -> ArrayMesh:
 	return surface.commit()
 
 
-# A settlement switches on and off as a whole. Its stationary fittings can
-# share one indexed surface while their original collision shapes stay put.
-static func fittings(site: Node3D, palette: Dictionary, key: String) -> void:
+# Keep the original colliders and moving parts. A breakable assembly can
+# swap the single intact mesh for its separate boards on the first hit.
+static func fittings(site: Node3D, palette: Dictionary, key: String, moving: Array = []) -> MeshInstance3D:
 	var library := Geometry.library()
 	var finish := {}
 	for name: String in Architecture.PAINT:
 		finish[palette[name]] = name
 	var parts: Array[MeshInstance3D] = []
 	for mesh: MeshInstance3D in site.find_children("*","MeshInstance3D",true,false):
-		if mesh.visible and mesh.mesh is PrimitiveMesh and finish.has(mesh.material_override):
+		if not mesh.visible or mesh.mesh is not PrimitiveMesh: continue
+		if mesh.get_child_count() > 0 or mesh in moving: continue
+		if finish.has(mesh.get_active_material(0)):
 			parts.append(mesh)
-	if parts.is_empty(): return
+	if parts.is_empty(): return null
 	if not library.has(key):
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var inverse := site.global_transform.affine_inverse()
 		var base := 0
 		for part in parts:
-			var id: String = finish[part.material_override]
+			var id: String = finish[part.get_active_material(0)]
 			var pose := inverse*part.global_transform
 			var normal_matrix := pose.basis.inverse().transposed()
 			var arrays := part.mesh.surface_get_arrays(0)
@@ -129,12 +131,15 @@ static func fittings(site: Node3D, palette: Dictionary, key: String) -> void:
 	combined.material_override = palette.facade
 	site.add_child(combined)
 	for part in parts: part.hide()
+	return combined
 
 
-static func batch(winter: Node3D, moving: Array[Node3D]) -> void:
+static func batch(winter: Node3D, moving: Array[Node3D], palette: Dictionary) -> void:
 	var parts: Array[Node] = []
 	for branch in ["Lodge","Palisade","FrozenRiver","Bearicado","WorkingYard"]:
-		parts.append_array(winter.get_node(branch).find_children("*","MeshInstance3D",true,false))
+		var group := winter.get_node(branch) as Node3D
+		fittings(group,palette,"fixed/"+branch,moving)
+		parts.append_array(group.find_children("*","MeshInstance3D",true,false))
 	_batch_parts(winter,parts,moving)
 
 

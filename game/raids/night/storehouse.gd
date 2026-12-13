@@ -10,6 +10,7 @@ var _roof: Array[MeshInstance3D] = []
 var _walls: StaticBody3D
 var _tag: Label3D
 var _sign: MeshInstance3D
+var _whole: MeshInstance3D
 
 func build(materials: Dictionary) -> void:
 	position = CENTER
@@ -51,8 +52,14 @@ func build(materials: Dictionary) -> void:
 	_tag.outline_size = 6
 	_tag.modulate = Color("#ffe2a5")
 	_sign.add_child(_tag)
+	if materials.has("facade"):
+		_whole = preload("res://outpost/mobile_scenery.gd").fittings(self,materials,"fixed/storehouse")
 
 func damage_to(health: int) -> void:
+	if _whole and _whole.visible and health <= BOARD_HP[0]:
+		_whole.hide()
+		for board: Node in get_children():
+			if board is MeshInstance3D and board.mesh is BoxMesh: board.show()
 	var previous := integrity
 	integrity = health
 	for i in BOARD_HP.size():

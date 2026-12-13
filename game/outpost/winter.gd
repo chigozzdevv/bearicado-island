@@ -36,6 +36,7 @@ var _powder: ArrayMesh
 var _materials: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 var _gate: Node3D
+var _gate_whole: MeshInstance3D
 var _gate_dust: CPUParticles3D
 var _gate_pieces: Array[Node3D] = []
 var _gate_rest: Array[Transform3D] = []
@@ -67,7 +68,8 @@ func _ready() -> void:
 	add_child(_drift)
 	_play_wind()
 	if _mobile:
-		MobileScenery.batch(self,_flames)
+		MobileScenery.batch(self,_flames,_materials)
+		_gate_whole = MobileScenery.fittings(_gate,_materials,"fixed/gate")
 	apply_graphics()
 	get_viewport().size_changed.connect(_graphics.resize)
 
@@ -490,14 +492,20 @@ func _build_palisade() -> void:
 	var fence := _branch(self, "Palisade")
 	var post := _fence_post()
 	var powder := _snowdrift()
-	_fence(fence, post, powder, Vector3(-11.6, 0.0, 10.0), Vector3(-2.22, 0.0, 10.0), 13)
-	_fence(fence, post, powder, Vector3(2.22, 0.0, 10.0), Vector3(11.6, 0.0, 10.0), 13)
-	_fence(fence, post, powder, Vector3(-11.65, 0.0, 9.8), Vector3(-11.65, 0.0, -1.30), 14)
-	_fence(fence, post, powder, Vector3(-11.65, 0.0, -6.4), Vector3(-11.65, 0.0, -10.0), 5)
-	_fence(fence, post, powder, Vector3(11.65, 0.0, 9.9), Vector3(11.65, 0.0, 3.65), 8)
-	_fence(fence, post, powder, Vector3(11.65, 0.0, 0.35), Vector3(11.65, 0.0, -10.0), 12)
-	_fence(fence, post, powder, Vector3(-11.55, 0.0, -10.3), Vector3(-5.75, 0.0, -10.3), 8)
-	_fence(fence, post, powder, Vector3(-2.85, 0.0, -10.3), Vector3(11.55, 0.0, -10.3), 17)
+	var posts: Array[Transform3D] = []
+	var repairs: Array[Transform3D] = []
+	var caps: Array[Transform3D] = []
+	_fence(fence, posts, repairs, caps, Vector3(-11.6, 0.0, 10.0), Vector3(-2.22, 0.0, 10.0), 13)
+	_fence(fence, posts, repairs, caps, Vector3(2.22, 0.0, 10.0), Vector3(11.6, 0.0, 10.0), 13)
+	_fence(fence, posts, repairs, caps, Vector3(-11.65, 0.0, 9.8), Vector3(-11.65, 0.0, -1.30), 14)
+	_fence(fence, posts, repairs, caps, Vector3(-11.65, 0.0, -6.4), Vector3(-11.65, 0.0, -10.0), 5)
+	_fence(fence, posts, repairs, caps, Vector3(11.65, 0.0, 9.9), Vector3(11.65, 0.0, 3.65), 8)
+	_fence(fence, posts, repairs, caps, Vector3(11.65, 0.0, 0.35), Vector3(11.65, 0.0, -10.0), 12)
+	_fence(fence, posts, repairs, caps, Vector3(-11.55, 0.0, -10.3), Vector3(-5.75, 0.0, -10.3), 8)
+	_fence(fence, posts, repairs, caps, Vector3(-2.85, 0.0, -10.3), Vector3(11.55, 0.0, -10.3), 17)
+	_batch(fence, post, posts, "log")
+	_batch(fence, post, repairs, "wood")
+	_batch(fence, powder, caps, "snow")
 	for side in [-1.0, 1.0]:
 		var x: float = side * 1.96
 		_solid(fence, Vector3(x, 1.64, 10.04), Vector3(0.48, 3.27, 0.65))
@@ -536,8 +544,15 @@ func _build_palisade() -> void:
 			_register_gate_piece(rivet)
 
 
+func _gate_intact(intact: bool) -> void:
+	if not _gate_whole or _gate_whole.visible == intact: return
+	_gate_whole.visible = intact
+	for piece in _gate_pieces: piece.visible = not intact
+
+
 func impact_gate(ratio: float) -> void:
 	var damage := clampf(ratio, 0.0, 1.0)
+	_gate_intact(damage == 0.0)
 	var amount := damage - _last_gate_damage
 	if amount > 0.001:
 		_gate_dust.amount = 31 if amount > 0.24 else 15
@@ -560,6 +575,7 @@ func impact_gate(ratio: float) -> void:
 
 
 func reset_gate() -> void:
+	_gate_intact(true)
 	_last_gate_damage = 0.0
 	for index in _gate_pieces.size():
 		_gate_pieces[index].transform = _gate_rest[index]
@@ -570,11 +586,9 @@ func _register_gate_piece(piece: Node3D) -> void:
 	_gate_rest.append(piece.transform)
 
 
-func _fence(parent: Node3D, post: Mesh, powder: Mesh, start: Vector3, end: Vector3, count: int) -> void:
+func _fence(parent: Node3D, weathered: Array[Transform3D], repaired: Array[Transform3D],
+		crust: Array[Transform3D], start: Vector3, end: Vector3, count: int) -> void:
 	var depth := end - start
-	var weathered: Array[Transform3D] = []
-	var repaired: Array[Transform3D] = []
-	var crust: Array[Transform3D] = []
 	var perpendicular := Vector3.UP.cross(depth.normalized())
 	for index in range(count):
 		var at := start.lerp(end, float(index) / float(count - 1))
@@ -590,10 +604,6 @@ func _fence(parent: Node3D, post: Mesh, powder: Mesh, start: Vector3, end: Vecto
 		if _rng.randf() < 0.39:
 			var top := wood * Vector3(0.031, 0.501, -0.018)
 			crust.append(_scaled(top, Vector3(0.118, 0.030, 0.102), yaw))
-	_batch(parent, post, weathered, "log")
-	_batch(parent, post, repaired, "wood")
-	if not crust.is_empty():
-		_batch(parent, powder, crust, "snow")
 	for level in [0.77, 1.42]:
 		_beam(parent, start + Vector3.UP * level, end + Vector3.UP * level, 0.087, "dark")
 	var center := (start + end) / 2.0 + Vector3.UP * 1.16
@@ -701,6 +711,7 @@ func set_landing(claimed: bool, den: bool) -> void:
 		_crate(camp, Vector3(0.46, 0.87, 0), 0.32)
 		_beam(camp, Vector3(0.97, 0, 0.28), Vector3(0.97, 2.1, 0.28), 0.082, "log")
 		_pennant(camp, Vector3(0.97, 2.1, 0.28), 0.65)
+		if _mobile: MobileScenery.fittings(camp,_materials,"fixed/trade")
 		_solid(camp, Vector3(0, 0.42, 0), Vector3(1.95, 0.76, 0.76))
 		var shelter := _branch(station, "Den", Vector3(7.2, 0, 1.3))
 		_sphere(shelter, Vector3(0, 0.43, 0.94), Vector3(1.62, 1.06, 0.84), "rock")
@@ -734,6 +745,9 @@ func set_ridge(claimed: bool, den: bool) -> void:
 		_pennant(camp, Vector3(0.78, 1.95, 0), 0.62)
 		for index in 4:
 			_beam(camp, Vector3(-0.5, 0.24, 0.86 + index * 0.24), Vector3(1.10, 0.24, 0.86 + index * 0.24), 0.13, "log")
+		if _mobile:
+			MobileScenery.fittings(camp,_materials,"fixed/logging")
+			MobileScenery.fittings(shelter,_materials,"fixed/den")
 		_solid(camp, Vector3(0, 0.53, 0), Vector3(1.52, 1.07, 0.71))
 	var camp := site.get_node("LoggingCamp")
 	var shelter := site.get_node("Den")

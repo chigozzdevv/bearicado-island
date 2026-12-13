@@ -43,7 +43,7 @@ func configure(winter: Node3D) -> void:
 	global_transform = winter.global_transform
 	var gate := winter.get_node("GateFront") as Node3D
 	for child in gate.get_children():
-		if child is MeshInstance3D:
+		if child is MeshInstance3D and child.mesh is PrimitiveMesh:
 			_gate_parts.append(child)
 		if child is StaticBody3D:
 			_gate_bodies[child] = child.collision_layer
