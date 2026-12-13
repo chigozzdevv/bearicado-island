@@ -152,17 +152,19 @@ func gather(key: String, goal: Vector3) -> void:
 	var hero = game._player
 	var event := InputEventKey.new()
 	event.physical_keycode = KEY_E
+	var tapped := false
 	for frame in 500:
 		await physics_frame
 		if game.preparation.stores.has(key) or game._passage > 0: break
 		var stick: Vector3 = hero._head.global_basis.inverse() * (goal - hero.global_position)
 		hero.touch_input = Vector2(stick.x,stick.z).limit_length()
-		if game.preparation._near == key and not event.pressed:
+		if game.preparation._near == key and not tapped:
+			tapped = true
 			event.pressed = true
 			game._input(event)
+			event.pressed = false
+			game._input(event)
 	hero.touch_input = Vector2.ZERO
-	event.pressed = false
-	game._input(event)
 	check(game.preparation.stores.has(key) or (key=="bell" and game._passage>0),"Reached "+key+" at "+str(hero.position))
 
 func site_goal(field,feet:Vector3) -> Vector3:
@@ -197,6 +199,7 @@ func play(night):
 	var max_bear_height:=0.0
 	var stages := []
 	var holds := []
+	var tapped_stage := -1
 	var interact := InputEventKey.new()
 	interact.physical_keycode = KEY_E
 	for i in (9600 if night.pack.worksite else 18000):
@@ -259,12 +262,14 @@ func play(night):
 				# Regression: approaching diagonally used to snag the trading counter.
 				goal = field.objective + Vector3(1.05,0,0.83)
 			if district:
-				# Use the same hold/release flow as a player following the prompt.
-				# Escorting the worker and crossing the bridge require walking only.
 				var action = game._hud._action
 				var use: bool = action.visible and not action.disabled
-				if interact.pressed != use:
-					interact.pressed = use
+				if not use: tapped_stage = -1
+				elif field.stage != tapped_stage:
+					tapped_stage = field.stage
+					interact.pressed = true
+					game._input(interact)
+					interact.pressed = false
 					game._input(interact)
 				if use and field.work >= 0.5 and field.stage not in holds:
 					holds.append(field.stage)
@@ -293,7 +298,7 @@ func play(night):
 	if district:
 		var contract: Dictionary = FOUNDING[district] if night.pack.worksite else RELIEF[district]
 		check(stages == contract.stages and holds == contract.holds,
-			"%s stages %s, prompted holds %s" % [district,stages,holds])
+			"%s stages %s, completed taps %s" % [district,stages,holds])
 		check(state.objective_done and state.landing_yield == contract.timber,
 			"%s completed for %d timber" % [district,state.landing_yield])
 	if night.journey == "gate":

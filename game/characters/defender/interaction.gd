@@ -4,6 +4,8 @@ var key := ""
 var point := Vector3.INF
 var busy := false
 var _time := 0.0
+var _stationary := 0.0
+var _unreachable := 0.0
 var _prop: Node3D
 var _lit := {}
 var _tint := ShaderMaterial.new()
@@ -73,6 +75,8 @@ func start() -> void:
 	if busy or key.is_empty(): return
 	busy = true
 	_time = 0
+	_unreachable = 0.0
+	_stationary = 0.0
 	_restore()
 	get_parent().repair_held = true
 
@@ -80,9 +84,20 @@ func start() -> void:
 func tick(delta: float, player) -> void:
 	if not busy: return
 	_time += delta
-	var leaving: bool = _time > 0.20 and player._movement_target().length_squared() > 0.5
-	var stalled: bool = _time > 2.8 and not player.reach.contact and player.reach.weight < 0.05
-	if not get_parent().repair_held or leaving or stalled or _time > 18.0:
+	# Keep the approach stick held during the reach. A new movement away cancels it.
+	var movement: Vector3 = player._movement_target()
+	if movement.length_squared() < 0.01: _stationary += delta
+	elif _stationary < 0.12: _stationary = 0
+	var leaving := false
+	if point.is_finite() and _stationary >= 0.12:
+		var away: Vector3 = (player.global_position - point) * Vector3(1,0,1)
+		leaving = movement.dot(away.normalized()) > 2.8
+	# A brief loss of contact after a shove should not cancel a long task.
+	if player.reach.contact or player.reach.weight >= 0.05:
+		_unreachable = 0.0
+	else:
+		_unreachable += delta
+	if not get_parent().repair_held or leaving or _unreachable > 2.8 or _time > 18.0:
 		get_parent().repair_held = false
 		busy = false
 
