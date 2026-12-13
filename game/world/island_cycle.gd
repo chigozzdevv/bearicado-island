@@ -12,8 +12,9 @@ static func ticker(forecast: Dictionary, source := false) -> String:
 	if not forecast.fresh:
 		return ("SOL  $%.2f  ·  Last seen" % forecast.price + ("  /  CoinGecko" if source else "")) if forecast.price > 0 else "SOL  ·  Offline"
 	var thaw: bool = forecast.kind == "thaw"
-	var value := "$%.2f  %s %.1f%%" % [forecast.price, "▲" if thaw else "▼", forecast.recovery if thaw else forecast.drop]
-	return "SOL  " + value + ("  ·  Daily" if forecast.snapshot else "") + ((" from 24h low" if thaw else " from 24h high") + "   /   CoinGecko" if source else "")
+	var range_text := "%.1f%% above 24h low" % forecast.recovery if thaw else "%.1f%% below 24h high" % forecast.drop
+	var status := "  ·  Daily" if forecast.snapshot else ("" if forecast.recent else "  ·  Cached")
+	return Weather.price_text(forecast) + status + "  ·  " + range_text + ("   /   CoinGecko" if source else "")
 
 static func alert(forecast: Dictionary, preparing := true) -> String:
 	if not forecast.fresh: return ""

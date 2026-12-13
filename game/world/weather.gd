@@ -1,6 +1,7 @@
 extends RefCounted
 ## Price times are in UTC seconds. The daily server provides milliseconds.
 const FRESH_SECONDS := 900
+const STREAM_SECONDS := 45
 const CLOCK_SKEW := 60
 const DAY := 86400
 
@@ -11,6 +12,11 @@ static func _number(value: Variant) -> bool:
 
 static func valid_range(price: Variant, high: Variant, low: Variant) -> bool:
 	return _number(price) and _number(high) and _number(low) and low > 0 and low <= price and price <= high
+
+
+static func price_text(report: Dictionary) -> String:
+	if report.price <= 0.0: return "SOL"
+	return ("SOL $%.4f" if report.live else "SOL $%.2f") % report.price
 
 
 static func _kind(drop: float, recovery: float) -> String:
@@ -28,7 +34,7 @@ static func reading(quote: Dictionary, now: int = 0) -> Dictionary:
 		now = int(Time.get_unix_time_from_system())
 	var daily := quote.has("closeUsd")
 	var result := {
-		"kind": "offline", "fresh": false, "snapshot": daily, "live": false,
+		"kind": "offline", "fresh": false, "snapshot": daily, "live": false, "recent": false,
 		"price": 0.0, "at": 0, "high": 0.0, "low": 0.0, "drop": 0.0, "recovery": 0.0,
 	}
 	var price: Variant = quote.get("closeUsd" if daily else "price")
@@ -75,4 +81,6 @@ static func reading(quote: Dictionary, now: int = 0) -> Dictionary:
 	result.kind = _kind(result.drop, result.recovery)
 	result.fresh = true
 	result.live = not daily
+	# A cached observation can still determine weather without indicating a live tick.
+	result.recent = not daily and now - result.at <= STREAM_SECONDS
 	return result

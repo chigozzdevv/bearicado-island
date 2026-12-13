@@ -37,7 +37,7 @@ func _ready() -> void:
 
 func streaming() -> bool:
 	return _socket != null and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN \
-		and _last_event >= 0 and Time.get_ticks_msec() - _last_event < 45000
+		and _last_event >= 0 and Time.get_ticks_msec() - _last_event < Weather.STREAM_SECONDS * 1000
 
 
 func _notification(what: int) -> void:
@@ -92,13 +92,17 @@ func _process(_delta: float) -> void:
 
 
 func _receive(body: PackedByteArray, stream: bool) -> void:
-	var next := parse_markets(body, int(Time.get_unix_time_from_system()))
+	var now := int(Time.get_unix_time_from_system())
+	var next := parse_markets(body, now)
 	if next.is_empty() or next.at < _quote.get("at", 0): return
+	var duplicate: bool = next.at == _quote.get("at", 0)
 	if stream:
 		if next.get("source") != "CoinGecko": return
-		_last_event = Time.get_ticks_msec()
-		_backoff = 1000
-	if next.at == _quote.get("at", 0): return
+		# A replayed snapshot must not suppress the HTTP fallback.
+		if (not duplicate or _last_event < 0) and now - next.at <= Weather.STREAM_SECONDS:
+			_last_event = Time.get_ticks_msec()
+			_backoff = 1000
+	if duplicate: return
 	_quote = next
 	updated.emit(_quote.duplicate())
 

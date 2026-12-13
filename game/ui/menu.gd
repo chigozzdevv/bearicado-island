@@ -16,6 +16,7 @@ signal page_changed(page_name: String)
 var _shade := ColorRect.new()
 var _veil := ShaderMaterial.new()
 var _ticker: Label
+var _price_tick := preload("res://ui/price_tick.gd").new()
 var _loading_label: Label
 const Profile := preload("res://outpost/profile.gd")
 const Graphics := preload("res://outpost/graphics.gd")
@@ -113,6 +114,7 @@ func show_page(next: String) -> void:
 	_shade.visible = not _scenery.visible
 	_veil.set_shader_parameter("edge", 0.59 if page == "village" else 0.73)
 	_veil.set_shader_parameter("veil", 0.0 if page in ["home","village"] else 0.35)
+	if is_instance_valid(_ticker): _price_tick.clear(_ticker)
 	_ticker = null
 	show()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -219,6 +221,7 @@ func _front() -> void:
 						_ticker.accept_event()
 						_data_source())
 			_page.add_child(_ticker)
+			_price_tick.show_tick(_ticker,_live.get("price_tick",{}))
 			return
 		else:
 			_nav("Start game", "play", func(): start_requested.emit(), true)
@@ -559,6 +562,11 @@ func _credits() -> void:
 func update_event(event: Dictionary) -> void:
 	if event == _live:
 		return
+	# Don't rebuild the map or drop button focus for a background price tick.
+	if page in ["village","crew","standings"] and event.has("price_tick"):
+		_live.price_tick = event.price_tick
+		_live.price_text = event.price_text
+		if event == _live: return
 	var changed: bool = str(event.get("detail","")).is_empty() != str(_live.get("detail","")).is_empty() or event.get("daily_menu", false) != _live.get("daily_menu", false) or event.get("notice", "") != _live.get("notice", "")
 	changed = changed or event.get("blocked","")!=_live.get("blocked","") or event.get("dispatch","") != _live.get("dispatch","")
 	var price: String = event.get("price_text","")
@@ -569,6 +577,8 @@ func update_event(event: Dictionary) -> void:
 			_layout()
 		else:
 			changed = true
+	if page=="home" and not changed and is_instance_valid(_ticker):
+		_price_tick.show_tick(_ticker,event.get("price_tick",{}))
 	var refresh_settings := false
 	for field in ["alerts","mobile_wallet","wallet_open","waiting","notice","linked","seeker","connected","abilities"]:
 		if event.get(field) != _live.get(field): refresh_settings = true

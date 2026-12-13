@@ -1567,6 +1567,7 @@ func live_event() -> Dictionary:
 		var info := _expansion.view()
 		var conditions := Cycle.reading(_expansion)
 		info.price_text = Cycle.ticker(conditions, true)
+		info.price_tick = conditions
 		info["dispatch"] = weather_offer().get("label","")
 		info["mobile_wallet"] = _bridge.island_active
 		info["wallet_available"] = _bridge.island_active or _deed!=null

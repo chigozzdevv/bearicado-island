@@ -15,6 +15,7 @@ signal story_choice(index: int)
 const Action := preload("res://ui/combat_button.gd")
 const Aim := preload("res://ui/reticle.gd")
 const Radar := preload("res://ui/radar.gd")
+const Weather := preload("res://world/weather.gd")
 const Pad := preload("res://ui/touch_controls.gd")
 const INK := Color("#12202a")
 const WHITE := Color("#efece0")
@@ -49,6 +50,7 @@ var _switch: Action
 var _ammo: Label
 var note: Control
 var _market: Label
+var _price_tick := preload("res://ui/price_tick.gd").new()
 var _change: Label
 var _strip := preload("res://ui/watch_strip.gd").new()
 var _health := Control.new()
@@ -153,6 +155,11 @@ func _field_label(px: int, tint: Color) -> Label:
 func market(value: String, detail := "", rising := false) -> void:
 	if _market.text != value:
 		_market.text = value
+		var px := 19
+		while px > 15 and _font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > 255.0:
+			px -= 1
+		if _market.get_theme_font_size("font_size") != px:
+			_market.add_theme_font_size_override("font_size",px)
 		_strip.queue_redraw()
 	_market.visible = _night and not value.is_empty()
 	if _change.text != detail:
@@ -161,23 +168,28 @@ func market(value: String, detail := "", rising := false) -> void:
 	_change.visible = _market.visible and not detail.is_empty()
 
 func forecast(reading: Dictionary, shift := 0, upcoming := false, count := 0) -> void:
+	_price_tick.show_tick(_market,reading)
 	if not reading.fresh:
-		market("SOL  $%.2f   ·   CoinGecko" % reading.price if reading.price > 0 else "SOL", "Last seen" if reading.price > 0 else "Offline")
+		market(Weather.price_text(reading) + (" · CoinGecko" if reading.price > 0 else ""), "Last seen" if reading.price > 0 else "Offline")
 		return
 	var thaw: bool = reading.kind == "thaw"
-	var delta := "▲ %.1f%% from 24h low" % reading.recovery if thaw else "▼ %.1f%% from 24h high" % reading.drop
+	var delta := "%.1f%% above 24h low" % reading.recovery if thaw else "%.1f%% below 24h high" % reading.drop
 	if not reading.snapshot:
 		if upcoming:
-			delta = ("▲ %.1f%%" % reading.recovery if thaw else "▼ %.1f%%" % reading.drop) + "   ·   Next watch"
+			delta = ("+%.1f%%" % reading.recovery if thaw else "−%.1f%%" % reading.drop) + "   ·   Next watch"
 		elif shift!=0:
-			delta = ("▲ %.1f%% 24h low" % reading.recovery if thaw else "▼ %.1f%% 24h high" % reading.drop)
+			delta = ("+%.1f%% 24h low" % reading.recovery if thaw else "−%.1f%% 24h high" % reading.drop)
 			delta += "   ·   %+d %s" % [shift,"bear" if absi(shift)==1 else "bears"]
-	var source := "SOL  $%.2f" % reading.price
-	if not upcoming and count > 0:
-		source += "   ·   %d bears" % count
+	var source := Weather.price_text(reading)
+	if reading.live and not reading.recent:
+		source += " · Cached"
+		if not upcoming and count > 0:
+			delta = "%d bears" % count + ("  ·  %+d from SOL" % shift if shift else "")
+	elif not upcoming and count > 0:
+		source += " · %d bears" % count
 	else:
-		source += "   ·   CoinGecko"
-	if not upcoming and shift == 0 and reading.kind == "calm":
+		source += " · CoinGecko"
+	if reading.recent and not upcoming and shift == 0 and reading.kind == "calm":
 		delta = "Calm  ·  %.1f%% off high" % reading.drop
 	market(source, ("Daily   " if reading.snapshot else "") + delta, thaw)
 
@@ -516,6 +528,7 @@ func story_objective(task: String, bearing: float, distance: float, seconds: flo
 func night_controls(on: bool) -> void:
 	_route.reset()
 	_night = on
+	if not on: _price_tick.clear(_market)
 	if on:
 		dialogue.stop()
 		dialogue.lines.clear()
