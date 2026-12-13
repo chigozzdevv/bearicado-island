@@ -184,6 +184,7 @@ func _framing(page: String) -> void:
 		_overlook.position = Vector3(-12,57,28.5)
 		_overlook.look_at(Vector3(-12,0,1.5))
 		if _menu.paused_watch: _menu._village_map.feet = _village._player.global_position
+		_menu._village_map.frame(_overlook)
 	else:
 		_overlook.environment = null
 		_overlook.projection = Camera3D.PROJECTION_PERSPECTIVE

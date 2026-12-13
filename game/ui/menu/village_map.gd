@@ -19,7 +19,24 @@ const ROADS := {
 	"harbour": [Vector2(0,2),Vector2(-5.6,0),Vector2(-9.4,-3.1),Vector2(-13.1,-3.2),Vector2(-16.8,9),Vector2(-18.1,15),Vector2(-20.5,19.8)],
 	"pass": [Vector2(0,2),Vector2(-4.8,-1),Vector2(-5.7,-4.2),Vector2(-4.8,-8.5),Vector2(-4.3,-12.1),Vector2(-6.9,-17.2)]
 }
-var _phase := 0.0
+class SignalRing extends Control:
+	var tint := Color.WHITE
+	var _age := 0.0
+
+	func _process(delta: float) -> void:
+		_age += delta
+		if _age >= 0.04:
+			_age = fmod(_age,0.04)
+			queue_redraw()
+
+	func _draw() -> void:
+		var pulse := fposmod(Time.get_ticks_msec()*0.0006,1.0)
+		draw_arc(Vector2.ZERO,10+pulse*19,0,TAU,48,Color(tint,1.0-pulse),2.0,true)
+
+var _ring := SignalRing.new()
+var _photo: SubViewport
+var _source: Camera3D
+var _layers := 0
 var _font := SystemFont.new()
 
 func _ready() -> void:
@@ -27,12 +44,49 @@ func _ready() -> void:
 	_font.font_weight = 700
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring.hide()
+	add_child(_ring)
+	resized.connect(_resize_photo)
+	visibility_changed.connect(_release_photo)
 
-func _process(delta: float) -> void:
-	_phase += delta
-	if _phase >= 0.05:
-		_phase = fmod(_phase, 0.05)
-		queue_redraw()
+# Keep the territory artwork faithful to the current island, including
+# repaired buildings, without drawing the whole settlement on every frame.
+func frame(camera: Camera3D) -> void:
+	queue_redraw()
+	if not OS.has_feature("mobile") or DisplayServer.get_name()=="headless": return
+	_source = camera
+	_layers = camera.cull_mask
+	_photo = SubViewport.new()
+	_photo.handle_input_locally = false
+	_photo.gui_disable_input = true
+	_photo.world_3d = camera.get_world_3d()
+	_photo.mesh_lod_threshold = 3.0
+	add_child(_photo)
+	var eye := Camera3D.new()
+	eye.environment = camera.environment
+	eye.set_orthogonal(camera.size,camera.near,camera.far)
+	eye.cull_mask = _layers
+	_photo.add_child(eye)
+	eye.global_transform = camera.global_transform
+	eye.make_current()
+	_resize_photo()
+	camera.cull_mask = 0
+
+func _resize_photo() -> void:
+	if not _photo or size.y < 2: return
+	var scale_factor := minf(1.0,720.0/size.y)
+	_photo.size = Vector2i((size*scale_factor).round())
+	_photo.render_target_update_mode = SubViewport.UPDATE_ONCE
+	queue_redraw()
+
+func _release_photo() -> void:
+	if is_visible_in_tree() or not is_instance_valid(_source): return
+	_source.cull_mask = _layers
+	_source = null
+
+func _exit_tree() -> void:
+	if is_instance_valid(_source): _source.cull_mask = _layers
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -51,6 +105,7 @@ func _draw() -> void:
 	var camera := get_viewport().get_camera_3d()
 	_areas.clear()
 	if not camera or camera.projection != Camera3D.PROJECTION_ORTHOGONAL: return
+	if _photo: draw_texture_rect(_photo.get_texture(),Rect2(Vector2.ZERO,size),false)
 	_coast(camera)
 	var pins := {}
 	var tint := {}
@@ -133,8 +188,9 @@ func _pin(at: Vector2, title: String, tint: Color, id: String) -> void:
 	draw_line(at,rect.get_center(),tint,1.35,true)
 	draw_circle(at,10,Color("#0b171e"),true,-1,true)
 	if chosen_now:
-		var pulse := fposmod(Time.get_ticks_msec() * 0.0006,1.0)
-		draw_arc(at,10+pulse*19,0,TAU,48,Color(tint,1.0-pulse),2.0,true)
+		_ring.position = at
+		_ring.tint = tint
+		_ring.show()
 	if id in secured or id in holdings:
 		draw_circle(at,7,tint,true,-1,true)
 		draw_polyline(PackedVector2Array([at+Vector2(-4,0),at+Vector2(-1,3),at+Vector2(4,-3)]),Color("#0b171e"),2.2,true)
