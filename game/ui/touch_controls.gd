@@ -1,4 +1,5 @@
 extends Control
+const Art := preload("res://ui/instruments.gd")
 
 signal moved(stick: Vector2)
 signal looked(amount: Vector2)
@@ -138,9 +139,7 @@ func _draw() -> void:
 	var active := _move_index >= 0 or _mouse_down or not _offset.is_zero_approx()
 	var gold := Color("#f6c57c")
 	var ivory := Color("#f9f4df")
-	draw_circle(center, RADIUS, Color("#0a1924a6"), true, -1, true)
-	draw_arc(center, RADIUS, 0, TAU, 72, Color(ivory,0.58), 1.3, true)
-	draw_arc(center, RADIUS - 6, 0, TAU, 72, Color(ivory,0.15), 1.0, true)
+	Art.paint(self, Art.PAD, center, Color.WHITE, RADIUS / 82.0)
 	var axes := _offset.normalized()
 	for index in 4:
 		var direction := Vector2.UP.rotated(index * PI * 0.5)
@@ -149,14 +148,9 @@ func _draw() -> void:
 		if key_hints:
 			draw_string(icon_font,at + Vector2(-10,5),"WDSA"[index], HORIZONTAL_ALIGNMENT_CENTER,20,13,lit)
 		else:
-			var tip := at + direction * 3
-			var back := tip - direction * 6
-			draw_polyline(PackedVector2Array([back - direction.orthogonal() * 6, tip, back + direction.orthogonal() * 6]), lit, 2, true)
+			Art.paint(self, Art.ARROWS[index], at, lit)
 	var knob := center + _offset * 0.61
 	if not _offset.is_zero_approx():
 		var angle := _offset.angle()
 		draw_arc(center, RADIUS, angle-0.47, angle+0.47, 24, gold, 3.3, true)
-	draw_circle(knob, 32.0, Color("#07121dc9"), true, -1, true)
-	draw_circle(knob, 29.0, Color(gold,0.82) if active else Color(ivory,0.32), true, -1, true)
-	draw_arc(knob,29.0,0,TAU,48,gold if active else Color(ivory,0.9),1.4,true)
-	draw_circle(knob,3.0,Color(ivory,0.9),true,-1,true)
+	Art.paint(self, Art.ENGAGED if active else Art.KNOB, knob)

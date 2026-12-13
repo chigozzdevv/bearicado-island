@@ -1,5 +1,6 @@
 extends Control
 ## A heading-up view of the gate, river and current threat, clipped to the watch radius.
+const Art := preload("res://ui/instruments.gd")
 const FENCES := [
 	[Vector2(-11.6,10),Vector2(11.6,10)],[Vector2(-11.6,10),Vector2(-11.6,-1.3)],
 	[Vector2(-11.6,-6.4),Vector2(-11.6,-10.3)],[Vector2(11.6,10),Vector2(11.6,3.65)],
@@ -21,6 +22,7 @@ var bears := PackedVector2Array()
 var path := PackedVector2Array()
 var center: Vector2
 var radius: float
+var _lines := PackedVector2Array()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -28,7 +30,7 @@ func _ready() -> void:
 func _local(v: Vector2) -> Vector2:
 	return (v-feet).rotated(-heading)*(radius/(115.0 if not sea_marks.is_empty() else 28.0))
 
-func _segment(a: Vector2,b: Vector2,color: Color,width: float) -> void:
+func _segment(a: Vector2,b: Vector2) -> void:
 	var p := _local(a)
 	var q := _local(b)
 	var v := q-p
@@ -43,17 +45,18 @@ func _segment(a: Vector2,b: Vector2,color: Color,width: float) -> void:
 	var lo := maxf(0,proj-extent)
 	var hi := minf(1,proj+extent)
 	if hi>lo:
-		draw_line(center+p+v*lo,center+p+v*hi,color,width,true)
+		_lines.append(center+p+v*lo)
+		_lines.append(center+p+v*hi)
+
+func _stroke(color: Color, width: float) -> void:
+	if _lines.is_empty(): return
+	draw_multiline(_lines, color, width, true)
+	_lines.clear()
 
 func _draw() -> void:
 	center = size*0.5
 	radius = size.x*0.48
-	draw_circle(center,radius,Color("#10232be6"),true,-1,true)
-	draw_arc(center,radius,0,TAU,72,Color("#d3e4e2b4"),1.2,true)
-	for index in 24:
-		var axis := Vector2.UP.rotated(TAU*index/24.0-heading)
-		var major := index % 6 == 0
-		draw_line(center+axis*(radius-1),center+axis*(radius-(5 if major else 3)),Color("#f9cb89") if index == 0 else Color("#c4d4d575"),1.8 if major else 0.8,true)
+	Art.paint(self, Art.RADAR, center, Color.WHITE, radius / 41.28, -heading)
 	if sea_marks.is_empty():
 		for house: Rect2 in CABINS:
 			var corners := PackedVector2Array()
@@ -63,12 +66,16 @@ func _draw() -> void:
 				corners.append(center+p)
 			if corners.size() == 4:
 				draw_colored_polygon(corners,Color("#657a7c"))
-		_segment(Vector2(-8,2),Vector2(11,2),Color("#cbdecd46"),1.4)
-		_segment(Vector2(0,-3),Vector2(0,11),Color("#cbdecd46"),1.4)
-	_segment(Vector2(17,-44),Vector2(17,45),Color("#336576"),radius*0.22)
-	_segment(Vector2(13.1,2),Vector2(22.2,2),Color("#b8af90"),2)
+		_segment(Vector2(-8,2),Vector2(11,2))
+		_segment(Vector2(0,-3),Vector2(0,11))
+		_stroke(Color("#cbdecd46"),1.4)
+	_segment(Vector2(17,-44),Vector2(17,45))
+	_stroke(Color("#336576"),radius*0.22)
+	_segment(Vector2(13.1,2),Vector2(22.2,2))
+	_stroke(Color("#b8af90"),2)
 	for fence: Array in FENCES:
-		_segment(fence[0],fence[1],Color("#a9afa4"),1.6)
+		_segment(fence[0],fence[1])
+	_stroke(Color("#a9afa4"),1.6)
 	if not sea_marks.is_empty():
 		for rock: Vector2 in SHOALS:
 			var hazard := _local(rock)
@@ -80,26 +87,21 @@ func _draw() -> void:
 		if spot.length() < radius - 6:
 			draw_arc(center + spot,3,0,TAU,14,Color("#83c9c8"),1.3,true)
 	for i in range(1,path.size()):
-		_segment(feet if i == 1 else path[i-1],path[i],Color("#ffd48ec7"),2.0)
+		_segment(feet if i == 1 else path[i-1],path[i])
+	_stroke(Color("#ffd48ec7"),2.0)
 	if goal.is_finite():
 		var ray := _local(goal)
 		var at := center + ray.normalized() * clampf(ray.length(),10.0,radius-6)
-		draw_circle(at,5.3,Color("#071f25db"),true,-1,true)
-		draw_colored_polygon(PackedVector2Array([at+Vector2.UP*5,at+Vector2.RIGHT*5,at+Vector2.DOWN*5,at+Vector2.LEFT*5]),Color("#ffc66b"))
+		Art.paint(self, Art.GOAL, at)
 	elif bears.is_empty() and point.is_finite():
 		var marker := center + _local(point).limit_length(radius-5)
 		draw_circle(marker,4.5,Color("#1b1820"),true,-1,true)
 		draw_circle(marker,3.2,Color("#ff906c") if threat else Color("#f2c477"),true,-1,true)
 	for threat_at in bears:
 		var blip := center+_local(threat_at).limit_length(radius-5)
-		draw_circle(blip,3.7,Color("#381f20"),true,-1,true)
-		draw_circle(blip,2.5,Color("#ff866b"),true,-1,true)
+		Art.paint(self, Art.BEAR, blip)
 	if show_bear:
 		var animal := center + _local(bear).limit_length(radius-5)
-		draw_circle(animal, 4.2, Color("#301b1d"), true, -1, true)
-		draw_circle(animal, 3.1, Color("#ff866b"), true, -1, true)
+		Art.paint(self, Art.TARGET, animal)
 	var angle := -vessel_yaw-heading if not sea_marks.is_empty() else 0.0
-	var tip := PackedVector2Array()
-	for vertex: Vector2 in [Vector2(0,-6),Vector2(4.8,5),Vector2(0,3),Vector2(-4.8,5)]:
-		tip.append(center+vertex.rotated(angle))
-	draw_colored_polygon(tip,Color("#a4ece0"))
+	Art.paint(self, Art.HEADING, center, Color.WHITE, 1.0, angle)
