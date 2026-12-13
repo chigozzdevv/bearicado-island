@@ -1,0 +1,7 @@
+The watchkeeper gloves use the MakeHuman hm08 body mesh.
+Source: https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
+CC0 1.0. Source credits: Data Collection AB, Joel Palmius and Jonas Hauquier.
+The hand geometry was cropped at the wrist, thickened for leather, fitted to
+the sword, and posed for a resting palm and lighthouse-lens carrying grip.
+The cut leather material, stitch patterns, cuff and Fresnel cartridge are
+original Bearicado Island artwork.
