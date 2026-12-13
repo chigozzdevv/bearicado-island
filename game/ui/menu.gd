@@ -701,7 +701,9 @@ func _village_page() -> void:
 			_nav("Claim territory","live",func():watch_chosen.emit("deed"),true).disabled=busy
 		else:
 			_nav("Claim "+str(_live.get("parent_title","East Bank")),"map",func():watch_chosen.emit("parcel/"+str(_live.parent_id)),true)
-		if "test SOL" in str(_live.get("notice","")):
+		if "Replay the route" in str(_live.get("notice","")) or "Missing watch" in str(_live.get("notice","")):
+			_nav("Replay online","again",func():watch_chosen.emit("verify_route")).disabled=busy
+		elif "test SOL" in str(_live.get("notice","")):
 			_column.add_child(_label_button("Get Devnet test SOL  ↗",func():OS.shell_open("https://faucet.solana.com/")))
 		else:
 			_column.add_child(_label("Solana Devnet   ·   Test SOL",15,MIST))

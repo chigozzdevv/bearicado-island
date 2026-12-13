@@ -89,11 +89,16 @@ func run():
 			check(mission.reserve>=40 and mission._spec.stores.size()==2 and mission._spec.conditions==weather,"Supplies and conditions carried forward")
 			await play(mission)
 			if not mission.round.held: return await finish()
+			var watches: Array = game._watch_record.history(id)
+			check(watches.size()==index+1 and watches[index].run.length()==64 and watches[index].kills.size()==mission.round.bears_stopped and watches[index].hp==mission.round.player_health,"Route record matches "+mission.journey)
 			if index < 2:
 				check(not game._expansion.practice_can_claim(id) and Journey.index(id) == index + 1, "Saved progress without granting territory")
 			for i in 110: await physics_frame
 		check(menu.page == "village" and game._expansion.practice_can_claim(id),"Completed "+id+" opens the claim")
 		check(game._expansion.practice_owned(id)==false and not game._expansion.deed(id),"Clearing does not claim wallet land")
+		var prior := int(game._winter_watch.state.night)
+		var retry := {"territory":id,"replay":false}
+		check(game.Cycle.settle(retry,null,game._winter_watch)==OK and game._winter_watch.state.night==prior,"Re-verifying a clear never advances winter twice")
 		check(preload("res://tests/deeds.gd").confirm(game._expansion,id)==OK,"Wallet confirmed "+id)
 		menu.update_event(game.live_event())
 		if not press("Continue"): return await finish()
@@ -308,4 +313,3 @@ func play(night):
 	if state.held and night._spec.has("expected"):
 		check(state.bears_stopped==night._spec.expected,"Pack matches the watch forecast (%d)" % night._spec.expected)
 	check(state.held, "%s in %.1fs stopped %d health %d reason %s" % [night.journey if night.journey else night._spec.id,state.elapsed,state.bears_stopped,state.player_health,state.loss_reason])
-

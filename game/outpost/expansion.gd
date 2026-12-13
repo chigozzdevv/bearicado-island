@@ -319,6 +319,17 @@ func settle_world(world, replay := "", visiting := "") -> void:
 	Settlements.show_sites(world, built, replay)
 
 
+func assign_route(watch: Dictionary, id: String) -> void:
+	var route := Territories.plot(id)
+	watch["route"] = id
+	watch["route_side"] = route.side
+	watch["route_objective"] = route.objective
+	watch["label"] = route.name
+	watch["fronts"] = route.side
+	watch["relief"] = id
+	watch["territory"] = id
+	watch["wave_sizes"] = Territories.waves(id)
+
 func route_for(watch: Dictionary) -> void:
 	var routes := secured_plots()
 	watch["settlements"] = routes.size()
@@ -345,15 +356,7 @@ func route_for(watch: Dictionary) -> void:
 			break
 	if not candidates.is_empty():
 		var id := candidates[night_number % candidates.size()]
-		var route := Territories.plot(id)
-		watch["route"] = id
-		watch["route_side"] = route.side
-		watch["route_objective"] = route.objective
-		watch["label"] = route.name
-		watch["fronts"] = route.side
-		watch["relief"] = id
-		watch["territory"] = id
-		watch["wave_sizes"] = Territories.waves(id)
+		assign_route(watch,id)
 	else:
 		# A contested road takes priority over leaving the village. Only
 		# settlements already reached in this save can request relief.

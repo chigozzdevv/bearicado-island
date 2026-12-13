@@ -35,6 +35,7 @@ const Campaign := preload("res://story/campaign.gd")
 const WinterWatch := preload("res://outpost/winter_watch.gd")
 const Deed := preload("res://platform/deed.gd")
 var _deed: Deed
+var _watch_record := preload("res://platform/watch.gd").new()
 var _registry := preload("res://platform/registry.gd").new()
 const Expansion := preload("res://outpost/expansion.gd")
 const AndroidBridge := preload("res://platform/android.gd")
@@ -389,6 +390,10 @@ func _attack_origin(post: String) -> Vector3:
 		return _position_markers.front_start
 	return _position_markers[post + "_start"]
 
+func _begin_night() -> void:
+	_night.begin()
+	_watch_record.begin(_director.encounter,_registry)
+
 func begin_session() -> void:
 	if _director.phase != "prep" or _finished:
 		var spec := current_raid()
@@ -411,7 +416,7 @@ func begin_session() -> void:
 		if spec.get("island",false) and not spec.get("equipped",false):
 			Cycle.equip(spec, spec.get("stores",{}), spec.get("conditions","offline"))
 			_night._spec = current_raid()
-		_night.begin()
+		_begin_night()
 		_update_regalia()
 		_hud.forecast(Cycle.reading(_expansion))
 		return
@@ -467,7 +472,7 @@ func _physics_process(delta: float) -> void:
 				preparation.depart()
 				_player.velocity = Vector3.ZERO
 				_player.active = true
-				_night.begin()
+				_begin_night()
 				fade_in()
 				if get_node("Winter")._mobile and _night.pack and DisplayServer.get_name()!="headless":
 					_prime_pack()
@@ -489,7 +494,7 @@ func _physics_process(delta: float) -> void:
 				if preparation.advance(delta):
 					if _night.on_foot:
 						preparation.depart()
-						_night.begin()
+						_begin_night()
 						return
 					_transition("")
 				return
@@ -498,6 +503,7 @@ func _physics_process(delta: float) -> void:
 			_player.global_position = _night.entry_point() if _night.round.hunting or _night.visiting else Night.GATE_IN
 		_villagers.advance_defense(delta)
 		_night.advance(delta)
+		_watch_record.sample(_night,_registry)
 		return
 	if _player.global_position.y < -5.5:
 		_player.velocity = Vector3.ZERO
@@ -948,12 +954,21 @@ func _finish_chapter(spec: Dictionary, result) -> void:
 
 
 func _on_night_end(held: bool) -> void:
+	if held: _watch_record.finish(_night,_registry)
 	_finished = true
 	_player.active = false
 	_player.touch_input = Vector2.ZERO
 	_set_capture(false)
 	var result = _night.round
 	var spec := current_raid()
+	if spec.get("verification",false) and held:
+		_expansion.selected = spec.territory
+		if Profile.persist()==OK:
+			_director.encounter["secured_now"] = spec.territory
+			_transition("Route cleared")
+		else:
+			_hud.show_result(false,0,0,0,"Could not save your route","Check storage, then retry.","Retry")
+		return
 	if spec.has("sortie"):
 		var expedition: bool = spec.sortie.kind == "thaw"
 		var heading := ("Expedition complete" if expedition else "Village held") if held else ("Expedition lost" if expedition else "Village breached")
@@ -1254,8 +1269,8 @@ func _confirm_deed(parcel: String) -> void:
 	_island_signed(result)
 
 
-func _open_browser(kind: String, partner := "", receipt := "") -> void:
-	if not _deed or _deed.begin(kind,_expansion.owner,partner,receipt)!=OK:
+func _open_browser(kind: String, partner := "", receipt := "", plan := {}) -> void:
+	if not _deed or _deed.begin(kind,_expansion.owner,partner,receipt,plan)!=OK:
 		_expansion.notice = "Could not open the wallet."
 		return
 	_expansion.wallet_open = true
@@ -1295,10 +1310,32 @@ func _claim_territory() -> void:
 	if not _expansion.linked():
 		_link_wallet()
 		return
-	if _bridge.island_active:
-		_expansion.pending = true
-		_bridge.submit_deed(id,_expansion.owner,_expansion.session)
-	else: _open_browser(id)
+	if _expansion.pending or _expansion.wallet_open: return
+	var session := _expansion.session
+	_expansion.pending = true
+	_expansion.notice = "Checking the route…"
+	var request := {"parcel":id,"session":session}
+	var proof := request.duplicate()
+	proof["parts"] = _watch_record.history(id)
+	var result: Dictionary = await _registry.request("/island/qualify",proof)
+	if session!=_expansion.session: return
+	if result.get("verified",false):
+		_expansion.notice = "Preparing Devnet claim…"
+		if _bridge.island_active:
+			_bridge.submit_deed(id,_expansion.owner,session)
+			return
+		result = await _registry.request("/island/plan",request)
+		if session!=_expansion.session: return
+		if result.get("existing",false):
+			await _confirm_deed(id)
+			return
+		if result.has("signature"):
+			_expansion.pending = false
+			_open_browser(id,"","",result)
+			return
+	_expansion.pending = false
+	_expansion.notice = result.get("error","Claim unavailable. Try again.")
+	if result.get("expired",false): _expansion.session = ""
 
 
 func _receive_daily(payload: Dictionary) -> void:
@@ -1408,6 +1445,19 @@ func choose_watch(action: String) -> bool:
 		"proof":
 			var link := _expansion.proof()
 			if link != "": OS.shell_open(link)
+		"verify_route":
+			var id := _expansion.selected
+			if not _expansion.practice_can_claim(id) or _expansion.pending: return false
+			_expansion.notice = ""
+			if id in ["river","ridge"]:
+				if Journey.remember(id,{})!=OK: return false
+				_open(Cycle.build(_expansion,_winter_watch,id))
+			else:
+				var spec := Cycle.build(_expansion,_winter_watch)
+				_expansion.assign_route(spec,id)
+				spec["verification"] = true
+				_open(spec)
+			return true
 		"play", "replay":
 			if _expansion.pending_plot()!="":
 				_expansion.selected = _expansion.pending_plot()

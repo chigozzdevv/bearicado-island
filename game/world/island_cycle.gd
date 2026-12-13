@@ -193,17 +193,15 @@ static func settle(spec: Dictionary, result, winter) -> Error:
 		return Journey.remember(parcel, {})
 	var section := "landing_practice" if parcel == "river" else "ridge_parcel"
 	var save := Profile.data()
+	# Replaying to recover a missing online record cannot advance winter twice.
+	if save.has_section_key(section,"stage"): return Journey.remember(parcel,{})
 	var before := Journey.record(parcel)
 	save.set_value("trail", parcel, {})
-	var first_clear := not save.has_section_key(section,"stage")
-	if first_clear:
-		save.set_value(section, "stage", "cleared")
-		save.set_value(section, "cargo", spec.cargo)
+	save.set_value(section, "stage", "cleared")
+	save.set_value(section, "cargo", spec.cargo)
 	var error: Error = winter.record(spec.winter_night, true, result.roster, false, result.supplies_delivered + result.landing_yield, result.broken_posts, result.attacked)
 	if error != OK:
 		save.set_value("trail", parcel, before)
-		if first_clear:
-			save.erase_section_key(section, "stage")
-			save.erase_section_key(section, "cargo")
+		save.erase_section_key(section, "stage")
+		save.erase_section_key(section, "cargo")
 	return error
-
