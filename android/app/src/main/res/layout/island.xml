@@ -1,0 +1,22 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/island_tile" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#0e1e29" android:contentDescription="@string/widget_desc">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="centerCrop" android:src="@drawable/bearicado" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_vertical" android:background="@drawable/shade"
+        android:paddingLeft="16dp" android:paddingRight="12dp">
+        <TextView android:id="@+id/site" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="BEARICADO" android:letterSpacing="0.12" android:textSize="11sp" android:textColor="#ffd18b"
+            android:fontFamily="sans-serif-medium" android:maxLines="1" />
+        <TextView android:id="@+id/danger" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Village" android:textSize="22sp" android:textStyle="bold" android:textColor="#fff9ed"
+            android:fontFamily="sans-serif-condensed" android:maxLines="1" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <TextView android:id="@+id/price" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="SOL" android:textColor="#94e4d4" android:textSize="14sp" android:textStyle="bold"/>
+            <TextView android:id="@+id/provider" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="CoinGecko" android:paddingLeft="9dp" android:textColor="#f6f7ed" android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
