@@ -12,6 +12,27 @@ static func foot(cycle: float, stance: float, reach: float, clearance: float) ->
 	return Vector2(lerpf(-reach, reach, eased), sin(swing * PI) * clearance)
 
 
+# A paw peels away from the back of the print. The wrist folds first, then
+# reaches forward and starts sweeping back before the next contact.
+static func paw(phase: float, stance: float, stride: float, run: float, fore: bool) -> Vector3:
+	var reach := stride*stance*.5
+	if phase <= stance:
+		return Vector3(reach-stride*phase,0.,0.)
+	var t := (phase-stance)/(1.0-stance)
+	var lift := lerpf(.113, .234 if fore else .188, run)
+	var crest := .42 if fore else .35
+	var sweep := stride*(1.-stance)
+	var folded := Vector3(-reach*.19,lift,-.47 if fore else -.52)
+	if t < crest:
+		return Vector3(-reach,0,0).bezier_interpolate(
+			Vector3(-reach-sweep*crest/3.,lift*.25,-.28),
+			folded-Vector3(reach*.71,0,.065),folded,t/crest)
+	var remaining := (1.-crest)/crest
+	return folded.bezier_interpolate(folded+Vector3(reach*.71,0,.065)*remaining,
+		Vector3(reach+sweep*(1.0-crest)/3.,lift*.11,.23),
+		Vector3(reach,0,0),(t-crest)/(1.-crest))
+
+
 # Running boot track in metres forward, sole clearance and pitch. During
 # support the toe stays over the same patch of ground as the heel rolls up.
 # In flight the heel folds first, then the knee leads the foot through.

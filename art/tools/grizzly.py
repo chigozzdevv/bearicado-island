@@ -11,6 +11,8 @@ from pathlib import Path
 import struct
 import sys
 
+import muzzle
+
 
 def ramp(low, high, value):
     t = min(1, max(0, (value - low) / (high - low)))
@@ -85,6 +87,9 @@ def encode(src, dest):
     bone('Chest','Spine',(0,.17,.15))
     bone('Neck','Chest',(0,.25,.38))
     bone('Head','Neck',(0,.27,.56))
+    bone('Jaw', 'Head', (0., 1.107/1.23-.766282, 1.11/1.52))
+    for side, sign in (('L',1),('R',-1)):
+        bone('Ear'+side,'Head',(.202*sign,.537,.619))
     for fore in (True,False):
         for side,sign in (('L',1),('R',-1)):
             prefix = ('Fore' if fore else 'Hind') + side
@@ -121,19 +126,19 @@ def encode(src, dest):
                 weights[prefix+'Upper'] = q*(1-lower)
                 weights[prefix+'Lower'] = q*lower*(1-paw)
                 weights[prefix+'Paw'] = q*lower*paw
+        ear = ramp(.137,.213,abs(x))*ramp(.527,.603,y)*ramp(.54,.603,z)*(1-ramp(.655,.69,z))
+        if ear > 0.:
+            weights = {k:w*(1-ear) for k,w in weights.items()}
+            weights['EarL' if x > 0. else 'EarR'] = ear
         chosen = sorted(((w,bones[k]) for k,w in weights.items()),reverse=True)[:4]
         total = sum(w for w,_ in chosen)
         return [j for _,j in chosen], [w/total for w,_ in chosen]
 
     joints, weights = zip(*(influences(*p) for p in points))
     attr = scene['meshes'][0]['primitives'][0]['attributes']
-    attr['JOINTS_0'] = accessor(joints,'<4B',5121,'VEC4')
-    attr['WEIGHTS_0'] = accessor(weights,'<4f',5126,'VEC4')
     # Keep the undercoat's comb direction attached to the skin during animation.
     flow = [(z*1.22+y*.28+abs(x)*.62,-y-.14*z+abs(x)*.63) for x,y,z in fitted]
-    density = [(1-ramp(.44,.74,z),1,1,1) for x,y,z in points]
-    attr['TEXCOORD_1'] = accessor(flow,'<2f',5126,'VEC2')
-    attr['COLOR_0'] = accessor(density,'<4f',5126,'VEC4')
+    density = [(1-ramp(.538,.784,z),1,1,1) for x,y,z in points]
     # Short, curved guard-hair cards follow the surface and share its skinning.
     # Positions are area-sampled; the second UV set picks up the local coat colour.
     def read_entries(index, layout):
@@ -156,6 +161,25 @@ def encode(src, dest):
     uv = read_entries(attr['TEXCOORD_0'],'<2f')
     indices = [i for (i,) in read_entries(3,'<I')]
     tris = list(zip(indices[::3],indices[1::3],indices[2::3]))
+    # Export the fitted surfaces once. The engine supplies the coat textures.
+    scene['accessors'].clear()
+    scene['bufferViews'].clear()
+    scene['materials'] = [dict(name='Winter coat')]
+    for key in ('textures', 'images', 'samplers'):
+        scene.pop(key, None)
+    blob.clear()
+    shape, normal, texture, nap, shade, ids, ws, polygons = muzzle.fit(
+        fitted, strand_normal, uv, tris, flow, density, joints, weights, bones['Head'], bones['Jaw'])
+    attr['POSITION'] = accessor(shape, '<3f', 5126, 'VEC3')
+    scene['accessors'][attr['POSITION']].update(min=list(map(min, zip(*shape))), max=list(map(max, zip(*shape))))
+    attr['NORMAL'] = accessor(normal, '<3f', 5126, 'VEC3')
+    attr['TEXCOORD_0'] = accessor(texture, '<2f', 5126, 'VEC2')
+    attr['TEXCOORD_1'] = accessor(nap, '<2f', 5126, 'VEC2')
+    attr['COLOR_0'] = accessor(shade, '<4f', 5126, 'VEC4')
+    attr['JOINTS_0'] = accessor(ids, '<4B', 5121, 'VEC4')
+    attr['WEIGHTS_0'] = accessor(ws, '<4f', 5126, 'VEC4')
+    scene['meshes'][0]['primitives'][0]['indices'] = accessor(
+        [(i,) for face in polygons for i in face], '<H', 5123, 'SCALAR')
     area = []
     cumulative = 0.0
     for a,b,c in tris:
@@ -213,9 +237,6 @@ def encode(src, dest):
     scene['nodes'][0].update(name='Grizzly',skin=0)
     scene['skins'] = [dict(name='GrizzlyRig', joints=joint_nodes, skeleton=joint_nodes[0],
                            inverseBindMatrices=accessor(bind,'<16f',5126,'MAT4'))]
-    scene['materials'][0]['name'] = 'Winter coat'
-    scene['materials'][0]['pbrMetallicRoughness']['metallicFactor'] = 0
-    scene['materials'][0]['normalTexture']['scale'] = .82
     scene['asset']['copyright'] = 'Grizzly Bear by Mint (CC0 1.0). Rig and adaptation by Bearicado Island.'
     scene['buffers'][0]['byteLength'] = len(blob)
     document = json.dumps(scene,separators=(',',':')).encode()

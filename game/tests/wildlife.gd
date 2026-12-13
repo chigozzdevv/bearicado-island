@@ -114,7 +114,7 @@ func run() -> void:
 	animal.scale = Vector3.ONE*1.16
 	var mesh := animal.find_child("Grizzly",true,false) as MeshInstance3D
 	var hair := animal.find_child("GuardHair",true,false) as MeshInstance3D
-	check(mesh and hair and mesh.skin and hair.skin and animal._skeleton.get_bone_count()==17,"Textured grizzly imports with its coat, guard hairs and fitted rig")
+	check(mesh and hair and mesh.skin and hair.skin and animal._skeleton.get_bone_count()==20,"Textured grizzly imports with its coat, guard hairs and fitted rig")
 	var compact := mesh.get_meta("mobile_coat") as ArrayMesh
 	check(compact and compact.surface_get_array_len(0) < mesh.mesh.surface_get_array_len(0) * 0.7, "Mobile skinning uses fewer vertices")
 	if compact:
@@ -144,6 +144,8 @@ func run() -> void:
 	animal.set_pose("windup",1.0)
 	for frame in 30:
 		animal._animate(1.0/60)
+	check(animal._gape>.38 and animal._ear_fold>.55,"A warning opens the jaw and lays the ears back")
+	check(animal._skeleton.get_bone_parent(animal._jaw)==animal._head,"The jaw follows the head through the turn")
 	var raised := paw()
 	check(raised.y>rest.y+.24,"The threat display visibly lifts a forepaw")
 	animal.set_pose("attack",1.0)
@@ -151,6 +153,7 @@ func run() -> void:
 		animal._animate(1.0/60)
 	check(paw().z<raised.z-.38,"The raised forepaw sweeps forward on release")
 	animal.reset_pose()
+	check(animal._gape==0 and animal._ear_fold==0,"A reused bear starts relaxed")
 	animal.striking_paw=1
 	var planted_left := paw()
 	var resting_right := paw(1)

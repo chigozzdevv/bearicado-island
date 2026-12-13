@@ -18,6 +18,10 @@ var _spine: int
 var _chest: int
 var _neck: int
 var _head: int
+var _jaw: int
+var _ears := Vector2i.ZERO
+var _gape := 0.0
+var _ear_fold := 0.0
 var _phase := 0.0
 var stride_scale := 1.0
 var head_lead := 0.0
@@ -63,7 +67,7 @@ func _ready() -> void:
 		surface.mesh = surface.get_meta("mobile_coat", surface.mesh)
 	add_child(model)
 	var undercoat := ShaderMaterial.new()
-	undercoat.shader = preload("res://characters/visuals/grizzly-coat.gdshader")
+	undercoat.shader = preload("res://characters/visuals/mobile_fur.gdshader") if OS.has_feature("mobile") else preload("res://characters/visuals/grizzly-coat.gdshader")
 	undercoat.set_shader_parameter("base",COAT)
 	undercoat.set_shader_parameter("normal_coat",preload("res://assets/wildlife/grizzly_normal.jpg"))
 	if not OS.has_feature("mobile"):
@@ -82,6 +86,8 @@ func _ready() -> void:
 	_chest = _skeleton.find_bone("Chest")
 	_neck = _skeleton.find_bone("Neck")
 	_head = _skeleton.find_bone("Head")
+	_jaw = _skeleton.find_bone("Jaw")
+	_ears = Vector2i(_skeleton.find_bone("EarL"), _skeleton.find_bone("EarR"))
 	for prefix: String in ["ForeL","ForeR","HindL","HindR"]:
 		var hip := _skeleton.find_bone(prefix+"Upper")
 		var knee := _skeleton.find_bone(prefix+"Lower")
@@ -115,6 +121,8 @@ func reset_pose() -> void:
 	_pace = 0.0
 	_pose = "idle"
 	_coil = 0.0
+	_gape = 0.0
+	_ear_fold = 0.0
 	_swipe = 0.0
 	_flinch = 0.0
 	_chest_lag = 0.0
@@ -173,6 +181,22 @@ func _process(delta: float) -> void:
 
 func _rotate(bone: int, pitch: float, yaw: float = 0.0, roll: float = 0.0) -> void:
 	_skeleton.set_bone_pose_rotation(bone,Quaternion.from_euler(Vector3(pitch,yaw,roll)))
+
+func _expression(delta: float, recoil: float) -> void:
+	var cycle := _age * (6.1 - weight_shift) + breath_offset
+	var pant := (0.055+0.048*sin(cycle))*_pace + _rush*0.068
+	var snarl := 0.19*_plant + 0.49*_coil + 0.38*_swipe + 0.22*_stagger + 0.25*recoil
+	var opening := minf(0.57, pant + snarl) * (1.0-_collapse) + 0.078*_collapse
+	_gape = lerpf(_gape,opening,1.0-exp(-delta*(16.0 if opening>_gape else 9.0)))
+	_rotate(_jaw,-_gape,(0.017*sin(cycle)+0.029*_recoil)*_gape)
+	var flat := clampf(0.65*_coil+_swipe+recoil+_collapse+0.33*_rush,0.0,1.0)
+	_ear_fold = lerpf(_ear_fold,flat,1.0-exp(-delta*14.0))
+	for ear in 2:
+		var side := 1.0 if ear == 0 else -1.0
+		var twitch := smoothstep(.971,1.0,cos(cycle*.38+float(ear)*1.6))
+		var turn := maxf(0.0, _look_ahead*side)
+		_rotate(_ears[ear],_ear_fold*.69 + .23*twitch + .14*turn,
+			side*(.42*turn+.24*twitch),side*(.35*_ear_fold + .06*turn))
 
 func _animate(delta: float) -> void:
 	_age += delta
@@ -237,10 +261,11 @@ func _animate(delta: float) -> void:
 		.77*twist+.12*_bank,.86*twist+.12*_bank+.065*swing*_pace*weight_shift-.2*_recoil-.1*limp)
 	_look_ahead = lerpf(_look_ahead, head_lead*(1.0-_collapse), 1.0-exp(-delta*10.0))
 	var tracking := .062*sin(_age*1.09+breath_offset)*(1.0-_pace)*(1.0-_collapse)+_look_ahead*0.54
-	_rotate(_neck,-.116*_head_lag+.026*breathing+.054*swing*_pace-.34*_coil-.08*_swipe-.18*_rush+.18*_stagger,
+	_rotate(_neck,-.116*_head_lag+.026*breathing+.054*swing*_pace-.15*_coil-.08*_swipe-.18*_rush+.18*_stagger,
 		tracking-.53*twist-.35*_recoil+.20*_bank-.47*_collapse*fall_side,.13*_recoil)
-	_rotate(_head,.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+(.10+.26*_high_hit)*recoil+.10*_rush-.10*_collapse+.12*_coil,
+	_rotate(_head,.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+(.10+.26*_high_hit)*recoil+.10*_rush-.10*_collapse+.22*_coil,
 		tracking*.5-.32*twist,hand*.07*_coil-.047*swing*_pace-.22*_collapse*fall_side)
+	_expression(delta,recoil)
 	var pressure := Vector4.ZERO
 	# Both forelegs share the chest, both hind legs share the pelvis.
 	var chest := _skeleton.get_bone_global_pose(_legs[0].parent).affine_inverse()
@@ -259,8 +284,9 @@ func _animate(delta: float) -> void:
 		if i == striking_paw:
 			# Keep the raised paw out of the walking cycle until the swipe is spent.
 			step_weight *= 1.0 - smoothstep(0.0, .55, _coil+_swipe)
-		var offset := Stride.foot(cycle,stance,stride*stance*.5,lerpf(.11,.21,sprint))*step_weight
-		var paw_roll := sin(PI*clampf((cycle-stance)/(1.0-stance),0.0,1.0))*-.28*step_weight
+		var track := Stride.paw(cycle,stance,stride,sprint,fore)*step_weight
+		var offset := Vector2(track.x,track.y)
+		var paw_roll := track.z
 		var anchor: Vector3 = _legs[i].anchor
 		var target := anchor + Vector3(-_bank*offset.y*0.32,offset.y,-offset.x)
 		if absf(arc_rate) > .001:

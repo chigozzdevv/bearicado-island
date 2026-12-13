@@ -19,6 +19,12 @@ func _compact(body: MeshInstance3D) -> ArrayMesh:
 	var poses := []
 	poses.resize(body.skin.get_bind_count())
 	poses.fill(Transform3D.IDENTITY)
+	# Simplify the open silhouette. Closed lips share positions but must
+	# remain independently skinned throughout a snarl.
+	for i in poses.size():
+		if body.skin.get_bind_name(i) == &"Jaw":
+			var bind := body.skin.get_bind_pose(i)
+			poses[i] = bind.affine_inverse() * Transform3D(Basis(Vector3.RIGHT,-0.56), Vector3.ZERO) * bind
 	var importer := ImporterMesh.new()
 	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, source)
 	importer.generate_lods(60.0, 25.0, poses)

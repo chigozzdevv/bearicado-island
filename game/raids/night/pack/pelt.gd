@@ -68,20 +68,9 @@ func _skin(kind:String, scars:int) -> void:
 	var tint := Color("#ffd3ad") if kind == "old_red" else (Color("#d5b79b") if kind == "cub" else Color.WHITE)
 	_tufts.material_override.set_shader_parameter("tint", tint)
 	if not _coats.has(kind):
-		if OS.has_feature("mobile"):
-			var coat := StandardMaterial3D.new()
-			coat.albedo_texture = COAT
-			coat.normal_enabled = true
-			coat.normal_texture = preload("res://assets/wildlife/grizzly_normal.jpg")
-			coat.normal_scale = 0.83
-			coat.albedo_color = tint
-			coat.roughness = 0.89
-			coat.metallic_specular = 0.22
-			_coats[kind] = coat
-		else:
-			var fur: ShaderMaterial = _hide_mesh.material_override.duplicate()
-			fur.set_shader_parameter("tint", tint)
-			_coats[kind] = fur
+		var fur: ShaderMaterial = _hide_mesh.material_override.duplicate()
+		fur.set_shader_parameter("tint", tint)
+		_coats[kind] = fur
 	_hide_mesh.material_override=_coats[kind]
 	for child in _marks.get_children():
 		_marks.remove_child(child)
@@ -97,7 +86,6 @@ func _skin(kind:String, scars:int) -> void:
 		brush.bake()
 
 func exposure(weather:String) -> void:
-	if OS.has_feature("mobile"): return
 	var snow:float={"storm":1.0,"red":.76,"frost":.44,"thaw":0.0}.get(weather,.2)
 	var coat_key := _kind+"_"+weather
 	if not _coats.has(coat_key):

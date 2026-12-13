@@ -9,14 +9,14 @@ uniform sampler2D strands : filter_linear_mipmap_anisotropic, repeat_enable;
 
 void fragment() {
 	vec3 source = texture(base,UV).rgb;
-	vec3 nap = texture(strands,UV2*1.35).rgb;
+	vec3 nap = texture(strands,UV2*vec2(0.77,0.53)).rgb;
 	// The long underfur follows UV2. A second, narrower curl layer keeps
 	// highlights broken up over the shoulder as the animal turns.
 	vec3 curl = texture(strands,UV2*vec2(3.15,1.96) + 0.38).rgb;
 	vec3 property = texture(orm,UV).rgb;
-	float grain = (nap.r*0.58 + nap.g*0.12 + curl.r*0.30) - 0.45;
+	float grain = (nap.r*0.58 + nap.g*0.22 + curl.r*0.20) - 0.36;
 	float detail = COLOR.r;
-	ALBEDO = source * tint * (1.0 + detail * grain * 0.88) * mix(0.70, 1.0, property.r);
+	ALBEDO = source * tint * mix(vec3(1.0), vec3(0.96,0.87,0.76) * (0.99 + grain*1.85),detail) * mix(0.70, 1.0, property.r);
 	NORMAL_MAP = texture(normal_coat,UV).rgb;
 	NORMAL_MAP.xy += (curl.rg - vec2(0.45)) * vec2(0.23,0.12) * detail;
 	NORMAL_MAP_DEPTH = 0.94;
@@ -33,4 +33,7 @@ void fragment() {
 	ROUGHNESS = mix(ROUGHNESS,0.97,crust);
 	RIM = (0.061+0.12*tuft+0.072*up)*detail;
 	RIM_TINT = 0.62;
+	ALBEDO = mix(COLOR.rgb,ALBEDO,COLOR.a);
+	NORMAL_MAP = mix(vec3(0.5,0.5,1.0),NORMAL_MAP,COLOR.a);
+	ROUGHNESS = mix(0.54,ROUGHNESS,COLOR.a);
 }
