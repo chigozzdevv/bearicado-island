@@ -179,7 +179,7 @@ func clear_guide() -> void:
 
 # Replace the task with the action in the same line once in reach.
 func hold_prompt(verb: String, progress: float, kind := "use") -> String:
-	var prompt := ("Hold to " if is_touch else "Hold E to ") + verb
+	var prompt := ("Tap to " if is_touch else "E · ") + verb
 	context_action(kind, prompt)
 	_action.legend = ""
 	_action.disabled = false
@@ -643,10 +643,10 @@ func context_action(kind: String, caption: String = "") -> void:
 		var to_station := _radar.goal - _radar.feet
 		_compass.bearing = atan2(to_station.x, -to_station.y) - _radar.heading
 	_action.glyph = kind
-	_action.legend = ("REPAIR" if kind == "post" else "HOLD") if _night else ("USE" if _exploring else caption)
+	_action.legend = ("REPAIR" if kind == "post" else "USE") if _night else ("USE" if _exploring else caption)
 	_verb.text = caption
 	_verb.visible = (_exploring or _night) and _action.visible and not caption.is_empty() and not _choices.visible
-	if _night and kind == "post" and not is_touch and caption == "Hold to repair": _verb.text = "Hold E to repair"
+	if _night and kind == "post" and not is_touch and caption == "Repair": _verb.text = "E · Repair"
 	_action.accessibility_name = caption.capitalize()
 	_action.queue_redraw()
 

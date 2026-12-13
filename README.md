@@ -10,7 +10,7 @@ A first-person winter survival game for **Solana Seeker and Mac**. When SOL fall
 
 ## Your first night
 
-1. Choose **Play**. Follow the gold marker and hold the hand button or **E** to collect timber and supplies.
+1. Choose **Play**. Follow the gold marker. Tap the glowing timber or supply handle, tap the hand button or press **E** once.
 2. Ring the bell or wait for dusk. Free the sled and escort Mara home.
 3. Rescue Iven. Use the recovered timber to reinforce the village. Hold off the bears to unlock the East Bank claim.
 

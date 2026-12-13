@@ -7,6 +7,7 @@ const PALM := Vector3(0.005, -0.038, -0.102)
 const PAD := Vector3(0.004, -0.036, -0.135)
 var point := Vector3.ZERO
 var stance := Vector3.INF
+var grip_axis := Vector3.ZERO
 var requested := false
 var contact := false
 var mode := ""
@@ -24,6 +25,7 @@ func reset() -> void:
 	requested = false
 	contact = false
 	mode = ""
+	grip_axis = Vector3.ZERO
 	weight = 0.0
 	grasp = 0.0
 	_time = 0.0
@@ -130,6 +132,10 @@ func apply(camera: Camera3D, left: Node3D, right: Node3D, curl: float, night: bo
 	if forward.is_zero_approx(): return curl
 	var orientation := Basis.looking_at(forward.normalized(), Vector3.UP)
 	orientation = orientation.rotated(orientation.x, -0.16 if mode=="press" else -0.105)
+	if mode in ["timber","tin"] and not grip_axis.is_zero_approx():
+		var bar := grip_axis if grip_axis.dot(orientation.x) > 0 else -grip_axis
+		var hand := Basis(bar,Vector3.UP,bar.cross(Vector3.UP)).orthonormalized()
+		orientation = orientation.slerp(hand,0.85*smoothstep(0.2,0.95,mix))
 	if mode=="pull": orientation = orientation.rotated(orientation.z,-1.12)
 	var wrist := camera.global_basis.inverse()*orientation
 	var end := local - wrist*palm()

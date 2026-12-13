@@ -1,5 +1,5 @@
 extends SceneTree
-## Exercise the same holds used by touch and keyboard, with the live camera.
+## Exercise the same taps used by touch and keyboard, with the live camera.
 const Island := preload("res://outpost/island.tscn")
 const Walker := preload("res://characters/visuals/crew.gd")
 var app
@@ -99,7 +99,24 @@ func collect(key: String, start: Vector3, yaw: float) -> void:
 	var wrist_distance := 0.0
 	var mesh_gap := INF
 	var planted := false
-	game._night.repair_held = true
+	var action = game._night.action
+	check(action.key==key and action.visible and not action._lit.is_empty(),key+" highlights the reachable prop")
+	if key=="stock":
+		var tap := InputEventScreenTouch.new()
+		tap.position = player.view_camera().unproject_position(action.point)
+		tap.index = 4
+		tap.pressed = true
+		root.push_input(tap,true)
+		tap.pressed = false
+		root.push_input(tap,true)
+	else:
+		var use := InputEventKey.new()
+		use.physical_keycode=KEY_E
+		use.pressed=true
+		root.push_input(use,true)
+		use.pressed=false
+		root.push_input(use,true)
+	check(action.busy and not action.visible, "Tap and release starts one "+key+" interaction")
 	for frame in 130:
 		await physics_frame
 		if game._passage>0 or prep.stores.has(key): break

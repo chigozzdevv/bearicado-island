@@ -146,6 +146,24 @@ func _put_back() -> void:
 		_game._villagers._bell.cord.scale.y = 1.0
 		_game._villagers._bell.cord.rotation.x = 0
 
+func _grip_at(item: Node3D, feet: Vector3) -> Vector3:
+	if _near == "timber":
+		return Vector3(clampf(item.to_local(feet).x,-0.256,0.256),0.482,0)
+	return Vector3(0,0.117,0)
+
+
+func _offer(at: Vector3) -> void:
+	var action = _game._night.action
+	if _near == "bell":
+		var bell = _game._villagers._bell
+		action.offer(_near,bell.cord.to_global(bell.KNOT),bell.cord)
+	elif not _near.is_empty():
+		var item: Node3D = delivery.kit if _near=="parcel" else _pickups[_near]
+		action.offer(_near,item.to_global(_grip_at(item,at)),item)
+	else:
+		action.offer(_service,Vector3.INF)
+
+
 func _take(delta: float, player) -> void:
 	var bell := _near == "bell"
 	var point: Vector3
@@ -155,8 +173,7 @@ func _take(delta: float, player) -> void:
 		if not is_instance_valid(_held_item):
 			_held_item = delivery.kit if _near=="parcel" else _pickups[_near]
 			_origin = _held_item.global_transform
-			var hand: Vector3 = _held_item.to_local(player.global_position)
-			_grip = Vector3(clampf(hand.x,-0.256,0.256),0.482,0) if _near=="timber" else Vector3(0,0.117,0)
+			_grip = _grip_at(_held_item,player.global_position)
 		point = _held_item.to_global(_grip)
 	# Approach the long face of the bench rather than reaching through its
 	# solid end. The bell uprights leave a similar opening on either side.
@@ -172,13 +189,9 @@ func _take(delta: float, player) -> void:
 		player.reach.stance = Vector3(across, centre.y, centre.z+side*deep)
 	var mode := "pull" if bell else ("timber" if _near=="timber" else "tin")
 	var ready: bool = player.hold_point(point,mode)
-	# Reaching, taking the weight and stowing are separate parts of one hold.
-	# Contact gates both the prop motion and the reward.
-	if not ready:
-		if _lift==0: _progress = minf(0.35,_progress+delta/1.1)
-		return
-	_progress = minf(1.0,_progress+delta/1.1)
-	if player.reach.grasp < 0.86: return
+	if not bell: player.reach.grip_axis = _held_item.global_basis.x.normalized()
+	if _lift == 0: _progress = player.reach.weight * 0.25 + player.reach.grasp * 0.15
+	if not ready or player.reach.grasp < 0.86: return
 	var before := _lift
 	_lift = minf(1.0,_lift+delta/0.59)
 	if before==0:
@@ -188,7 +201,7 @@ func _take(delta: float, player) -> void:
 		_toward = _toward.normalized()
 		_game._play("thud",point,-20.0)
 	if not bell: _move_load(player)
-	_progress = minf(_progress,0.40+0.6*_lift)
+	_progress = 0.40+0.6*_lift
 
 func _move_load(player) -> void:
 	# Clear the stack before lowering to the left hip. Keep both the prop
@@ -234,6 +247,8 @@ func _draw(delta: float) -> void:
 		_put_back()
 		_progress = 0
 		_near = closest
+	_game._night.action.tick(delta,player)
+	_offer(at)
 	var holding: bool = (_near != "" or _service != "") and _game._night.repair_held
 	if not holding:
 		_progress = 0
@@ -245,7 +260,7 @@ func _draw(delta: float) -> void:
 				_game._villagers._bell.tug(smoothstep(0.0,0.78,_lift))
 		if _lift==0 and _held_item: _put_back()
 	elif _service != "":
-		_progress = minf(1.0,_progress+delta/1.1)
+		_progress = 1.0
 	else:
 		_take(delta,player)
 	if _progress >= 1.0 and (not _service.is_empty() or _lift >= 1.0):
@@ -274,6 +289,7 @@ func _draw(delta: float) -> void:
 		_game._night.repair_held = false
 		_progress = 0.0
 		_near = ""
+		_game._night.action.clear()
 	var target := _near
 	if target.is_empty():
 		for key: String in ["timber","stock","bell"]:
@@ -300,7 +316,6 @@ func _draw(delta: float) -> void:
 		_hud._action.accessibility_name = "Assign crew" if _service=="crew" else "Open Trading Post"
 		_hud._action.fill = _progress
 		_hud._action.disabled = false
-		if holding: task = _hud.hold_prompt("assign crew" if _service=="crew" else "open Trading Post",_progress)
 	elif _near.is_empty():
 		_hud.context_action("")
 	elif target == "bell":
@@ -319,6 +334,7 @@ func _draw(delta: float) -> void:
 	_hud._condition.add_theme_color_override("font_color", _hud.WHITE)
 
 func depart() -> void:
+	_game._night.action.clear()
 	_game._night.repair_held = false
 	_game._player.reach.reset()
 	_game._player.set_field_kit("")

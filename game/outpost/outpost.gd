@@ -129,8 +129,7 @@ func _ready() -> void:
 		if _night and not _map_open: _night.reload())
 	_hud.switch_pressed.connect(func():
 		if _night and not _map_open: _night.switch_weapon())
-	_hud.action_released.connect(func():
-		if _night: _night.repair_held = false)
+	_hud._touch_pad.tap_target = _tap_target
 	_hud.power_pressed.connect(_power)
 	_hud.action_pressed.connect(_interact)
 	_hud.face_objective.connect(_face_objective)
@@ -667,6 +666,13 @@ func _interact() -> void:
 		if post == "river":
 			_play("ice",_position_markers.river,-7.0)
 
+func _tap_target(screen: Vector2) -> bool:
+	if _map_open or _finished or not is_instance_valid(_night) or not _player.active: return false
+	if not _hud._action.visible or _hud._action.disabled: return false
+	if not _night.action.hit(_player.view_camera(),screen): return false
+	_interact()
+	return true
+
 func _face_objective() -> void:
 	if not _player.active or not _hud._compass.visible: return
 	var offset := _hud._radar.goal - _hud._radar.feet
@@ -684,9 +690,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.echo:
 		_hud.reflect_key(event.physical_keycode,event.pressed)
 	if event is InputEventKey and is_instance_valid(_night):
-		if event.physical_keycode==KEY_E and not event.pressed:
-			_night.repair_held = false
-		elif event.pressed and not event.echo:
+		if event.pressed and not event.echo:
 			match event.physical_keycode:
 				KEY_R: _night.reload()
 				KEY_1,KEY_2,KEY_X: _night.switch_weapon()
@@ -727,6 +731,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or not event.pressed:
 		return
 	if not is_processing_input() or _map_open or _finished or not _player.active or _hud.is_touch or event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and _tap_target(event.position):
+		get_viewport().set_input_as_handled()
 		return
 	if preparation.active or not _hud._options.is_empty(): return
 	if _director.phase == "story" and not is_instance_valid(_night):

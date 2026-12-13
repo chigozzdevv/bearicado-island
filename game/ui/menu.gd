@@ -469,7 +469,7 @@ func _settings() -> void:
 		_column.add_child(guide)
 		return
 	var actions := ["Move", "Look", "Attack", "Aurora", "Interact", "Pause", "Reload", "Switch"]
-	var keys := ["WASD / stick", "Right-drag", "Click / F", "Q", "Hold E", "Esc", "R", "X"]
+	var keys := ["WASD / stick", "Right-drag", "Click / F", "Q", "E", "Esc", "R", "X"]
 	actions.append_array(["Sprint", "Mouse look", "Find supplies"])
 	keys.append_array(["Shift", "Tab", "C"])
 	var grid := GridContainer.new()

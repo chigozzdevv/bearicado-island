@@ -4,6 +4,7 @@ signal moved(stick: Vector2)
 signal looked(amount: Vector2)
 
 var enabled := true
+var tap_target: Callable
 var key_hints := false
 var icon_font: Font = ThemeDB.fallback_font
 var actions: Array[Button] = []
@@ -82,6 +83,9 @@ func _begin_touch(event: InputEventScreenTouch) -> void:
 			_action_fingers[event.index] = button
 			button.button_down.emit()
 			return
+	if tap_target.is_valid() and event.position.distance_to(_home()) > RADIUS*1.18 and tap_target.call(event.position):
+		get_viewport().set_input_as_handled()
+		return
 	if _move_index < 0 and event.position.x < size.x * 0.43 and event.position.y > size.y * 0.54:
 		_move_index = event.index
 		var home := _home()

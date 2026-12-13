@@ -38,6 +38,7 @@ func advance(night, delta: float) -> void:
 	var state = night.round
 	if state.remaining <= 4.0 or state.phase != "build" or left <= 0:
 		active = false
+		night.action.clear()
 		night.posts.show_markers()
 		night._player.reach.reset()
 		night._player.set_field_kit("")
@@ -52,6 +53,7 @@ func advance(night, delta: float) -> void:
 	var hud = night._hud
 	var at: Vector3 = player.global_position
 	var post: String = night.posts.closest(at, 3.25)
+	night.action.offer(post,night.posts.hand_position(post,at) if post != "" else Vector3.INF)
 	if post != _near:
 		_held = 0.0
 		_near = post

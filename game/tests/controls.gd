@@ -77,7 +77,7 @@ func run() -> void:
 		hud._radar.goal = Vector2.RIGHT
 		hud.context_action("")
 		check(hud._compass.visible and is_equal_approx(hud._compass.bearing,PI/2.0), "A compass points toward the next pickup")
-		hud.context_action("use", "Hold to take supplies" if touch else "Hold E to take supplies")
+		hud.context_action("use", "Tap to take supplies" if touch else "E · take supplies")
 		hud._action.fill = 0.47
 		check(hud._market.visible and hud._action.visible and hud._verb.visible and not hud._sword.visible, "Day shows supplies and hides the attack")
 		check(not hud._compass.visible and hud._action.mouse_filter == Control.MOUSE_FILTER_STOP and is_equal_approx(hud._action.fill,0.47),"The nearby hold ring replaces the compass")
@@ -87,11 +87,11 @@ func run() -> void:
 		hud.transmit("Test", "Suppressed")
 		check(not hud._radio.visible and hud.dialogue.lines.is_empty(), "Combat stays free of radio and speech")
 		check(hud._ammo.visible and "28" in hud._ammo.text and not hud._verb.visible and not hud._action.visible,"Combat replaces the daytime prompt")
-		hud.context_action("post", "Hold to repair")
+		hud.context_action("post", "Repair")
 		hud._action.fill = 0.52
 		if not touch:
 			check(hud._sword.visible and hud._reload.visible and hud._switch.visible and not hud._power.visible, "Mac keeps the action cluster visible")
-			check(hud._action.size.y >= 80 and "Hold E" in hud._verb.text and hud._action.shortcut_key=="E","Mac shows a full-size clickable hold button and key prompt")
+			check(hud._action.size.y >= 80 and "E ·" in hud._verb.text and hud._action.shortcut_key=="E","Mac shows a full-size clickable action button and key prompt")
 			hud.update_night(state,true,0,12,0,0,0,0,false)
 			check("RELOAD" in hud._ammo.text and hud._play.get_rect().encloses(hud._ammo.get_rect()), "Empty magazine hint stays on screen")
 			hud.update_night(state,false,0,12,0,0,3,0,false)
@@ -122,7 +122,7 @@ func run() -> void:
 			check(pin._edge == Vector2.ZERO and not pin.get_rect().has_point(hud._play.size * 0.5),"Looking at a target restores the diamond clear of the reticle")
 			hud.guide(eye, Vector3(0,0,-1),true)
 			var prompt := hud.hold_prompt("take supplies",0.5)
-			check(not pin.visible and not hud._verb.visible and prompt == "Hold to take supplies" and hud._action.fill == 0.5, "Touch uses one hold prompt in reach")
+			check(not pin.visible and not hud._verb.visible and prompt == "Tap to take supplies" and hud._action.fill == 0.5, "Touch uses one tap prompt in reach")
 			hud.clear_guide()
 			check(not hud._radar.goal.is_finite() and not pin.visible,"Completed tasks clear the active destination")
 			eye.queue_free()
@@ -191,12 +191,12 @@ func desktop_play() -> void:
 	key(KEY_TAB,false)
 	hero.position=Vector3(-5.7,0.01,5.4)
 	for i in 3: await physics_frame
-	check(not hud._waypoint.visible and not hud._verb.visible and "Hold E" in hud._condition.text, "At the bench the action replaces the marker and no duplicate prompt opens")
+	check(not hud._waypoint.visible and not hud._verb.visible and "E ·" in hud._condition.text, "At the bench the action replaces the marker and no duplicate prompt opens")
 	var use: Vector2 = hud._action.get_global_rect().get_center()
 	click(use,true)
-	for i in 74: await physics_frame
 	click(use,false)
-	check(game.preparation.stores.has("timber") and not game._night.repair_held, "The mouse hold collects timber and releases")
+	for i in 95: await physics_frame
+	check(game.preparation.stores.has("timber") and not game._night.repair_held, "One click collects timber and releases")
 	check(not game.preparation._pickups.timber.visible and game.preparation._pickups.stock.visible and hud._waypoint.visible and "Collect supplies" in hud._condition.text, "Timber vanishes and the one marker moves to supplies immediately")
 	check(hud._action.visible and hud._action.legend=="TRADE" and hud._action.accessibility_name=="Open Trading Post","Trade action remains available without replacing the next objective")
 	game.preparation.remaining=0.001

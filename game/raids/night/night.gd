@@ -46,6 +46,7 @@ var mag := MAGAZINE
 var reserve := CARRY
 var rifle := true
 var repair_held := false
+var action := preload("res://characters/defender/interaction.gd").new()
 
 var _player
 var _hud
@@ -94,6 +95,7 @@ func configure(player: Node3D, hud: CanvasLayer, winter: Node3D, spec: Dictionar
 	_benchmark = bool(_spec.get("soak",false))
 	_isolation = _benchmark and OS.get_cmdline_user_args().has("--night-isolation")
 	_tracing = _benchmark or ((OS.has_feature("android") or OS.is_debug_build()) and OS.get_cmdline_user_args().has("--night-trace"))
+	add_child(action)
 	add_child(posts)
 	add_child(_surface)
 	if visiting:
@@ -261,6 +263,7 @@ func advance(delta: float) -> void:
 	if visiting:
 		_visit_post()
 		return
+	action.tick(delta,_player)
 	_clock += delta
 	if pack.paths: pack.paths.scan(get_world_3d().direct_space_state)
 	if _isolation: _winter.visible = _clock<2.0 or _clock>=6.0
@@ -390,8 +393,8 @@ func interact() -> void:
 	if visiting:
 		if _player.global_position.distance_to(_trade_point()) < 2.15:
 			trade_opened.emit()
-	else:
-		repair_held = true
+	elif _hud._action.visible and not _hud._action.disabled and (not _started or not danger.interrupted):
+		action.start()
 
 
 func _visit_post() -> void:
@@ -489,6 +492,7 @@ func _repair(delta:float) -> void:
 	if _timber_hold >= _repair_time():
 		_timber_hold = 0.0
 		if round.repair(post):
+			if action.busy: repair_held = false
 			_cue("gate",posts.position_for(post)+Vector3.UP,-20)
 
 func _show() -> void:
@@ -503,14 +507,14 @@ func _show() -> void:
 	if field:
 		field.draw_status(_hud, camera, _player.global_position)
 		danger.draw(self,camera)
+		_offer_action()
 		if round.phase == "objective":
 			_hud._enemy.hide()
 		return
-	# Keep the same hold button active throughout a rescue, including on touch.
 	if not (convoy and (convoy.needs_ramp() or (not round.sled_freed and convoy.near_sled(_player.global_position)))):
 		var near := posts.closest(_player.global_position)
 		var can_fix: bool = (not _hunt or convoy != null) and not near.is_empty() and round.health.get(near,100)<round.max_health.get(near,100)
-		_hud.context_action("post" if can_fix else "", "Hold to repair" if round.timber > 0 else "No timber")
+		_hud.context_action("post" if can_fix else "", "Repair" if round.timber > 0 else "No timber")
 		_hud._action.fill = _timber_hold / _repair_time()
 		_hud._action.disabled = round.timber<=0
 		_hud._action.queue_redraw()
@@ -523,6 +527,24 @@ func _show() -> void:
 	else:
 		_defense_guide(camera)
 		danger.draw(self,camera)
+	_offer_action()
+
+
+func _offer_action() -> void:
+	var at: Vector3 = _player.global_position
+	if not _hud._action.visible or _hud._action.disabled or danger.interrupted:
+		action.offer("",Vector3.INF)
+	elif field:
+		action.offer("work%d" % field.stage,field.hand_position(at))
+	elif convoy and (convoy.needs_ramp() or not round.sled_freed):
+		var point := convoy.hand_position(at,round.sled_freed)
+		if convoy.needs_ramp():
+			action.offer("ramp",point,convoy._lever)
+		else:
+			action.offer("sled",point,convoy._loops[convoy._pulling])
+	else:
+		var post := posts.closest(at)
+		action.offer(post,posts.hand_position(post,at) if post != "" else Vector3.INF)
 
 func _defense_guide(camera: Camera3D) -> void:
 	# One goal at a time. Keep it stable while working, and remove it when
@@ -711,6 +733,7 @@ func _trace() -> void:
 
 func _finish(held: bool) -> void:
 	_started = false
+	action.clear()
 	_buffered = false
 	repair_held = false
 	_player.set_powered(false)
