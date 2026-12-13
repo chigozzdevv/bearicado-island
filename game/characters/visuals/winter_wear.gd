@@ -68,6 +68,7 @@ static func hood(s: Cut, head: Node3D, coat: Color) -> void:
 		Vector4(-0.109,0.075,0.095,0.01),Vector4(-0.121,0.089,0.111,0.01)],Color("#352c26"),WOOL,0.01,0.94,30)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=581
+	if s.prepared: return
 	var trim := s._batch(head)
 	# Two overlapping rows of soft guard hairs. A curved lock ends in a
 	# fine tip so there are no hard cylinders around the silhouette.
@@ -108,6 +109,7 @@ static func beard(s: Cut, head:Node3D, dark:=false) -> void:
 	var pepper := Color("#241e1c") if dark else Color("#51473f")
 	var rng := RandomNumberGenerator.new()
 	rng.seed=2147
+	if s.prepared: return
 	var batch := s._batch(head)
 	for side: float in [-1,1]:
 		for layer in 2:
@@ -155,6 +157,7 @@ static func braids(s:Cut,head:Node3D,nut:Color) -> void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=6841
 	var locks := Cut.joint(head, Vector3.ZERO,"Plaits")
+	if s.prepared: return
 	var batch := s._batch(locks)
 	s.oval(head,Vector3(0,.092,.055),Vector3(.18,.16,.131),nut,Vector3.ZERO,WOOL)
 	for side:float in [-1.,1.]:
@@ -231,6 +234,9 @@ static func watch_cap(s:Cut, head:Node3D, scout:bool, has_beard:=true, color:=Co
 	s.box(cap,Vector3(-0.044,0.02,-0.117),Vector3(0.03,0.039,0.007),Color("#926441"),Vector3(0,0.46,-0.04),HIDE)
 	s.oval(cap,Vector3(-0.047,0.028,-0.121),Vector3(0.009,0.009,0.006),Color("#e3bd77"),Vector3.ZERO,METAL)
 	if scout:
+		if s.prepared:
+			Cut.joint(head, Vector3.ZERO, "Plaits")
+			return
 		var pom := Vector3(0,.146,.045)
 		s.oval(cap,pom,Vector3(.067,.064,.069),trim,Vector3.ZERO,KNIT)
 		var tufted := s._batch(cap)
@@ -251,6 +257,7 @@ static func watch_cap(s:Cut, head:Node3D, scout:bool, has_beard:=true, color:=Co
 static func temples(s:Cut,head:Node3D,tone:Color,long_hair:bool) -> void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=841
+	if s.prepared: return
 	var batch := s._batch(head)
 	for side:float in [-1,1]:
 		for i in 65:
@@ -267,6 +274,7 @@ static func temples(s:Cut,head:Node3D,tone:Color,long_hair:bool) -> void:
 # sides relaxing into the straight grain of the canvas.
 static func _panel(s:Cut, parent:Node3D, pattern:Array[Vector4], tint:Color, patch:Color,
 		sides:int, side:=0.0, forearm:=false) -> void:
+	if s.prepared: return
 	var batch := s._batch(parent)
 	var start := batch.vertices.size()
 	var torso := side == 0.
@@ -424,7 +432,7 @@ static func parka(s:Cut, body:Node3D, role:String, coat:Color, patch:Color, wool
 			s.strand(body,[Vector3(x,0.263,-0.158),Vector3(x,0.221,-0.145),Vector3(side*0.161,0.157,-0.108)],0.016,hide)
 	elif role=="wall":
 		for side:float in [-1,1]:
-			var pocket:=Cut.joint(body,Vector3(side*0.123,0.302,-0.126),"ChestPocket")
+			var pocket:=Cut.joint(body,Vector3(side*0.123,0.302,-0.126),"ChestPocketL" if side < 0 else "ChestPocketR")
 			pocket.rotation.y = -side*0.42
 			s.tailored(pocket,Vector3.ZERO,[
 				Vector4(-0.068,0.048,0.018,0),Vector4(-0.056,0.062,0.026,-0.001),

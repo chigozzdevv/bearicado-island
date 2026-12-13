@@ -1,4 +1,4 @@
-"""Verify a debug APK and compare its complete game payload to the current Godot export."""
+"""Verify a signed APK and compare its complete game payload to the current Godot export."""
 
 import argparse
 import hashlib
@@ -37,6 +37,10 @@ def verify(apk, sdk):
     with ZipFile(BUILD / "godot/game.zip") as source, ZipFile(apk) as packaged:
         files = [name for name in source.namelist() if not name.endswith("/")]
         assets = [name[7:] for name in packaged.namelist() if name.startswith("assets/") and not name.endswith("/")]
+        geometry = BUILD / "godot/geometry.res"
+        if "geometry.res" not in assets or packaged.read("assets/geometry.res") != geometry.read_bytes():
+            raise SystemExit("APK geometry differs from the build")
+        assets.remove("geometry.res")
         # Android Gradle adds these runtime optimization profiles to release APKs.
         profiles = {"dexopt/baseline.prof": b"pro\x00", "dexopt/baseline.profm": b"prm\x00"}
         for name, magic in profiles.items():

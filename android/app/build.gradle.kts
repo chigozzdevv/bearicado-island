@@ -84,6 +84,7 @@ android {
     sourceSets.getByName("main").res.directories.add(layout.buildDirectory.dir("generated/widget").get().asFile.path)
     sourceSets.getByName("main").assets.directories.add(gameAssets.get().asFile.path)
     // Godot loads its imported assets from the hidden .godot directory.
+    androidResources.noCompress += listOf("ctex", "scn", "res")
     androidResources.ignoreAssetsPattern = "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
 }
 
@@ -101,8 +102,24 @@ val packGame by tasks.registering(Exec::class) {
     }
 }
 
-val prepareGameAssets by tasks.registering(Sync::class) {
+val geometry = layout.buildDirectory.file("godot/geometry.res")
+val prepareGeometry by tasks.registering(Exec::class) {
     dependsOn(packGame)
+    val script = rootProject.file("../tools/android/geometry.gd")
+    inputs.files(gameArchive, script)
+    outputs.file(geometry)
+    workingDir(godotProject)
+    doFirst {
+        commandLine(godotBinary.get(), "--headless", "--log-file",
+            layout.buildDirectory.file("geometry.log").get().asFile.absolutePath,
+            "--path", godotProject.absolutePath, "--script", script.absolutePath,
+            "--", geometry.get().asFile.absolutePath)
+    }
+}
+
+val prepareGameAssets by tasks.registering(Sync::class) {
+    dependsOn(prepareGeometry)
+    from(geometry)
     from({ zipTree(gameArchive.get().asFile) })
     into(gameAssets)
 }

@@ -25,19 +25,25 @@ class Batch:
 		uv.append(Vector2(finish.x, finish.y))
 		uv2.append(Vector2(finish.z, finish.w))
 
+const Geometry := preload("res://world/geometry.gd")
+
+var _pattern: Dictionary
+var prepared: bool:
+	get: return not _pattern.is_empty()
 var _parts: Dictionary = {}
 var _ball := SphereMesh.new()
 var _cask := BoxMesh.new()
 var _cloth: Material
 var _textured := false
 
-func _init(textured: bool = false) -> void:
+func _init(textured: bool = false, pattern := "") -> void:
+	_pattern = Geometry.library().get(pattern, {}) if not pattern.is_empty() else {}
 	_ball.radial_segments = 10 if textured else 12
 	_ball.rings = 4 if textured else 6
 	_textured = textured
 	if textured:
 		var clothing := ShaderMaterial.new()
-		clothing.shader = GARMENT
+		clothing.shader = preload("res://characters/visuals/mobile_cloth.gdshader") if OS.has_feature("mobile") else GARMENT
 		clothing.set_shader_parameter("fiber_map", WEAVE)
 		_cloth = clothing
 	else:
@@ -54,12 +60,15 @@ static func joint(parent: Node3D, offset: Vector3, label: String) -> Node3D:
 	return part
 
 func oval(parent: Node3D, at: Vector3, size: Vector3, color: Color, tilt: Vector3 = Vector3.ZERO, surface := Surface.PLAIN) -> void:
+	if prepared: return
 	_emit(parent, _ball, Transform3D(Basis.from_euler(tilt).scaled_local(size), at), color, surface)
 
 func box(parent: Node3D, at: Vector3, size: Vector3, color: Color, tilt: Vector3 = Vector3.ZERO, surface := Surface.PLAIN) -> void:
+	if prepared: return
 	_emit(parent, _cask, Transform3D(Basis.from_euler(tilt).scaled_local(size), at), color, surface)
 
 func taper(parent: Node3D, a: Vector3, b: Vector3, base: float, tip: float, color: Color, sides: int = 9) -> void:
+	if prepared: return
 	var delta := b - a
 	if delta.length_squared() < 0.000001:
 		return
@@ -76,11 +85,13 @@ func taper(parent: Node3D, a: Vector3, b: Vector3, base: float, tip: float, colo
 	_emit(parent, shape, Transform3D(Basis(x, y, z), (a + b) * 0.5), color)
 
 func strand(parent: Node3D, points: Array[Vector3], radius: float, tint: Color) -> void:
+	if prepared: return
 	for i in range(points.size() - 1):
 		taper(parent, points[i], points[i + 1], radius, radius, tint, 5)
 
 ## Profile entries are height, radius X, radius Z. Centered about +Y.
 func garment(parent: Node3D, origin: Vector3, profile: Array[Vector3], tint: Color, sides: int = 14) -> void:
+	if prepared: return
 	var target := _batch(parent)
 	var start := target.vertices.size()
 	for row in range(profile.size()):
@@ -109,6 +120,7 @@ func garment(parent: Node3D, origin: Vector3, profile: Array[Vector3], tint: Col
 ## and depth offset. Small asymmetrical folds are baked into the silhouette.
 func tailored(parent: Node3D, at: Vector3, profile: Array[Vector4], tint: Color,
 		surface := Surface.WOOL, folds := 0.06, corner := 1.0, sides := 18) -> void:
+	if prepared: return
 	var batch := _batch(parent)
 	var start := batch.vertices.size()
 	for row in range(profile.size()):
@@ -167,7 +179,11 @@ func glow(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> void:
 	glass.scale = size
 	parent.add_child(glass)
 
-func bake() -> void:
+func bake(root: Node3D = null) -> void:
+	if prepared:
+		for path: NodePath in _pattern:
+			_mount(root.get_node(path), _pattern[path])
+		return
 	for parent: Node3D in _parts:
 		var batch: Batch = _parts[parent]
 		var fields: Array = []
@@ -181,12 +197,17 @@ func bake() -> void:
 			fields[Mesh.ARRAY_TEX_UV2] = batch.uv2
 		var art := ArrayMesh.new()
 		art.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fields)
-		art.surface_set_material(0, _cloth)
-		var display := MeshInstance3D.new()
-		display.name = "Mesh"
-		display.mesh = art
-		parent.add_child(display)
+		_mount(parent, art)
 	_parts.clear()
+
+
+func _mount(parent: Node3D, art: ArrayMesh) -> void:
+	if art.surface_get_material(0) == null:
+		art.surface_set_material(0, _cloth)
+	var display := MeshInstance3D.new()
+	display.name = "Mesh"
+	display.mesh = art
+	parent.add_child(display)
 
 func _batch(parent: Node3D) -> Batch:
 	if not _parts.has(parent):

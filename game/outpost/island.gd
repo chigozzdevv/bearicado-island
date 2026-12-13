@@ -1,5 +1,6 @@
 extends Node
 
+const Geometry := preload("res://world/geometry.gd")
 const Menu := preload("res://ui/menu.gd")
 const Profile := preload("res://outpost/profile.gd")
 const VILLAGE := "res://outpost/outpost.tscn"
@@ -13,6 +14,7 @@ var _poll := 0.0
 var _booting := true
 var _overlook: Camera3D
 var _loading_village := false
+var _loading_geometry := false
 var _pan := 0.0
 
 
@@ -70,6 +72,8 @@ func _load_village() -> void:
 		_menu.show_page("error")
 		return
 	_loading_village = true
+	if ResourceLoader.exists(Geometry.FILE):
+		_loading_geometry = ResourceLoader.load_threaded_request(Geometry.FILE) == OK
 	var progress := []
 	while ResourceLoader.load_threaded_get_status(VILLAGE, progress) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		if not progress.is_empty():
@@ -77,6 +81,10 @@ func _load_village() -> void:
 		await get_tree().process_frame
 	var scene := ResourceLoader.load_threaded_get(VILLAGE) as PackedScene
 	_loading_village = false
+	if _loading_geometry:
+		var shapes := ResourceLoader.load_threaded_get(Geometry.FILE)
+		_loading_geometry = false
+		if shapes: get_tree().root.set_meta(Geometry.CACHE, shapes.get_meta("meshes"))
 	if scene == null:
 		_menu.show_page("error")
 		return
@@ -101,7 +109,8 @@ func _load_village() -> void:
 	_village.show()
 	_apply_preferences()
 	_menu.progress(1.0)
-	await get_tree().process_frame
+	# Skip rendering a discarded camera view behind the loading artwork.
+	if not OS.has_feature("mobile"): await get_tree().process_frame
 	_booting = false
 	_menu.enter_home()
 	if not _pending_raid.is_empty():
@@ -113,6 +122,9 @@ func _load_village() -> void:
 func _exit_tree() -> void:
 	# A quick close during the splash must finish the resource request before
 	# the engine tears down the archive and the rendering server.
+	if _loading_geometry:
+		ResourceLoader.load_threaded_get(Geometry.FILE)
+		_loading_geometry = false
 	if _loading_village:
 		ResourceLoader.load_threaded_get(VILLAGE)
 		_loading_village = false

@@ -1,6 +1,7 @@
 extends MeshInstance3D
 ## Two ridgelines between the playable island and the high peaks. One
 ## static draw, including the wind-swept treeline. No collision at sea.
+const Geometry := preload("res://world/geometry.gd")
 const Terrain := preload("res://outpost/landscape.gd")
 const ROCK := Color("#384553")
 const ICE := Color("#c8d8e1")
@@ -19,6 +20,14 @@ var _random := RandomNumberGenerator.new()
 func _ready() -> void:
 	name="OuterCoast"
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material:=ShaderMaterial.new()
+	material.shader=preload("res://outpost/skerries.gdshader")
+	material.set_shader_parameter("rock",preload("res://assets/textures/slate.jpg"))
+	material_override=material
+	mesh = Geometry.shape("coast", build.bind(OS.has_feature("mobile")))
+
+
+func build(phone: bool) -> ArrayMesh:
 	_random.seed=2613
 	_noise.seed=783
 	_noise.frequency=.14
@@ -26,15 +35,11 @@ func _ready() -> void:
 	_noise.fractal_gain=.56
 	var geometry:=SurfaceTool.new()
 	geometry.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var material:=ShaderMaterial.new()
-	material.shader=preload("res://outpost/skerries.gdshader")
-	material.set_shader_parameter("rock",preload("res://assets/textures/slate.jpg"))
-	material_override=material
 	for ridge:Vector4 in BANKS:
-		_bank(geometry,ridge,OS.has_feature("mobile"))
+		_bank(geometry,ridge,phone)
 	geometry.generate_normals()
 	geometry.index()
-	mesh=geometry.commit()
+	return geometry.commit()
 
 func _bank(g:SurfaceTool,ridge:Vector4,phone:bool) -> void:
 	var normal:=Vector3(cos(ridge.x),0,sin(ridge.x))

@@ -102,7 +102,7 @@ func _ready() -> void:
 		role = "traps"
 	elif role == "gate":
 		role = "wall"
-	var sculpt := Sculpture.new(true)
+	var sculpt := Sculpture.new(true, role + "/" + identity)
 	var coat := Color("975340")
 	var patch := Color("633323")
 	var cloth := Color("c29243")
@@ -162,7 +162,7 @@ func _ready() -> void:
 			_make_pack(sculpt)
 		"traps":
 			_make_field_glasses(sculpt)
-	sculpt.bake()
+	sculpt.bake(self)
 	var overcoat: ShaderMaterial = _body.get_node("Mesh").mesh.surface_get_material(0)
 	overcoat.set_shader_parameter("winter_finish", true)
 	var plaits := _head.get_node_or_null("Plaits/Mesh") as MeshInstance3D

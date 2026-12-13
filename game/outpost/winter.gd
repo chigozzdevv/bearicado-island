@@ -5,6 +5,7 @@ const SNOW = preload("res://assets/materials/snow.gdshader")
 const ICE = preload("res://assets/materials/ice.gdshader")
 const TIMBER = preload("res://assets/materials/timber.gdshader")
 const OCEAN = preload("res://assets/materials/ocean.gdshader")
+const Geometry := preload("res://world/geometry.gd")
 const Landscape = preload("res://outpost/landscape.gd")
 const Architecture = preload("res://outpost/architecture.gd")
 const MASONRY = preload("res://assets/textures/masonry.jpg")
@@ -14,7 +15,7 @@ const SLATE_NORMAL = preload("res://assets/textures/slate-normal.jpg")
 const SNOW_SCAN = preload("res://assets/textures/snow.jpg")
 const TIMBER_SCAN = preload("res://assets/textures/timber.jpg")
 const TIMBER_NORMAL = preload("res://assets/textures/timber-normal.jpg")
-const WINTER_SKY = preload("res://assets/textures/winter-sky.hdr")
+const WINTER_SKY := "res://assets/textures/winter-sky.hdr"
 const BLUE_HOUR = preload("res://assets/materials/blue_hour.gdshader")
 const MobileScenery = preload("res://outpost/mobile_scenery.gd")
 const Graphics := preload("res://outpost/graphics.gd")
@@ -191,10 +192,10 @@ func _light_world() -> void:
 	atmosphere.adjustment_contrast = 1.074
 	atmosphere.adjustment_saturation = 1.09
 	var sky := Sky.new()
-	_daylight.panorama = WINTER_SKY
+	_daylight.panorama = load(MobileScenery.WATCH_SKY if _mobile else WINTER_SKY)
 	_daylight.energy_multiplier = 0.69
 	_twilight.shader = BLUE_HOUR
-	_twilight.set_shader_parameter("landscape", WINTER_SKY)
+	_twilight.set_shader_parameter("landscape", _daylight.panorama)
 	sky.sky_material = _daylight
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	if _mobile:
@@ -305,16 +306,16 @@ func _build_ground() -> void:
 	var water := _show_mesh(terrain, Vector3(0.0, -2.06, 0.0), ocean, "ocean")
 	water.name = "Sea"
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var shelf := _show_mesh(terrain, Vector3.ZERO, Landscape.island(), "ground")
+	var shelf := _show_mesh(terrain, Vector3.ZERO, Geometry.shape("shelf", Landscape.island), "ground")
 	shelf.name = "IslandShelf"
 	var bluffs := MeshInstance3D.new()
 	bluffs.name = "BasaltBluffs"
-	bluffs.mesh = Landscape.bluffs()
+	bluffs.mesh = Geometry.shape("rim", Landscape.bluffs)
 	terrain.add_child(bluffs)
 	bluffs.create_trimesh_collision()
 	var floes := MeshInstance3D.new()
 	floes.name = "ShorelineIce"
-	floes.mesh = Landscape.shoreline_ice()
+	floes.mesh = Geometry.shape("ice", Landscape.shoreline_ice)
 	floes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	terrain.add_child(floes)
 	terrain.add_child(_coast)
@@ -633,7 +634,7 @@ func set_market_storm(range_pct: float) -> void:
 # The crossing itself has a separate instance to track the boots and sled wake.
 func show_channel(cover: float) -> void:
 	if not _channel:
-		_channel = _shader(preload("res://raids/night/thaw.gdshader"))
+		_channel = _shader(preload("res://assets/materials/mobile_river.gdshader") if _mobile else preload("res://raids/night/thaw.gdshader"))
 		_channel.set_shader_parameter("snow",SNOW_SCAN)
 		_channel.set_shader_parameter("sled",Vector2(200,200))
 		_channel.set_shader_parameter("boots",Vector2(200,200))
@@ -714,7 +715,7 @@ func set_ridge(claimed: bool, den: bool) -> void:
 
 func _build_river() -> void:
 	var river := _branch(self, "FrozenRiver")
-	_show_mesh(river, Vector3.ZERO, Landscape.river(), "ice").name = "Channel"
+	_show_mesh(river, Vector3.ZERO, Geometry.shape("channel", Landscape.river), "ice").name = "Channel"
 	var drifts: Array[Transform3D] = []
 	for sign_side in [-1.0, 1.0]:
 		for index in range(12):
@@ -936,7 +937,7 @@ func _build_distance() -> void:
 	_forest_batch(forest, Landscape.pine(68741, 2), shore_spruce, "", 2)
 	var scree := MeshInstance3D.new()
 	scree.name = "ShoreStones"
-	scree.mesh = Landscape.shore_stones(64491)
+	scree.mesh = Geometry.shape("stones", Landscape.shore_stones.bind(64491))
 	scree.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(scree)
 	scree.create_trimesh_collision()

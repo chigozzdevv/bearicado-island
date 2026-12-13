@@ -2,6 +2,8 @@ extends RefCounted
 ## Repeated ironwork, boards and stones share geometry inside small culling cells.
 ## The original leaf nodes stay available to scene scripts. Physics belongs to their parents.
 
+const WATCH_SKY := "res://assets/textures/watch-sky.jpg"
+
 var _forest: Array[Dictionary] = []
 var _crown_meshes: Dictionary = {}
 var _crown_material: StandardMaterial3D
@@ -30,7 +32,7 @@ func set_detail(compact: bool, night: bool, sea: MeshInstance3D, environment: En
 		return
 	if not _night_sky:
 		_night_sky = PanoramaSkyMaterial.new()
-		_night_sky.panorama = load("res://assets/textures/watch-sky.jpg")
+		_night_sky.panorama = load(WATCH_SKY)
 		_night_sea = PlaneMesh.new()
 		_night_sea.size = _day_sea.size
 		_night_sea.subdivide_depth = 5

@@ -1,0 +1,92 @@
+extends SceneTree
+## Prepare fixed surfaces and joint meshes for the Android package.
+const Geometry := preload("res://world/geometry.gd")
+const Landscape := preload("res://outpost/landscape.gd")
+const Coast := preload("res://outpost/skerries.gd")
+const Sculpture := preload("res://characters/visuals/mesh.gd")
+const Crew := preload("res://characters/visuals/crew.gd")
+const Hands := preload("res://characters/defender/hands.gd")
+const CAST := ["runner/Edda", "traps/Liv", "wall/", "runner/Mara", "sleeves"]
+
+func _initialize() -> void:
+	build.call_deferred()
+
+
+func build() -> void:
+	var patterns := {}
+	for key: String in CAST:
+		patterns[key] = geometry(outfit(key), true)
+		if patterns[key].is_empty():
+			push_error("Missing clothing for " + key)
+			quit(1)
+			return
+	var coast := Coast.new()
+	var meshes := patterns.duplicate()
+	meshes.merge({
+		"shelf": Landscape.island(), "rim": Landscape.bluffs(),
+		"ice": Landscape.shoreline_ice(), "channel": Landscape.river(),
+		"stones": Landscape.shore_stones(64491), "coast": coast.build(true)
+	})
+	coast.free()
+	var bundle := Resource.new()
+	bundle.set_meta("meshes", meshes)
+	var file := OS.get_cmdline_user_args()[0]
+	var error := ResourceSaver.save(bundle, file, ResourceSaver.FLAG_COMPRESS)
+	if error != OK:
+		quit(1)
+		return
+	var library: Dictionary = load(file).get_meta("meshes")
+	root.set_meta(Geometry.CACHE, library)
+	for key in meshes:
+		if meshes[key] is ArrayMesh and not meshes[key].get_aabb().is_equal_approx(library[key].get_aabb()):
+			push_error("Changed surface at " + str(key))
+			quit(1)
+			return
+	for key: String in CAST:
+		var loaded := geometry(outfit(key))
+		var original: Dictionary = patterns[key]
+		if loaded.size() != original.size():
+			push_error("Changed joint count for " + key)
+			quit(1)
+			return
+		for path in original:
+			if not loaded.has(path) or loaded[path] != library[key][path] or not loaded[path].get_aabb().is_equal_approx(original[path].get_aabb()):
+				push_error("Changed clothing mesh at %s %s" % [key, path])
+				quit(1)
+				return
+	quit()
+
+
+func outfit(key: String) -> Node3D:
+	if key == "sleeves": return Hands.new()
+	var person := Crew.new()
+	person.role = key.get_slice("/", 0)
+	person.identity = key.get_slice("/", 1)
+	return person
+
+
+func geometry(actor: Node3D, simplify := false) -> Dictionary:
+	root.add_child(actor)
+	var meshes := {}
+	for part: MeshInstance3D in actor.find_children("Mesh", "MeshInstance3D", true, false):
+		var mesh := part.mesh as ArrayMesh
+		if not mesh: continue
+		var material := mesh.surface_get_material(0) as ShaderMaterial
+		if not material or material.shader != Sculpture.GARMENT: continue
+		var path := actor.get_path_to(part.get_parent())
+		if "@" in str(path):
+			push_error("Unstable joint path " + str(path))
+			actor.free()
+			return {}
+		mesh.surface_set_material(0, null)
+		meshes[path] = with_lods(mesh) if simplify else mesh
+	actor.free()
+	return meshes
+
+
+func with_lods(mesh: ArrayMesh) -> ArrayMesh:
+	if mesh.surface_get_array_index_len(0) < 900: return mesh
+	var importer := ImporterMesh.new()
+	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(0))
+	importer.generate_lods(60.0, 25.0, [])
+	return importer.get_mesh() if importer.get_surface_lod_count(0) else mesh

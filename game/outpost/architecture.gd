@@ -210,7 +210,7 @@ static func _building_materials(palette: Dictionary, environment: Environment) -
 		reflection = environment.sky.sky_material.panorama
 		yaw = environment.sky_rotation.y
 	else:
-		reflection = load(WINTER_PANORAMA) as Texture2D
+		reflection = load("res://assets/textures/watch-sky.jpg" if OS.has_feature("mobile") else WINTER_PANORAMA) as Texture2D
 	result["pane"] = _pane(shader, reflection, yaw, 0.86, 1.0)
 	result["pane_dim"] = _pane(shader, reflection, yaw, 0.24, 0.0)
 	return result

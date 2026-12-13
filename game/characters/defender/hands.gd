@@ -63,12 +63,12 @@ var _narrow := 0.0
 
 
 func _ready() -> void:
-	var sculpt := Sculpture.new(true)
+	var sculpt := Sculpture.new(true, "sleeves")
 	for side: float in [-1.0, 1.0]:
 		var arm := Sculpture.joint(self, Vector3.ZERO, "LeftGlove" if side < 0.0 else "RightGlove")
 		_arms.append(arm)
 		_make_sleeve(sculpt, arm, side)
-	sculpt.bake()
+	sculpt.bake(self)
 	var material := ShaderMaterial.new()
 	material.shader = CLOTH
 	material.set_shader_parameter("fiber_map", WEAVE)
