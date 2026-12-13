@@ -26,7 +26,8 @@ Debug and release builds have different signatures. Uninstalling the app erases 
 
 ## Try it on a phone
 
-- **Play** opens the village. Use the left stick to move, drag on the right to look and tap a glowing item or handle to pick it up. The hand button works too.
+- **Settings → Graphics** offers Performance, Balanced and High. Android starts on Performance, which lowers the 3D resolution during slowdowns and restores it when play smooths out.
+- **Play** opens the mission scroll on a new route. Tap **Proceed** to start preparing. Use the left stick to move, drag on the right to look and tap a glowing item or handle to pick it up. The hand button works too.
 - **Settings → Link wallet** opens a compatible wallet to sign a message. To claim a cleared territory, use the same account with [Devnet test SOL](https://faucet.solana.com/).
 - **Settings → Island alerts** enables notifications. To see SOL and river conditions without opening the game, add **Bearicado Island** from the Android widget picker.
 

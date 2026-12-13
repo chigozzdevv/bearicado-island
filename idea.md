@@ -16,10 +16,10 @@ The river contains **SOLdium**, a fictional salt that keeps the water from freez
 
 ## A night on watch
 
-1. **Prepare.** You have a minute in the yard. Follow the gold marker to collect timber and supplies. Return to the crates to assign up to six villagers to the south gate, the river or supply runs. Ring the bell early if you’re ready.
+1. **Prepare.** A scroll introduces each new route. Tap **Proceed** to start your minute in the yard. Follow the gold marker and tap a glowing item or handle to collect supplies. Return to the crates to assign up to six villagers to the south gate, the river or supply runs. Ring the bell early if you’re ready.
 2. **Leave the village or hold the gates.** Your route determines the job. At a work site, you need to finish the job and survive the attack. In the village, one bell points to the gate and two to the river.
-3. **Choose what to save.** At the crossing, smaller bears can slip around the sled while a grizzly heads for the bridge. Others follow you. Stay near Mara to keep the convoy moving and lower the ramp when she reaches the bank.
-4. **Live with the damage.** A breach can injure a villager and interrupt deliveries. Losing the storehouse costs your repair timber. Defending the damaged entrance through a later successful watch reopens that road.
+3. **Choose what to save.** The pack can split between Mara, the sled, the bridge and you. Step between a bear and Mara to take the hit. Stay near her to keep the convoy moving. Losing an escort sends you back to the start of that section.
+4. **Live with the damage.** After a breach, a bear can wound a worker. Protect them until they reach shelter. A second hit can kill them. Losing the storehouse costs your repair timber. Defending the damaged entrance through a later successful watch reopens that road.
 
 ## How SOL changes the night
 

@@ -10,8 +10,8 @@ A first-person winter survival game for **Solana Seeker and Mac**. When SOL fall
 
 ## Your first night
 
-1. Choose **Play**. Follow the gold marker. Tap the glowing timber or supply handle, tap the hand button or press **E** once.
-2. Ring the bell or wait for dusk. Free the sled and escort Mara home.
+1. Choose **Play** and read the mission scroll. **Proceed** starts your minute in the yard. Follow the gold marker and tap a glowing item or handle. You can also tap the hand button or press **E** once.
+2. Ring the bell or wait for dusk. Free the sled and escort Mara home. If a bear lunges at her, step between them to take the hit.
 3. Rescue Iven. Use the recovered timber to reinforce the village. Hold off the bears to unlock the East Bank claim.
 
 You can start without a wallet. Claim East Bank to continue to Pine Ridge. Each winter lasts 14 nights, and your territory carries into the next season.
