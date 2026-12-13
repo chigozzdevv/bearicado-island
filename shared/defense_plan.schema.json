@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bearricade starting defense",
+  "description": "The sum across all four assignments must not exceed six crew.",
+  "type": "object",
+  "required": ["gateCrew", "riverCrew", "trapCrew", "runners"],
+  "properties": {
+    "gateCrew": { "$ref": "#/$defs/count" },
+    "riverCrew": { "$ref": "#/$defs/count" },
+    "trapCrew": { "$ref": "#/$defs/count" },
+    "runners": { "$ref": "#/$defs/count" }
+  },
+  "$defs": { "count": { "type": "integer", "minimum": 0, "maximum": 6 } },
+  "additionalProperties": false
+}

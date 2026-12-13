@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bearricade raid",
+  "type": "object",
+  "required": ["id", "mode", "label", "encounter", "thresholdUsd", "troughUsd", "rulesVersion", "seed", "source"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "mode": { "enum": ["live", "historical", "training"] },
+    "label": { "type": "string", "minLength": 1 },
+    "encounter": { "enum": ["gate", "gate_and_river"] },
+    "thresholdUsd": { "type": "number", "exclusiveMinimum": 0 },
+    "troughUsd": { "type": "number", "exclusiveMinimum": 0 },
+    "rulesVersion": { "const": 1 },
+    "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "source": { "enum": ["CoinGecko", "Authored scenario"] },
+    "plan": { "$ref": "defense_plan.schema.json" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "mode": { "const": "training" } } },
+      "then": { "properties": { "source": { "const": "Authored scenario" } } },
+      "else": { "properties": { "source": { "const": "CoinGecko" } } }
+    }
+  ],
+  "additionalProperties": false
+}

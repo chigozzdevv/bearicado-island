@@ -1,0 +1,25 @@
+{
+  "name": "bearricade-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'src/**/*.test.ts'"
+  },
+  "dependencies": {
+    "@solana-mobile/skr-genesis-token": "1.0.1",
+    "@solana/kit": "8.4.0",
+    "mongodb": "^6.21.0",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/ws": "8.18.2",
+    "typescript": "^5.9.3"
+  }
+}
