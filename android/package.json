@@ -1,0 +1,33 @@
+{
+  "name": "bearicado-island",
+  "scripts": {
+    "build": "./gradlew build",
+    "ci": "npm run build",
+    "test": "./gradlew test"
+  },
+  "description": "Native Android host for Bearicado Island",
+  "displayName": "Bearicado Island",
+  "keywords": [
+    "android",
+    "kotlin",
+    "mobile-wallet-adapter",
+    "solana",
+    "godot"
+  ],
+  "private": true,
+  "usecase": "Mobile",
+  "version": "0.21.4",
+  "template": {
+    "id": "kotlin-compose-minimal",
+    "cli": "solana-mobile@0.7.0",
+    "path": "island",
+    "baseHashes": {
+      "app/build.gradle.kts": "6a100780bacceb7b93a8e8cef57164b1c48f75d60270f09314255248bceb11f4",
+      "app/src/main/java/com/island/MainActivity.kt": "4ad2f9f68115043c4bebadba73a9fb0e81ab06d575434c197b9d542e1e6d79bb",
+      "build.gradle.kts": "92b08958b285c26fb96fe5b5a22e81ffbf0e4a0402f908254f47991bd16a0cb2",
+      "gradle/libs.versions.toml": "5c8555e7a160d10c06231ca340e3e8a9fa691ccbf153ffbe76bf9f6f9fb21d62",
+      "gradlew": "3238afb2aed5cb16eb7d6718077e7138059108f007b54179e9cc157c5a6e0e89",
+      "settings.gradle.kts": "556f6571f7b22549c8e09fe5031ab2eedbd1401e1e6bfee58efe3ae9e2c02809"
+    }
+  }
+}
