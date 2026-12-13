@@ -82,6 +82,18 @@ func _walk_to_site(game) -> void:
 				if game._director.encounter.has("route"): _trail.append(Vector2(-11.99,12.44))
 	_trail.append(Vector2(destination.x,destination.z))
 
+func trailhead() -> Vector3:
+	# Once the crew have packed, join them on the last stretch of open road.
+	# Keep the arrival continuous, including all the bends around solid walls.
+	var span := 0.0
+	for i in range(_trail.size()-2, -1, -1):
+		span += _trail[i].distance_to(_trail[i+1])
+		if span >= 13.0 and (trail_site not in ["river","cove"] or i==0):
+			_leg = i + 1
+			_detour = 2
+			return Vector3(_trail[i].x,0.08,_trail[i].y)
+	return Vector3(-1.6,0.08,6.75)
+
 func clear() -> void:
 	if is_instance_valid(_post):
 		_post.show()

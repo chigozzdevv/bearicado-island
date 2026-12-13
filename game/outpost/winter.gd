@@ -273,6 +273,15 @@ func set_night_watch(enabled: bool) -> void:
 	sun.light_color = Color("#b2c7ec")
 	sun.light_energy = 0.19
 
+func set_route_light(site: String) -> void:
+	set_evening(site not in ["pine","flats"])
+	match site:
+		"pass": set_night_watch(true)
+		"harbour": set_story_weather("hearing")
+		"wharf": set_story_weather("provisions")
+		"cove","ridge": set_story_weather("signal")
+		"river": set_story_weather("river")
+
 func set_story_weather(chapter: String) -> void:
 	_drift.hide()
 	var exposure := float({"river":0.22,"signal":0.33,"crossing":0.9,"provisions":0.58,"pilot":0.055,"patrol":0.14,"ferry":0.26,"hearing":0.10}.get(chapter,0.0))

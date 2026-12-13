@@ -209,12 +209,18 @@ func desktop_play() -> void:
 	click(use,false)
 	for i in 95: await physics_frame
 	check(game.preparation.stores.has("timber") and not game._night.repair_held, "One click collects timber and releases")
-	check(not game.preparation._pickups.timber.visible and game.preparation._pickups.stock.visible and hud._waypoint.visible and "Collect supplies" in hud._condition.text, "Timber vanishes and the one marker moves to supplies immediately")
+	check(not game.preparation._pickups.timber.visible and game.preparation._pickups.stock.visible and hud._waypoint.visible and "Collect supplies" in hud._condition.text, "The bench clears and the one marker moves to supplies")
+	check(hero._hands._field.timber.is_visible_in_tree() and not hero._hands._field.lamp.visible,"The right hand carries the bundle to the next pickup")
 	check(hud._action.visible and hud._action.legend=="TRADE" and hud._action.accessibility_name=="Open Trading Post","Trade action remains available without replacing the next objective")
 	game.preparation.remaining=0.001
 	for i in 110: await physics_frame
 	check(not hud._direction.visible and not "WAVE" in hud._condition.text and "Mara" in hud._condition.text and hud._waypoint.visible, "Only the rescue and its deadline appear at the crossing")
 	check(not game.preparation._pickups.stock.visible and game._night.round.wave_count == 5,"Departure hides remaining items and keeps the five groups intact")
+	check(game._night.braces._runners.size()==2 and game._night.round.sled_capacity==135,"The timber becomes visible protection on both sides of the sled")
+	game._night.braces.sled_hit(game._night.convoy,115)
+	check(game._night.braces._runners.size()==1,"The first rail comes off when its protection is spent")
+	game._night.braces.sled_hit(game._night.convoy,100)
+	check(game._night.braces._runners.is_empty(),"Only unspent rails stay on the sled")
 	var turn_start: float = hero._yaw
 	hud.is_touch = true
 	check(game._tap_target(hud._radar.get_global_rect().get_center()) and hero._turning, "Tapping the map starts a turn")

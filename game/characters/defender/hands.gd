@@ -146,7 +146,10 @@ func set_field_kit(kind: String) -> void:
 	_blade.visible = kind.is_empty() and not _rifle_selected
 	_field.visible = not kind.is_empty()
 	_field.lamp.visible = kind == "lamp"
-	_field.case.visible = kind == "case"
+	_field.case.visible = kind in ["case","stock"]
+	_field.mark.visible = kind == "case"
+	_field.bands.visible = kind == "stock"
+	_field.timber.visible = kind == "timber"
 	_beam.visible = (_night and _night_lantern) or kind == "lamp"
 
 
@@ -268,8 +271,11 @@ func _update_pose(delta: float) -> void:
 	right.position += Vector3(0.013*contact_direction,0.009,0.029)*impact
 	right.rotation += Vector3(-0.11,0.024,0.075*contact_direction)*impact
 	if not _kit.is_empty():
-		right.position += Vector3(0.010,-0.057,0.028)
+		right.position += Vector3(0.010,-0.057,0.028) if _kit == "lamp" else Vector3(-0.02,0.048,-0.06)
 		right.rotation.z -= 0.16
+		if _kit=="timber":
+			right.rotation.z -= 0.41
+			right.position += Vector3(0.075,0.018,-0.055)
 	var left := _arms[0]
 	var flick := smoothstep(0.0, 0.13, 0.42 - _work_left) * smoothstep(0.0, 0.20, _work_left)
 	left.position = Vector3(-0.234 + _narrow*0.060 + _ready_weight*0.024, -0.224 + inhale + step*0.009 + _ready_weight*0.019, -0.422 - swing)

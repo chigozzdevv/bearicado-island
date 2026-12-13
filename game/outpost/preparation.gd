@@ -7,7 +7,7 @@ const STATIONS := {
 	"bell": Vector3(5.79, 0, 4.42)
 }
 const HEIGHTS := {"timber":1.93, "stock":2.15, "bell":2.62}
-const TASKS := {"timber":"Collect timber", "stock":"Collect supplies", "bell":"Ring the bell to start"}
+const TASKS := {"timber":"Collect timber for repairs", "stock":"Collect supplies  ·  +12 reserve", "bell":"Ring the bell"}
 var delivery := preload("res://outpost/delivery.gd").new()
 var active := false
 var stores := {}
@@ -95,7 +95,8 @@ func begin() -> void:
 	_progress = 0
 	_near = ""
 	_service = ""
-	stores = {}
+	var spec: Dictionary = _game._director.encounter
+	stores = Cycle.provisions(spec)
 	var winter = _game.get_node("Winter")
 	if _pickups.is_empty():
 		_pickups["timber"] = winter.timber_bundle(STATIONS.timber + Vector3.UP*0.871)
@@ -105,7 +106,7 @@ func begin() -> void:
 		kit.position = STATIONS.stock + Vector3.UP*1.45
 		kit.rotation.y = -0.29
 		_pickups["stock"] = kit
-	for item in _pickups.values(): item.show()
+	for key in _pickups: _pickups[key].visible = not stores.has(key)
 	winter.set_evening(true)
 	winter.set_story_weather("ferry")
 	winter.set_landing(_game._expansion.practice_owned("river"), false)
@@ -119,9 +120,21 @@ func begin() -> void:
 	_game._villagers.begin_watch()
 	_game._night.posts.hide_markers()
 	var player = _game._player
-	player.global_position = Vector3(-1.6,0.08,6.75)
-	var timber: Vector3 = STATIONS.timber - player.global_position
-	player.set_view(atan2(-timber.x,-timber.z),-0.11)
+	var start := Vector3(-1.6,0.08,6.75)
+	var target: Vector3 = STATIONS.timber
+	if stores.has("timber"):
+		start = Vector3(1.4,0.08,1.8)
+		target = STATIONS.stock
+		if stores.has("stock"):
+			target = _station("bell")
+			if not delivery.trail_site.is_empty():
+				start = delivery.trailhead()
+				target = delivery.guide(start,target)
+				winter.set_route_light(delivery.trail_site)
+				winter.get_node("Snowfall").position = start + Vector3.UP*7.0
+	player.global_position = start
+	var look := target - start
+	player.set_view(atan2(-look.x,-look.z),-0.11)
 	_waiting = _game._director.encounter.get("journey","") == "crossing" and not _game._director.encounter.get("replay",false)
 	player.night_weapon(false,false)
 	player.set_field_kit("lamp")
@@ -139,6 +152,8 @@ func advance(delta: float) -> bool:
 	if not _waiting:
 		remaining = maxf(0,remaining-delta)
 	_game._villagers.advance(delta, true, false, _game._player.global_position)
+	if not delivery.trail_site.is_empty():
+		_game.get_node("Winter/Snowfall").position = _game._player.global_position + Vector3.UP*7.0
 	_draw(delta)
 	return remaining == 0
 
@@ -295,6 +310,8 @@ func _draw(delta: float) -> void:
 			follow = player.reach._manual <= 0.0 and player._movement_target().is_zero_approx()
 			stores[_near] = true
 			_pickups[_near].hide()
+			player.set_field_kit("stock" if stores.has("stock") else "timber")
+			_game._play("board_step" if _near=="timber" else "lens_latch",at,-12.0)
 		optional = not delivery.parcel.is_empty() and stores.has("timber") and stores.has("stock")
 		_game._night.repair_held = false
 		_progress = 0.0
@@ -319,8 +336,13 @@ func _draw(delta: float) -> void:
 	_hud.guide(camera, pos + Vector3.UP * (1.75 if running else HEIGHTS.get(target,1.45)), not _near.is_empty())
 	if follow: _game._face_objective()
 	var task: String = delivery.prompt() if running else TASKS.get(target,"")
-	if target=="timber" and _game._night.pack.worksite:
-		task = "Collect timber to protect cargo"
+	var plan: Dictionary = _game._director.encounter
+	if target=="timber":
+		if _game._night.convoy: task = "Collect timber to brace the sled"
+		elif _game._night.pack.worksite: task = "Collect timber to protect cargo"
+		elif plan.get("journey")=="lamps": task = "Collect timber for the fires"
+	elif target=="bell" and not running and not stores.is_empty():
+		task = "Bring supplies to the bell"
 	if _service != "":
 		_hud.context_action("use","")
 		_hud._action.legend = "CREW" if _service=="crew" else "TRADE"
@@ -331,7 +353,10 @@ func _draw(delta: float) -> void:
 		_hud.context_action("")
 	elif target == "bell":
 		var route: String = _game._director.encounter.get("relief","")
-		var depart: String = "leave for " + _game._director.encounter.label if route != "" else "ring the bell"
+		var depart := "ring the bell"
+		if route != "": depart = "leave for " + plan.label
+		elif _game._night.convoy: depart = "set out for Mara"
+		elif plan.get("journey")=="lamps": depart = "leave for Pine Ridge"
 		task = _hud.hold_prompt("deliver and ring" if delivery.carried else depart, _progress, "bell")
 	elif target == "parcel":
 		var goods: String = delivery.GOODS[delivery.parcel]
@@ -339,7 +364,7 @@ func _draw(delta: float) -> void:
 			goods = "4 repair timber"
 		task = _hud.hold_prompt("collect " + goods, _progress)
 	else:
-		task = _hud.hold_prompt(task.to_lower(), _progress)
+		task = _hud.hold_prompt("pack 12 rounds" if target=="stock" else task.to_lower(), _progress)
 	if not _waiting:
 		task += "   ·   Dusk in %d:%02d" % [ceili(remaining)/60, ceili(remaining)%60]
 	_hud.objective(task)

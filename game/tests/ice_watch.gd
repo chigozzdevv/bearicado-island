@@ -47,6 +47,25 @@ func run() -> void:
 	check(land.restore(Deeds.profile(orders.slice(0,2))),"Set up the two starting territories")
 	winter.state.night=3
 	var job:=Cycle.build(land,winter)
+	check(Cycle.provisions(job) == {"timber":true,"stock":true},"Open roads supply a departing crew")
+	for cut in ["gate","river"]:
+		var closed := job.duplicate(true)
+		closed.closed = [cut]
+		check(Cycle.provisions(closed)==({"stock":true} if cut=="river" else {"timber":true}),"Closing "+cut+" stops its provisions")
+	var signals := Round.new()
+	signals.configure({"journey":"lamps","island":true,"hunt":true,"old_red":false,"wave_sizes":[1,1,1]},6)
+	for i in 3:
+		signals.advance(18.0)
+		check(signals.phase=="build" and signals.bears_stopped==i,"No ambush before signal "+str(i+1))
+		signals.work_changed(i+1,false)
+		signals.advance(1.0)
+		check(signals.phase=="rush" and signals._arrived==1,"Fire draws one group")
+		signals.bear_down(signals._kinds[0])
+	var gate := Round.new()
+	gate.configure({"journey":"gate","island":true,"old_red":false,"wave_sizes":[1,1]},6)
+	gate.advance(6.1)
+	gate.bear_down(gate._kinds[0])
+	check(gate.phase=="repair" and gate.remaining<=2,"An undamaged gate needs no long repair break")
 	Cycle.equip(job,{},"red")
 	var result:=Round.new()
 	result.configure(job,6)

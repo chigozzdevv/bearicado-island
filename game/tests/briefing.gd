@@ -39,12 +39,14 @@ func run() -> void:
 	app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(not game._map_open and game._player.active,"Back resumes the paused watch")
 	check(not paper.present(first),"Returning does not repeat the introduction")
-	var ridge := {"island":true,"gather":true,"territory":"ridge","journey":"lamps"}
+	var ridge := {"island":true,"gather":true,"territory":"ridge","journey":"lamps","landing":true}
 	check(paper.present(ridge) and "Tova" in paper.message,"A newly unlocked route explains the next rescue")
+	check("Timber delivered" in paper._task.text, "The second briefing accounts for the previous rescue")
 	paper.hide()
 	check(not paper.present({"island":true,"gather":false,"territory":"ridge","journey":"last"}),"No interruption between connected sections")
 	for site in ["pass","harbour","pine","cove","flats","wharf"]:
-		check(paper.present({"island":true,"gather":true,"route":site,"relief":site}) and not paper._title.text.is_empty(),site+" has a mission briefing")
+		check(paper.present({"island":true,"gather":true,"route":site,"relief":site,"landing":true,"ridge":true}) and not paper._title.text.is_empty(),site+" has a mission briefing")
+		check("Supplies delivered" in paper._task.text, "Both routes remove the two pickups")
 		paper.hide()
 	check(not paper.present({"island":true,"gather":true}),"Routine nights go straight to the yard")
 	app.queue_free()

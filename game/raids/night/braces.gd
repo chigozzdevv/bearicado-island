@@ -13,9 +13,36 @@ var _posts := {}
 var _notice := ""
 var _notice_time := 0.0
 var _blocked := false
+var _runners: Array[Node3D] = []
+
+func _fit_sled(night) -> void:
+	var winter = night._winter
+	for side: float in [-1,1]:
+		var rail := Node3D.new()
+		night.convoy.cargo.add_child(rail)
+		rail.name = "SledBrace"
+		rail.position = Vector3(0,0.65,side*0.603)
+		_runners.append(rail)
+		for x: float in [-0.46,0.46]:
+			winter._cylinder(rail,Vector3(x,0,0),0.073,0.075,0.92,"pale",10).rotation.z = PI/2
+			winter._cylinder(rail,Vector3(x*1.7,0,0),0.079,0.079,0.082,"cloth",10).rotation.z = PI/2
+		winter._cylinder(rail,Vector3.ZERO,0.079,0.079,0.11,"iron",10).rotation.z = PI/2
+
+func sled_hit(convoy: Node3D, health: int) -> void:
+	var left_over := clampi(ceili((health - 100)/17.5), 0, 2)
+	while _runners.size() > left_over:
+		var rail: Node3D = _runners.pop_back()
+		var outward := signf(rail.position.z)
+		rail.reparent(convoy)
+		var fall := rail.create_tween().set_parallel()
+		fall.tween_property(rail,"position:z",rail.position.z+outward*0.35,0.46)
+		fall.tween_property(rail,"position:y",rail.position.y-0.64,0.42).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		fall.tween_property(rail,"rotation:y",outward*0.49,0.46)
+		fall.chain().tween_callback(rail.queue_free).set_delay(2.0)
 
 func begin(night) -> void:
 	var spec: Dictionary = night._spec
+	if night.convoy and night.round.sled_capacity > 100: _fit_sled(night)
 	left = clampi(int(spec.get("lots", 0)), 0, 2)
 	if left == 0 or night._hunt: return
 	for side in spec.get("fitted", []):

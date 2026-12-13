@@ -12,7 +12,7 @@ const MISSIONS := {
 	"ridge": "Tova’s patrol never came back. Light the three signal fires, find her and keep the pack off her trail.",
 	"harbour": "The medicine boat can’t see the shore. Fit the beacon lens, then help bring the cargo in.",
 	"pass": "The village needs iron for the gate. Raise the ore, fire up the forge and guard it while you cast the iron.",
-	"pine": "The logging trolley is stranded. Release the brake, push the timber downhill and lock it in place.",
+	"pine": "The logging trolley is stranded. Release the brake, push the logs to the mill and lock the trolley.",
 	"cove": "The catch is still in the ice. Haul in both nets and carry the fish to the shed before the bears reach it.",
 	"flats": "The salt pans are freezing over. Open both sluices, light the kiln and keep the bears away.",
 	"wharf": "Cargo hangs over open water. Raise the load and follow it along the wharf. Lower it onto the dock."
@@ -87,10 +87,11 @@ func refresh(reading: Dictionary) -> void:
 	if change: pack += "  (%+d)" % change
 	var source := "SOL offline"
 	if reading.fresh:
-		source = "SOL  $%.2f" % reading.price
+		source = Cycle.Weather.price_text(reading)
 		if reading.snapshot: source += "  Daily"
-		if reading.kind == "thaw": source += "  ▲ %.1f%% from 24h low" % reading.recovery
-		else: source += "  ▼ %.1f%% from 24h high" % reading.drop
+		if reading.live and not reading.recent: source += "  ·  Cached"
+		elif reading.kind == "thaw": source += "   %.1f%% above 24h low" % reading.recovery
+		else: source += "   %.1f%% below 24h high" % reading.drop
 	_forecast.text = source + "     ·     " + pack if outlook.count > 0 else source
 
 
@@ -108,7 +109,16 @@ func present(spec: Dictionary, reading: Dictionary = {}) -> bool:
 		message = Land.relief_task(id) + ". Keep the route open so the village can collect supplies at dawn."
 	elif id == "river":
 		message = "When SOL falls, more bears cross the ice.\n" + message
-	_task.text = "Walk to the timber and tap it when it glows." if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args() else "Press E by the timber, then follow the gold marker."
+	var packed := Cycle.provisions(spec)
+	var touch := OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+	if packed.size() == 2:
+		_task.text = "Supplies delivered. Follow the trail to " + Land.title(id) + "."
+	elif packed.has("timber"):
+		_task.text = "Timber delivered. Pick up supplies and ring the bell."
+	elif id == "river" and not aid:
+		_task.text = ("Tap the timber" if touch else "Press E at the timber") + " to brace Mara’s sled. The bell starts the rescue."
+	else:
+		_task.text = "Pick up timber before leaving the village."
 	_body.text = message
 	_body.visible_characters = 0
 	_elapsed = 0.0

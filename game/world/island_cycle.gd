@@ -137,6 +137,16 @@ static func build(land, winter, replay_id := "") -> Dictionary:
 	watch["gather"] = watch.get("leg", 0) == 0
 	return watch
 
+static func provisions(spec: Dictionary) -> Dictionary:
+	# Production stops when its road is cut. Spare stock stays in the yard
+	# for a village watch, where the runner can make a separate delivery.
+	var stores := {}
+	if not (spec.has("journey") or spec.has("relief")): return stores
+	var closed: Array = spec.get("closed",[])
+	if spec.get("landing",false) and "river" not in closed: stores.timber = true
+	if spec.get("ridge",false) and "gate" not in closed: stores.stock = true
+	return stores
+
 static func equip(spec: Dictionary, stores: Dictionary, kind: String) -> void:
 	spec["stores"] = stores.duplicate()
 	spec["gather"] = false
