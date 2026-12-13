@@ -1,6 +1,6 @@
 # Bearicado Island
 
-A first-person winter survival game for **Solana Seeker and Mac**. When SOL falls, the river freezes and bears cross the ice. Twelve villagers need the timber on Mara’s sled. Do you stay with her or leave to save the bridge?
+A first-person winter survival game for **Solana Seeker and Mac**. When SOL falls, the river freezes and bears cross the ice. Twelve villagers need the timber on Mara’s sled. Can you get her home before the bridge falls?
 
 | Gather timber before dusk | Protect the sled at East Bank |
 | :---: | :---: |
@@ -10,8 +10,8 @@ A first-person winter survival game for **Solana Seeker and Mac**. When SOL fall
 
 ## Your first night
 
-1. Choose **Play** and read the mission scroll. **Proceed** starts your minute in the yard. Follow the gold marker and tap a glowing item or handle. You can also tap the hand button or press **E** once.
-2. Ring the bell or wait for dusk. Free the sled and escort Mara home. If a bear lunges at her, step between them to take the hit.
+1. Choose **Play** and read the mission scroll. **Proceed** puts you facing the timber. Your first minute starts when you move or interact. Follow the gold marker and tap a glowing item or handle. You can also tap the hand button or press **E** once.
+2. Ring the bell or wait for dusk. Free the sled, walk beside Mara, then lower the ramp. Cover the bridge while she finishes crossing. If a bear lunges at her, step between them to take the hit.
 3. Rescue Iven. Use the recovered timber to reinforce the village. Hold off the bears to unlock the East Bank claim.
 
 You can start without a wallet. Claim East Bank to continue to Pine Ridge. Each winter lasts 14 nights, and your territory carries into the next season.
@@ -26,7 +26,9 @@ Conditions lock at departure. If the price is over 15 minutes old, the game uses
 
 Choose **Settings → Link wallet** and sign a message. Android uses Mobile Wallet Adapter. Mac opens a browser with Phantom or Solflare. After clearing a route, choose **Claim territory** and approve a separate Solana Devnet transaction with [test SOL](https://faucet.solana.com/).
 
-The game checks victory locally. The server verifies each non-transferable Token-2022 deed on Devnet. **View deed** opens the record in Solana Explorer.
+Play online to earn a claim. The server checks the route, recorded objectives, wave totals and timing before co-signing with your wallet. Solana’s Token-2022 program issues one non-transferable deed per territory per wallet. **View deed** opens the finalized token in Solana Explorer.
+
+If the watch started offline or in an earlier build, choose **Replay online** to record it. A cleared route alone grants no land.
 
 ### New since 1 December 2026
 

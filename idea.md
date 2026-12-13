@@ -4,7 +4,7 @@
 
 ## The first decision
 
-Mara is stranded on the far bank with a sled full of timber. The village needs those logs before nightfall. As you chip ice off the sled, a bear heads for the bridge. Leave Mara’s side and she stops pulling. Stay with her and the bridge may give way.
+Mara is stranded on the far bank with a sled full of timber. The village needs those logs before nightfall. The first bear comes for her. Free the sled and walk beside her to keep it moving. Lower the ramp and she can finish the last stretch alone. That gives you a chance to reach the bridge before the pack breaks through.
 
 Each brace takes six logs. An intact bridge brings home twelve, enough to reinforce both entrances. If the bridge falls, only six logs make it back. Which entrance gets the brace?
 
@@ -16,7 +16,7 @@ The river contains **SOLdium**, a fictional salt that keeps the water from freez
 
 ## A night on watch
 
-1. **Prepare.** A scroll introduces each new route. Tap **Proceed** to start your minute in the yard. Follow the gold marker and tap a glowing item or handle to collect supplies. Return to the crates to assign up to six villagers to the south gate, the river or supply runs. Ring the bell early if you’re ready.
+1. **Prepare.** A scroll introduces each new route. Tap **Proceed** to enter the yard. On your first crossing, the minute starts when you move or interact. Follow the gold marker and tap a glowing item or handle to collect supplies. Return to the crates to assign up to six villagers to the south gate, the river or supply runs. Ring the bell early if you’re ready.
 2. **Leave the village or hold the gates.** Your route determines the job. At a work site, you need to finish the job and survive the attack. In the village, one bell points to the gate and two to the river.
 3. **Choose what to save.** The pack can split between Mara, the sled, the bridge and you. Step between a bear and Mara to take the hit. Stay near her to keep the convoy moving. Losing an escort sends you back to the start of that section.
 4. **Live with the damage.** After a breach, a bear can wound a worker. Protect them until they reach shelter. A second hit can kill them. Losing the storehouse costs your repair timber. Defending the damaged entrance through a later successful watch reopens that road.
@@ -32,7 +32,7 @@ The game compares SOL/USD with its rolling 24-hour high and low using [CoinGecko
 | 7% below the high | Up to five extra bears arrive. Both entrances are exposed from the first wave. |
 | 3% above the low while less than 3% below the high | A thaw opens an expedition, adds supplies and removes up to two bears. |
 
-For example, if the high were $50 and SOL fell to $47, the drop would be 6%. On a fresh island, the first crossing would grow from 18 bears to 21 across five waves. The yard warning gives you time to prepare. Once you leave, the forecast stays fixed for that mission.
+For example, if the high were $50 and SOL fell to $47, the drop would be 6%. On a fresh island, the first crossing would grow from 14 bears to 17 across five waves. The yard warning gives you time to prepare. Once you leave, the forecast stays fixed for that mission.
 
 A successful settlement supply run stores one reserve of SOLdium. It can keep up to two extra bears off the ice during the next frozen village defense. You can save the reserve through a calm night.
 
@@ -61,7 +61,7 @@ At the end of night fourteen, **Next season** replenishes the roster. Deeds, tim
 
 ## Claiming territory
 
-Standings rank players by verified land area, up to **909 m²**. Each wallet can earn one deed per territory, so two players can both hold East Bank on their own islands. The game checks the mission locally. Solana Devnet records a non-transferable deed, and the server verifies the finalized token.
+Standings rank players by verified land area, up to **909 m²**. Each wallet can earn one deed per territory, so two players can both hold East Bank on their own islands. The server records the start and first wave of each section, then checks the sequence of objectives, wave sizes and elapsed time. The server and wallet co-sign a non-transferable Token-2022 deed. Only finalized Devnet holdings count toward territory and income.
 
 Linking the same wallet restores deeds and verified rewards across Android and Mac. Night checkpoints, timber and village damage stay on the device.
 
