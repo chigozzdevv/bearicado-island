@@ -1,6 +1,7 @@
 extends Node
 
 const Cycle := preload("res://world/island_cycle.gd")
+const Warmup := preload("res://outpost/warmup.gd")
 const Geometry := preload("res://world/geometry.gd")
 const Menu := preload("res://ui/menu.gd")
 const Profile := preload("res://outpost/profile.gd")
@@ -76,10 +77,11 @@ func _load_village() -> void:
 	_loading_village = true
 	if ResourceLoader.exists(Geometry.FILE):
 		_loading_geometry = ResourceLoader.load_threaded_request(Geometry.FILE) == OK
+	var warm := OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
 	var progress := []
 	while ResourceLoader.load_threaded_get_status(VILLAGE, progress) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		if not progress.is_empty():
-			_menu.progress(float(progress[0]) * 0.9)
+			_menu.progress(float(progress[0]) * (0.32 if warm else 0.9))
 		await get_tree().process_frame
 	var scene := ResourceLoader.load_threaded_get(VILLAGE) as PackedScene
 	_loading_village = false
@@ -90,7 +92,7 @@ func _load_village() -> void:
 	if scene == null:
 		_menu.show_page("error")
 		return
-	_menu.progress(0.93)
+	_menu.progress(0.38 if warm else 0.93)
 	await get_tree().process_frame
 	_village = scene.instantiate()
 	add_child(_village)
@@ -110,9 +112,26 @@ func _load_village() -> void:
 	_village.call("set_map_open", true)
 	_village.show()
 	_apply_preferences()
+	if warm:
+		_village._player.hide()
+		_overlook.make_current()
+		_pan_camera()
+		var preview := Warmup.new()
+		_overlook.add_child(preview)
+		_menu.progress(0.53)
+		await RenderingServer.frame_post_draw
+		preview.draw_kit(_village._player._hands)
+		_menu.progress(0.71)
+		await RenderingServer.frame_post_draw
+		preview.draw_route(_village.get_node("Winter")._materials.ice)
+		_menu.progress(0.85)
+		await RenderingServer.frame_post_draw
+		preview.free()
+		_village.get_node("Winter").set_evening(true)
+		_menu.progress(0.97)
+		await RenderingServer.frame_post_draw
 	_menu.progress(1.0)
-	# Skip rendering a discarded camera view behind the loading artwork.
-	if not OS.has_feature("mobile"): await get_tree().process_frame
+	await get_tree().process_frame
 	_booting = false
 	_menu.enter_home()
 	if not _pending_raid.is_empty():
