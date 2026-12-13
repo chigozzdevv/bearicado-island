@@ -84,7 +84,7 @@ func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
 		# side of the target and avoid following every turn of a crank.
 		var depth := clampf(dist - 0.62,0.0,0.245) if not _blocked else 0.0
 		var bend := clampf(player.global_position.y + 1.45 - _focus.y,0.0,0.56)
-		goal = direction * depth + Vector3.DOWN * bend * 0.90
+		goal = direction * depth + Vector3.DOWN * bend * (0.25 if mode=="push" else 0.90)
 		goal *= 1.0-smoothstep(1.05,1.65,dist)
 		if _manual <= 0 and _align and dist > 0.10 and not _blocked:
 			var aim := _focus - player.global_position - Vector3.UP*1.65 - lean

@@ -33,7 +33,8 @@ func build() -> void:
 	configure(world,cue)
 
 func configure(winter: Node3D, sound: Callable) -> void:
-	objective = HOIST
+	# Guide to the operating side of the wheel, clear of the suspended skip.
+	objective = HOIST+Vector3(-0.66,0,0.92)
 	_cue = sound
 	if founding: defend(HOIST,"lift")
 	# Continue the OreLift rails over the loading end of the parked car.

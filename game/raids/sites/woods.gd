@@ -13,6 +13,7 @@ var distance := 0.0
 var _load: StaticBody3D
 var _track := PhysicsShapeQueryParameters3D.new()
 var blocked := false
+var _rattle := 0.0
 
 func build() -> void:
 	cart = world._branch(self,"LogTrolley",Works.RAIL)
@@ -28,15 +29,15 @@ func build() -> void:
 			_wheels.append(tire)
 		for x in [-0.57,0.57]:
 			world._box(cart,Vector3(x,0.89,0.74*s),Vector3(0.095,1.01,0.075),"iron")
-		world._beam(cart,Vector3(0.53*s,0.4,0.64),Vector3(0.53*s,0.99,0.99),0.044,"iron")
-	world._beam(cart,Vector3(-0.58,0.99,0.99),Vector3(0.58,0.99,0.99),0.064,"pale")
-	for i in 6:
-		var row := 0 if i < 3 else (1 if i < 5 else 2)
-		var center := Vector3(0.06*sin(i*5.4),0.669+0.365*row,[0.43,0.0,-0.43,0.215,-0.215,0][i])
+		world._beam(cart,Vector3(0.53*s,0.4,0.64),Vector3(0.53*s,1.15,0.99),0.044,"iron")
+	world._beam(cart,Vector3(-0.58,1.15,0.99),Vector3(0.58,1.15,0.99),0.064,"pale")
+	for i in 5:
+		var row := 0 if i < 3 else 1
+		var center := Vector3(0.06*sin(i*5.4),0.669+0.365*row,[0.43,0.0,-0.43,0.215,-0.215][i])
 		world._beam(cart,center-Vector3.RIGHT*0.86,center+Vector3.RIGHT*0.86,0.217,"log")
 		for x in [-0.871,0.871]:
 			world._cylinder(cart,center+Vector3.RIGHT*x,0.181,0.184,0.022,"cut",14).rotation.z=PI*0.5
-		if i==5: world._sphere(cart,center+Vector3.UP*0.194,Vector3(1.67,0.105,0.25),"snow")
+		if row==1: world._sphere(cart,center+Vector3.UP*0.193,Vector3(1.67,0.08,0.23),"snow")
 	_catch = _lever(LOCK)
 	_hook = _lever(BRAKE)
 	defend(Works.RAIL,"logs")
@@ -68,12 +69,18 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 	# A stopped bear ahead of the load takes the weight. Never slide through it.
 	var travel := minf(length-distance,speed*delta)
 	blocked = false
+	_rattle = maxf(0.0,_rattle-delta)
 	if travel > 0.0:
 		_track.transform = _load.global_transform.translated(Vector3.FORWARD*(travel+0.12))
 		if not get_world_3d().direct_space_state.intersect_shape(_track,1).is_empty():
 			speed=0
 			travel=0
 			blocked=true
+			if _rattle <= 0.0:
+				# The axle jars to a halt. A nearby raider can recoil, but
+				# the load still waits for the track itself to clear.
+				pulse(cart.position+Vector3.FORWARD*0.79,1.65)
+				_rattle = 3.2
 	var last := floori(distance*1.8)
 	distance += travel
 	if floori(distance*1.8)>last: cue.call("board_step",cart.position,-10,0.79)
@@ -94,5 +101,5 @@ func stance(_at: Vector3) -> Vector3:
 	return cart.position+Vector3.BACK*1.63 if stage==1 else Vector3.INF
 
 func hand_position(_at: Vector3) -> Vector3:
-	if stage==1: return cart.to_global(Vector3(-0.14,0.99,0.99))
+	if stage==1: return cart.to_global(Vector3(-0.14,1.15,0.99))
 	return (_catch if stage==0 else _hook).to_global(Vector3.UP*0.53)

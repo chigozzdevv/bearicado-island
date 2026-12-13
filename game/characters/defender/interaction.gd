@@ -93,8 +93,11 @@ func tick(delta: float, player) -> void:
 	if point.is_finite() and _stationary >= 0.12:
 		var away: Vector3 = (player.global_position - point) * Vector3(1,0,1)
 		leaving = movement.dot(away.normalized()) > 2.8
-	# A brief loss of contact after a shove should not cancel a long task.
-	if player.reach.contact or player.reach.weight >= 0.05:
+	# Keep a moving machine engaged while the path is obstructed. Looking
+	# away in combat pauses work, but the same grip can be regained nearby.
+	var working: bool = key.begins_with("work") and not player.reach._blocked and player.reach._close
+	if working and player.reach.contact: _time = 0.0
+	if working or player.reach.contact or player.reach.weight >= 0.05:
 		_unreachable = 0.0
 	else:
 		_unreachable += delta
