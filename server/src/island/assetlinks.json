@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.bearricade.app",
+      "sha256_cert_fingerprints": [
+        "8C:7C:38:A3:D6:76:C1:5E:49:EA:77:D6:24:E4:0E:75:0E:66:78:65:BD:5B:16:67:BF:DD:8A:DC:64:3C:FE:F4"
+      ]
+    }
+  }
+]
