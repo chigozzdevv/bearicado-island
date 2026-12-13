@@ -5,6 +5,7 @@ const Watch := preload("res://outpost/winter_watch.gd")
 const Rescue := preload("res://raids/trail/rescue.gd")
 const Winter := preload("res://outpost/winter.gd")
 const Duties := preload("res://characters/visuals/duties.gd")
+const Hauler := preload("res://characters/visuals/hauler.gd")
 
 var failed := 0
 
@@ -19,7 +20,53 @@ func check(condition: bool, description: String) -> void:
 		failed += 1
 		printerr("FAIL ",description)
 
+func stopping() -> void:
+	var runner := Crew.new()
+	runner.role = "runner"
+	root.add_child(runner)
+	var peak := 0.0
+	var settled := 0.0
+	for speed: float in [1.2,2.6,3.9,5.1]:
+		for duration in [42,51,59]:
+			runner.set_motion(speed)
+			for frame in duration:
+				runner.position.z -= speed/60.
+				runner._process(1./60.)
+			runner.set_motion(0)
+			for frame in 25:
+				var prior := [runner._boots[0].global_position,runner._boots[1].global_position]
+				runner._process(1./60.)
+				for i in 2:
+					var boot := runner._boots[i].global_position
+					peak = maxf(peak,boot.distance_to(prior[i]))
+					if frame == 24:
+						settled = maxf(settled,absf(boot.y-runner.SOLE_HEIGHT))
+	check(peak < .11 and settled < .002,"An abrupt stop settles both boots without snapping, peak %.3f m" % peak)
+	runner.free()
+
+func shoulder_check() -> void:
+	var keeper := Node3D.new()
+	keeper.add_to_group("island_defenders")
+	root.add_child(keeper)
+	var mara := Hauler.new()
+	mara.role = "runner"
+	mara.identity = "Mara"
+	root.add_child(mara)
+	mara.hitch(Vector3.ZERO,func(_x):return 0.0)
+	for side: float in [-1,1]:
+		keeper.position = mara.to_global(Vector3(side,0,1.5))
+		for i in 120: mara.advance_pull(1./60.,0,0,0)
+		var yaw := mara._body.rotation.y + mara._head.rotation.y
+		check(yaw * side < -.95,"Mara checks the escort on side %.0f while waiting" % side)
+	mara.watch_pack(mara.to_global(Vector3(-2,0,-1)),true)
+	for i in 60: mara.advance_pull(1./60.,0,0,0)
+	check(mara._body.rotation.y + mara._head.rotation.y > .7,"A nearby bear draws her attention away from the escort")
+	mara.free()
+	keeper.free()
+
 func run() -> void:
+	stopping()
+	shoulder_check()
 	var colors := {}
 	var slip := 0.0
 	var finite := true

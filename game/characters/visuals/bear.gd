@@ -86,6 +86,7 @@ func _ready() -> void:
 		var rest_upper := atan2(-thigh.z,-thigh.y)
 		var rest_lower := atan2(-shin.z,-shin.y)
 		_legs.append({"hip":hip, "knee":knee, "paw":paw, "thigh":thigh.length(),
+			"parent":_skeleton.get_bone_parent(hip), "origin":_skeleton.get_bone_rest(hip).origin,
 			"shin":shin.length(), "rest_x":thigh.x+shin.x, "rest_upper":rest_upper, "rest_knee":rest_lower-rest_upper,
 			"anchor":_skeleton.get_bone_global_rest(paw).origin})
 	var plane := PlaneMesh.new()
@@ -216,6 +217,12 @@ func _animate(delta: float) -> void:
 	_rotate(_head,.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+.14*recoil+.10*_rush-.10*_collapse+.12*_coil,
 		tracking*.5-.32*twist,hand*.07*_coil-.047*swing*_pace-.22*_collapse*fall_side)
 	var pressure := Vector4.ZERO
+	# Both forelegs share the chest, both hind legs share the pelvis.
+	var chest := _skeleton.get_bone_global_pose(_legs[0].parent).affine_inverse()
+	var hips := _skeleton.get_bone_global_pose(_legs[2].parent).affine_inverse()
+	# Aim each paw at the patch it will support halfway through the step.
+	# Turning sweeps the shoulders and haunches in opposite directions.
+	var arc_rate := clampf(_bank*global_basis.z.length() / (.15*maxf(1.0,_speed)), -.5, .5)
 	for i in _legs.size():
 		var fore := i < 2
 		var side := 0.0 if i%2==0 else 1.0
@@ -229,9 +236,16 @@ func _animate(delta: float) -> void:
 			step_weight *= 1.0 - smoothstep(0.0, .55, _coil+_swipe)
 		var offset := Stride.foot(cycle,stance,stride*stance*.5,lerpf(.11,.21,sprint))*step_weight
 		var paw_roll := sin(PI*clampf((cycle-stance)/(1.0-stance),0.0,1.0))*-.28*step_weight
-		# The inside paw takes the shorter step on a turn.
-		var span := 1.0 + (side-0.5)*_bank*0.30
-		var target: Vector3 = _legs[i].anchor + Vector3(-_bank*offset.y*0.32,offset.y,-offset.x*span)
+		var anchor: Vector3 = _legs[i].anchor
+		var target := anchor + Vector3(-_bank*offset.y*0.32,offset.y,-offset.x)
+		if absf(arc_rate) > .001:
+			# Short arc from this pose to mid-stance, bounded to 0.25 radians.
+			var angle := arc_rate * offset.x
+			var along := 1.0 - angle*angle/6.0
+			var across := angle * along
+			var inset := angle * angle * .5
+			target.x += anchor.z*across - anchor.x*inset - offset.x*angle*.5
+			target.z += offset.x*(1.0-along) - anchor.x*across - anchor.z*inset
 		if i == striking_paw:
 			var arc := sin(_swipe*PI)
 			target += Vector3(hand*(-.19*_coil-.22*arc+.16*_swipe),.43*_coil+.365*_swipe+.245*arc,-.08*_coil-.91*_swipe)
@@ -240,7 +254,7 @@ func _animate(delta: float) -> void:
 		target.y += (.18 if lower_side else .31)*_collapse
 		target.z += ((-.24 if lower_side else .12) if fore else (-.11 if lower_side else -.32))*_collapse
 		paw_roll += (.26 if fore else -.29)*_collapse
-		_place_leg(_legs[i],target,paw_roll,-1.0 if fore else 1.0)
+		_place_leg(_legs[i],target,paw_roll,-1.0 if fore else 1.0,chest if fore else hips)
 		_contact.set_shader_parameter(PAW_UNIFORMS[i],Vector2(target.x,target.z-.10))
 		pressure[i] = 1.0-smoothstep(.02,.25,target.y-float(_legs[i].anchor.y))
 	_foot_load = pressure
@@ -251,11 +265,9 @@ func _animate(delta: float) -> void:
 	var projected := Vector3(.24*fall_side*absf(sin(rotation.z)), .012, 0.0) * scale
 	_shadow.position = transform.affine_inverse() * projected
 
-func _place_leg(leg: Dictionary, target: Vector3, roll: float, bend: float) -> void:
+func _place_leg(leg: Dictionary, target: Vector3, roll: float, bend: float, inverse: Transform3D) -> void:
 	var hip: int = leg.hip
-	var parent := _skeleton.get_bone_parent(hip)
-	var local := _skeleton.get_bone_global_pose(parent).affine_inverse()*target
-	var offset := local-_skeleton.get_bone_rest(hip).origin
+	var offset: Vector3 = inverse * target - leg.origin
 	var lateral := atan2(offset.x-float(leg.rest_x),maxf(.1,-offset.y))
 	var angles := Stride.joint_angles(-offset.z,Vector2(offset.x,offset.y).length(),leg.thigh,leg.shin,bend)
 	_rotate(hip,angles.x-float(leg.rest_upper),0.0,lateral)

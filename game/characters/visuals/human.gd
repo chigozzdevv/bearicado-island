@@ -64,6 +64,7 @@ var _arms: Array[Node3D] = []
 var _elbows: Array[Node3D] = []
 var _legs: Array[Node3D] = []
 var _thigh_fabric: Array[ShaderMaterial] = []
+var _coat_inverse := Transform3D.IDENTITY
 var _body_fabric: ShaderMaterial
 var _hem_drive := Vector2.ZERO
 var _hair: ShaderMaterial
@@ -72,6 +73,12 @@ var _knees: Array[Node3D] = []
 var _boots: Array[Node3D] = []
 var _stride_ankles: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _stride_roll: Array[float] = [0.0, 0.0]
+var _braking := 0.0
+var _recover_foot := 0
+var _last_speed := 0.0
+var _gait_speed := 0.0
+var _stop_ankles: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _stop_roll := Vector2.ZERO
 var _footfalls: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _scarf: Array[Node3D] = []
 var _lantern: Node3D
@@ -211,17 +218,30 @@ func set_pose(pose: String, weight: float = 1.0) -> void:
 	if role == "defender" and pose in ["work", "brace", "interact", "trap"]:
 		_work_left = WORK_DURATION
 
+# Land the airborne foot first, then take a shorter balancing step. The
+# navigation root can stop in one tick, but neither shoe should snap to idle.
+func _brake(delta: float) -> void:
+	if _speed < .04 and _last_speed >= .04 and _pace > .08:
+		_recover_foot = int(_stride_ankles[1].y > _stride_ankles[0].y)
+		_braking = .34
+		for i in 2:
+			_stop_ankles[i] = _stride_ankles[i]
+			_stop_roll[i] = _stride_roll[i]
+	_last_speed = _speed
+	_gait_speed = move_toward(_gait_speed, _speed, delta * (24.0 if _speed > _gait_speed else 14.0))
+	if _braking > 0.0:
+		_braking = maxf(0.0, _braking - delta * (3.0 if _speed >= .04 else 1.0))
 
 # Solve both contacts before moving the pelvis. A boot in front or behind
 # the body limits the hip height without stretching the other leg.
 func _ground_stride(hip: float, sway: float, stride: float, stance: float, run: float) -> float:
 	var pace := _pace * (1.0 - _kneel)
-	var sprint := smoothstep(3.40, 6.65, _speed)
+	var sprint := smoothstep(3.40, 6.65, _gait_speed)
 	for i in 2:
 		var phase := fposmod(_cycle + i * .5, 1.0)
 		var side := -1.0 if i == 0 else 1.0
 		var foot := Vector3.ZERO
-		if run < 1.0:
+		if pace > .001 and run < 1.0:
 			foot.x = Stride.foot(phase, stance, stride * stance * .5, 0.0).x
 			foot.y = .056 * _motion.boot(phase, stance, _duty.grip)
 			var release := smoothstep(stance*.74, stance, phase) * (1.0 - smoothstep(stance, stance+.19, phase))
@@ -252,6 +272,17 @@ func _ground_stride(hip: float, sway: float, stride: float, stance: float, run: 
 		var pivot := -.203 if roll < 0.0 else .096
 		ankle.y = SOLE_HEIGHT * cos(roll) + pivot * sin(roll) + lift
 		ankle.z += (pivot * (1.0 - cos(roll)) + SOLE_HEIGHT * sin(roll)) * (1.0 - _kneel)
+		if _braking > 0.0:
+			var first := i == _recover_foot
+			var settle := smoothstep(.34 if first else .17, .14 if first else .0, _braking)
+			var goal := ankle
+			if _speed < .04 and _kneel < .001:
+				goal = Vector3(side*.105, SOLE_HEIGHT, .009-lead)
+				roll = 0.0
+			roll = lerpf(_stop_roll[i],roll,settle)
+			ankle = _stop_ankles[i].lerp(goal,settle)
+			var clearance := minf(.035,absf(_stop_ankles[i].z-goal.z)*.18)
+			ankle.y += clearance * 4.0*settle*(1.0-settle)
 		_stride_ankles[i] = ankle
 		_stride_roll[i] = roll
 		_legs[i].position = Vector3(side*.099+sway, 0, .009-.077*forward)
@@ -285,18 +316,19 @@ func _process(delta: float) -> void:
 	_kneel = _motion.kneel
 	_limp = lerpf(_limp, float(_pose=="limp"), blend)
 	_talking = lerpf(_talking, float(_pose=="brief"), blend)
+	_brake(delta)
 	_pace = lerpf(_pace, smoothstep(0.04, 0.42, _speed), blend)
 	_update_breath(delta)
 	# Both legs share a cycle. Let a faster runner cover more ground with
 	# each push, keeping step frequency within a human range.
 	var drive := 1.0 if _pace > .999 and _limp < .001 else _pace * (1.0 - _limp)
-	var run := smoothstep(2.05, 3.36, _speed) * drive
-	var walk := lerpf(.56, 1.21, smoothstep(.18, 1.64, _speed))
-	var cadence := clampf(147.0 + 10.5*_speed, 172.0, 222.0)
-	var running_stride := 120.0*_speed/cadence
+	var run := smoothstep(2.05, 3.36, _gait_speed) * drive
+	var walk := lerpf(.56, 1.21, smoothstep(.18, 1.64, _gait_speed))
+	var cadence := clampf(147.0 + 10.5*_gait_speed, 172.0, 222.0)
+	var running_stride := 120.0*_gait_speed/cadence
 	# The feet lengthen their step before the upper body settles into a run.
-	var cycle_length := lerpf(walk, running_stride, smoothstep(2.05, 2.85, _speed) * drive)
-	var ground_travel := lerpf(.76, .815, smoothstep(3.1, 6.65, _speed))
+	var cycle_length := lerpf(walk, running_stride, smoothstep(2.05, 2.85, _gait_speed) * drive)
+	var ground_travel := lerpf(.76, .815, smoothstep(3.1, 6.65, _gait_speed))
 	var stance := lerpf(walk*.57, ground_travel, run) / cycle_length
 	var stride_length := cycle_length * (1.0-.11*_limp-.08*_duty.grip)
 	var travel := _support.travelled(self,_speed*delta)
@@ -313,7 +345,7 @@ func _process(delta: float) -> void:
 	target_effort *= 1.0 - _pace * 0.8
 	_effort = lerpf(_effort, target_effort, 1.0 - exp(-delta * 19.0))
 
-	_motion.step(_cycle,run,_duty.grip)
+	if _pace > .001: _motion.step(_cycle,run,_duty.grip)
 	var wave := sin(_cycle * TAU + 0.10)
 	var breathing := 0.006 * sin(_clock * _tempo + _gaze_phase) * (1.0 - _pace)
 	var mass_shift := _motion.transfer.x * _pace
@@ -325,6 +357,8 @@ func _process(delta: float) -> void:
 	hip_height -= .11*run*(1.0-run)
 	hip_height -= .008*_duty.grip + .028*_duty.blow*_duty.labour
 	hip_height -= .037*_limp*maxf(0.0,wave)
+	var absorb := smoothstep(.34,.26,_braking)*smoothstep(.0,.26,_braking) if _braking > 0.0 else 0.0
+	hip_height -= .036*absorb*(1.0-_kneel)
 	mass_shift += 0.028*_limp + 0.012*sin(_clock*1.16)*_talking
 	hip_height-=0.119*alarm.bend*(1.0-_kneel)
 	mass_shift+=0.046*alarm._side*alarm.bend
@@ -333,26 +367,28 @@ func _process(delta: float) -> void:
 		hip_height = minf(hip_height, _legs[0].position.y + 1.04*delta)
 	hip_height = _ground_stride(lerpf(hip_height,.500,_kneel), mass_shift, stride_length, stance, run)
 	_body.position = Vector3(mass_shift, hip_height + 0.06 + breathing, 0.015 - 0.045 * _effort)
-	_body.rotation.x = _motion.rotation.x*_pace - 0.23*_effort - _motion.catch.y
-	_body.rotation.x -= 0.29*_kneel + 0.15*_limp + .08*run*smoothstep(3.4, 6.6, _speed)
-	_body.rotation.x += 0.067*_duty.grip*(1.0-_pace) - (0.094 - .045*run)*_duty.escape
-	_body.rotation.x += _duty.labour*(0.12 + 0.099*_duty.raised - 0.032*_duty.blow)
-	_body.rotation.x -= _duty.list + 0.094*_duty.stamp
-	_body.rotation.y = _motion.rotation.y*_pace + 0.11 * _turn
-	_body.rotation.z = _motion.rotation.z*_pace - 0.4*mass_shift + 0.105*_turn*_pace
-	_body.rotation.y += _duty.labour*(0.12*_duty.blow - 0.16*_duty.raised)
-	_body.rotation.y += 0.093*sin(_clock*1.75+_gaze_phase)*_talking
+	var torso := Vector3.ZERO
+	torso.x = _motion.rotation.x*_pace - 0.23*_effort - _motion.catch.y
+	torso.x -= 0.29*_kneel + 0.15*_limp + .08*run*smoothstep(3.4, 6.6, _gait_speed) + .09*absorb
+	torso.x += 0.067*_duty.grip*(1.0-_pace) - (0.094 - .045*run)*_duty.escape
+	torso.x += _duty.labour*(0.12 + 0.099*_duty.raised - 0.032*_duty.blow)
+	torso.x -= _duty.list + 0.094*_duty.stamp
+	torso.y = _motion.rotation.y*_pace + 0.11 * _turn
+	torso.z = _motion.rotation.z*_pace - 0.4*mass_shift + 0.105*_turn*_pace
+	torso.y += _duty.labour*(0.12*_duty.blow - 0.16*_duty.raised)
+	torso.y += 0.093*sin(_clock*1.75+_gaze_phase)*_talking
 	# Attention reaches the ribcage after the neck. Keep hands anchored on duty.
 	var still := relaxed*(1.-_duty.grip)*(1.-_duty.labour)*(1.-_duty.escape)
-	_body.rotation.y += .23*_head.rotation.y*_notice*still
-	_body.rotation.x -= 0.24*alarm.flinch
-	_body.rotation.y += alarm.turn*alarm.focus*0.29
-	_body.rotation.z -= alarm._side*alarm.bend*0.14
-	_body.rotation.z -= 0.098*_limp + 0.09*_kneel
+	torso.y += .23*_head.rotation.y*_notice*still
+	torso.x -= 0.24*alarm.flinch
+	torso.y += alarm.turn*alarm.focus*0.29
+	torso.z -= alarm._side*alarm.bend*0.14
+	torso.z -= 0.098*_limp + 0.09*_kneel
+	_body.rotation = torso
 	_drape(delta)
 	_update_face(delta, run)
 	if _pose == "stranded":
-		_duty.rail = _body.transform.affine_inverse()*_duty.anchor
+		_duty.rail = _coat_inverse*_duty.anchor
 	if _backpack:
 		_backpack.rotation.x = -0.018 - 0.058 * _pace * absf(wave)
 		_backpack.position.y = 0.354+0.009*_pace*absf(wave)
@@ -366,32 +402,34 @@ func _process(delta: float) -> void:
 		_knees[i].rotation.x = angles.y
 		_fit_trousers(i)
 		_boots[i].basis = (_legs[i].basis*_knees[i].basis).inverse()*Basis(Vector3.RIGHT,_stride_roll[i])
-		var swing := _motion.arm(phase,run,_duty.grip)
-		_arms[i].rotation = Vector3.ZERO
-		_elbows[i].rotation = Vector3.ZERO
-		_arms[i].rotation.x = swing.x*_pace + _motion.catch.z*(0.76 if i == 0 else 0.24) + _effort * (1.24 if i == 0 else 1.09)
+		var swing := _motion.arm(phase,run,_duty.grip) if _pace > .001 else Vector2.ZERO
+		var upper := Vector3.ZERO
+		var forearm := Vector3.ZERO
+		upper.x = swing.x*_pace + _motion.catch.z*(0.76 if i == 0 else 0.24) + _effort * (1.24 if i == 0 else 1.09)
 		var side := -1.0 if i == 0 else 1.0
 		var pump := run * (1.0 - _duty.grip)
-		_arms[i].rotation.z = side * (0.076 - _effort * .19 + pump * (.07 - .10*swing.x))
-		_arms[i].rotation.y = side * pump * (.16 + .20*swing.x)
-		_elbows[i].rotation.z = -side * pump * .22
-		_elbows[i].rotation.x = lerpf(0.13,swing.y,_pace) + _effort * 0.24 - 0.17*_motion.catch.z
+		upper.z = side * (0.076 - _effort * .19 + pump * (.07 - .10*swing.x))
+		upper.y = side * pump * (.16 + .20*swing.x)
+		forearm.z = -side * pump * .22
+		forearm.x = lerpf(0.13,swing.y,_pace) + _effort * 0.24 - 0.17*_motion.catch.z
 		var bias := sin(_clock*1.13+_gaze_phase+i*1.27)
 		if not _portrait.is_empty():
 			var ease := still*smoothstep(.28,.91,sin(_clock*.84+_gaze_phase+i*PI))
-			_elbows[i].rotation.x += ease*.49
-			_arms[i].rotation.x -= ease*.08
-			_arms[i].rotation.y += ease*(.19 if i==1 else -.19)
-		_elbows[i].rotation.x += relaxed*(0.181+0.076*bias)
-		_arms[i].rotation.x -= relaxed*(0.08+0.047*bias)
+			forearm.x += ease*.49
+			upper.x -= ease*.08
+			upper.y += ease*(.19 if i==1 else -.19)
+		forearm.x += relaxed*(0.181+0.076*bias)
+		upper.x -= relaxed*(0.08+0.047*bias)
 		if i == 0:
 			var wave_hand := _kneel * (0.53 + 0.47*sin(_clock*3.6)) if _pose == "stranded" else 0.0
-			_arms[i].rotation.x += 0.7*_kneel + _limp*0.52 + wave_hand*1.48 + _talking*(0.21+0.15*sin(_clock*3.6))
-			_arms[i].rotation.z -= wave_hand*0.37
-			_elbows[i].rotation.x += 0.55*_kneel+0.75*_limp+0.59*_talking
+			upper.x += 0.7*_kneel + _limp*0.52 + wave_hand*1.48 + _talking*(0.21+0.15*sin(_clock*3.6))
+			upper.z -= wave_hand*0.37
+			forearm.x += 0.55*_kneel+0.75*_limp+0.59*_talking
 		else:
-			_arms[i].rotation.x += 0.39*_kneel + 0.21*_limp
-			_elbows[i].rotation.x += 0.63*_kneel + _talking*(0.29+0.21*cos(_clock*3.1))
+			upper.x += 0.39*_kneel + 0.21*_limp
+			forearm.x += 0.63*_kneel + _talking*(0.29+0.21*cos(_clock*3.1))
+		_arms[i].rotation = upper
+		_elbows[i].rotation = forearm
 		_duty.place(_arms[i],_elbows[i],i,_kneel,_pose=="stranded",_clock)
 		alarm.shield(_arms[i],_elbows[i],i)
 		_update_boot_contact(i)
@@ -411,7 +449,7 @@ func _process(delta: float) -> void:
 # lining deflects the legs only where cloth actually covers them.
 func _fit_trousers(i: int) -> void:
 	var cloth := _thigh_fabric[i]
-	cloth.set_shader_parameter("thigh_to_coat", _body.transform.affine_inverse() * _legs[i].transform)
+	cloth.set_shader_parameter("thigh_to_coat", _coat_inverse * _legs[i].transform)
 	cloth.set_shader_parameter("knee_angle", _knees[i].rotation.x)
 
 # Both sides of the coat follow the actual thigh angles. Move the hem
@@ -429,6 +467,7 @@ func _clear_knees(run: float) -> void:
 		fabric.set_shader_parameter("hem_drive", _hem_drive)
 
 func _drape(delta: float) -> void:
+	_coat_inverse = _body.transform.affine_inverse()
 	var bend := clampf(-0.77*_body.rotation.x+0.052*_pace+0.13*_kneel,-0.04,0.43)
 	_hem_pitch = lerpf(_hem_pitch,bend,1.0-exp(-delta*11.0))
 	_body_fabric.set_shader_parameter("hem_pitch",_hem_pitch)
@@ -636,7 +675,7 @@ func _head_meshes(s: Sculpture, cloth: Color) -> void:
 		get_parent().add_to_group("island_defenders")
 
 
-func _update_face(delta: float, run: float) -> void:
+func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 	var rest := 1.0 - _pace
 	# The eyes pick up a point first, then the neck and finally the shoulders.
 	_eye_glance_timer -= delta
@@ -664,6 +703,9 @@ func _update_face(delta: float, run: float) -> void:
 	pitch -= 0.12*_duty.grip
 	yaw += _duty.escape * 0.70 * smoothstep(0.58,0.97,sin(2.5*_clock+_gaze_phase))
 	pitch += 0.19*_load + 0.15*_kneel - 0.15*_limp
+	if not noticed:
+		yaw = clampf(yaw + glance.x,-1.23,1.23)
+		pitch += glance.y
 	yaw=lerpf(yaw,clampf(alarm.turn-_body.rotation.y,-0.96,0.96),alarm.focus)
 	pitch=lerpf(pitch,clampf(-.18-_body.rotation.x-.12*alarm.flinch,-.36,.33),alarm.focus)
 	if _jaw >= 0 and _pose not in ["listen","brief"]:
@@ -695,9 +737,11 @@ func _update_face(delta: float, run: float) -> void:
 			if _cornea:
 				_cornea.set_shader_parameter("focus",_focus)
 				_cornea.set_shader_parameter("alertness",_strain)
-	_head.rotation.x = lerpf(_head.rotation.x, pitch, 1.0 - exp(-5.4 * delta))
-	_head.rotation.y = lerp_angle(_head.rotation.y, yaw, 1.0 - exp(-4.8 * delta))
-	_head.rotation.z = -.72*_body.rotation.z + .048*rest*sin(_clock*.79+_gaze_phase)*(1.-_strain)
+	var look := _head.rotation
+	look.x = lerpf(look.x, pitch, 1.0 - exp(-5.4 * delta))
+	look.y = lerp_angle(look.y, yaw, 1.0 - exp(-4.8 * delta))
+	look.z = -.72*_body.rotation.z + .048*rest*sin(_clock*.79+_gaze_phase)*(1.-_strain)
+	_head.rotation = look
 	if _hair:
 		# Roots follow the skull. Loose ends fall over the collar and lag a turn.
 		var twist := _head.basis.orthonormalized().transposed()

@@ -22,6 +22,7 @@ var _stumble := 0.0
 var _spray: CPUParticles3D
 var _shoulder := 0.0
 var _glance := 0.0
+var _check_side := 1.0
 var _waiting := 0.0
 
 func _ready() -> void:
@@ -170,10 +171,18 @@ func advance_pull(delta: float, speed: float, effort: float, tension: float) -> 
 	var floor_y: float = _floor.call(position.x)
 	position.y = floor_y
 	_waiting = _waiting + delta if speed < 0.025 else 0.0
-	# Check the load on the planted step, and turn further toward the keeper
-	# while waiting. A bear takes priority over a routine shoulder check.
-	var shoulder_check := smoothstep(.81,.99,sin(_clock*1.27))*(1.0-push*.9)*_pace
-	var look_back := maxf(shoulder_check*.68,smoothstep(0.4,1.3,_waiting)*(.64+.29*sin(_clock*1.7)))*(1.0-alarm.focus)
+	# Check the actual escort over the nearer shoulder. Keep that shoulder
+	# when the keeper crosses right behind the load instead of snapping round.
+	if not is_instance_valid(_watcher):
+		_watcher = get_tree().get_first_node_in_group("island_defenders") as Node3D
+	var look_back := 0.0
+	if _watcher and alarm.focus < .99:
+		var escort := to_local(_watcher.global_position)
+		if absf(escort.x) > .42: _check_side = -signf(escort.x)
+		var beside := smoothstep(-1.3, .06, escort.z)
+		var check := smoothstep(.64,.99,sin(_clock*1.27))*(1.0-push*.56)*_pace
+		var waiting := smoothstep(.25,.91,_waiting)*(.89+.08*sin(_clock*1.7))
+		look_back = _check_side * beside * maxf(check*.79,waiting)*(1.0-alarm.focus)
 	_glance = lerpf(_glance,look_back,1.0-exp(-delta*5.8))
 	_shoulder = lerpf(_shoulder,_weight_side,1.0-exp(-delta*7.1))
 	var sway := _weight_side * (0.028 + _motion.transfer.x)
@@ -181,11 +190,9 @@ func advance_pull(delta: float, speed: float, effort: float, tension: float) -> 
 	var lean := 0.036 + alarm.flinch*0.18 + 0.265*_load - _motion.rotation.x + _stumble*0.14
 	var breath := 0.009 * sin(2.4 * _clock + 0.37 * _load)
 	_body.position = Vector3(sway, hip + 0.06 + breath, 0.013 - _load * 0.024)
-	_body.rotation = Vector3(-lean,(0.085+_motion.rotation.y)*_shoulder+0.36*_glance+alarm.focus*alarm.turn*0.39,-sway*1.25-alarm._side*alarm.bend*0.12)
+	_body.rotation = Vector3(-lean,(0.085+_motion.rotation.y)*_shoulder+0.46*_glance+alarm.focus*alarm.turn*0.39,-sway*1.25-alarm._side*alarm.bend*0.12)
 	_drape(delta)
-	_update_face(delta, 0.0)
-	_head.rotation.y = lerp_angle(_head.rotation.y,1.19*_glance,(1-alarm.focus)*(1-exp(-delta*10)))
-	_head.rotation.x += minf(delta,0.035)*(-0.56*_stumble+0.14*push)
+	_update_face(delta,0.0,Vector2(1.19*_glance,-.16*_stumble+.05*push))
 	if _backpack:
 		_backpack.rotation = Vector3(-0.024 - 0.06*push, -0.035*_shoulder, 0.043*_weight_side)
 		_backpack.position.y = 0.354+0.009*push-0.012*_stumble
@@ -196,5 +203,6 @@ func advance_pull(delta: float, speed: float, effort: float, tension: float) -> 
 		# foot. The raised elbow clears the hip instead of passing through it.
 		var drop := 0.470 - 0.085*alarm.flinch - 0.031*_load + 0.013*sign_side*_shoulder
 		var reach := 0.205 + 0.132*_load + 0.03*push - 0.057*_stumble
-		var grip_at := Vector3(sign_side*(0.319+0.013*_load),0.518-drop,reach)
+		# Hands yield to the pull without swinging sideways with the chest.
+		var grip_at := Vector3(sign_side*(0.319+0.013*_load)-.108*_glance,0.518-drop,reach+.091*sign_side*_glance)
 		Duties.reach(_arms[i],_elbows[i],grip_at,sign_side,1.0)

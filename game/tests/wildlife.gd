@@ -17,6 +17,32 @@ func check(value: bool, label: String) -> void:
 func paw(index:=0) -> Vector3:
 	return animal._skeleton.to_global(animal._skeleton.get_bone_global_pose(animal._legs[index].paw).origin)
 
+func turning() -> void:
+	animal.scale = Vector3.ONE
+	for turn: float in [-2.1,2.1]:
+		animal.reset_pose()
+		var planted := [false,false,false,false]
+		var last: Array[Vector3] = [Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO]
+		var worst := 0.0
+		var samples := 0
+		for frame in 240:
+			animal.rotation.y += turn / 60.0
+			animal.position -= animal.basis.z * (3.3/60.0)
+			animal.travel(3.3/60.0,1.0/60.0)
+			animal._animate(1.0/60.0)
+			var run := animal._rush * animal._pace
+			for i in 4:
+				var phase := animal._phase + (i%2)*lerpf(.5,.14,run)
+				if i>=2: phase += lerpf(.19,.55,run)
+				var contact := fposmod(phase,1.0) < lerpf(.52,.32,run)*.85 and frame>65
+				var foot := paw(i)
+				if contact and planted[i]:
+					worst = maxf(worst,foot.distance_to(last[i]))
+					samples += 1
+				last[i] = foot
+				planted[i] = contact
+		check(samples>180 and worst<.012,"Paws stay on the curved path at %.1f radians/s, peak drift %.4f m" % [turn,worst])
+
 func all_paws() -> void:
 	for speed: float in [1.2, 4.6]:
 		animal.reset_pose()
@@ -98,6 +124,7 @@ func run() -> void:
 		animal._animate(1.0/60)
 	check(paw(1).z<start.z-.38 and animal._swipe>.94,"The extended paw and the collision frame coincide")
 	all_paws()
+	turning()
 	animal.queue_free()
 	await process_frame
 	quit(1 if failures else 0)
