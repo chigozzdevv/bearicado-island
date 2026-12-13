@@ -27,6 +27,7 @@ var _lever: Node3D
 var _lower := 0.0
 var _turn := 0.0
 var _rigging: Array[MeshInstance3D] = []
+var _lines: MultiMesh
 var _runner_speed := 0.0
 var _effort := 0.0
 var _tension := 0.0
@@ -74,6 +75,7 @@ func _ramp() -> void:
 	_winter._solid(ramp,Vector3(0.77,0,0),Vector3(1.52,0.05,1.68)).set_meta("footing","boards")
 	if _winter._mobile: Scenery.rigid(ramp)
 	_landing.rig(_winter, ramp, control)
+	if _winter._mobile: Scenery.rigid(_landing._wheel)
 
 
 var sled := Node3D.new()
@@ -95,15 +97,16 @@ var blocked := false
 var _old_mask := 0
 
 func _log(parent: Node3D, start: Vector3, end: Vector3, radius: float) -> void:
-	var variation := posmod(roundi(start.y * 13.0 + start.z * 9.0), 7)
+	var variation := 0 if _winter._mobile else posmod(roundi(start.y * 13.0 + start.z * 9.0), 7)
 	var key := Vector2(radius, variation)
 	if not _lumber.has(key):
 		var material := ShaderMaterial.new()
-		material.shader = preload("res://raids/night/timber.gdshader")
+		material.shader = preload("res://assets/materials/mobile_log.gdshader") if _winter._mobile else preload("res://raids/night/timber.gdshader")
 		material.set_shader_parameter("grain", _winter.TIMBER_SCAN)
-		material.set_shader_parameter("bumps", _winter.TIMBER_NORMAL)
 		material.set_shader_parameter("radius", radius)
-		material.set_shader_parameter("seed", variation / 7.0)
+		if not _winter._mobile:
+			material.set_shader_parameter("bumps", _winter.TIMBER_NORMAL)
+			material.set_shader_parameter("seed", variation / 7.0)
 		_lumber[key] = material
 	var trunk: MeshInstance3D = _winter._cylinder(parent, (start + end) / 2.0, radius, radius, start.distance_to(end), "log", 12 if _winter._mobile else 26)
 	trunk.quaternion = Quaternion(Vector3.UP, start.direction_to(end))
@@ -153,8 +156,9 @@ func build(winter: Node3D) -> void:
 		for edge: float in [-1,1]:
 			var end := hold+Vector3.RIGHT*0.061*edge
 			winter._beam(hand,end-Vector3.RIGHT*0.009,end+Vector3.RIGHT*0.009,0.022,"iron")
-		for segment in LINE_SECTIONS:
-			_rigging.append(winter._cylinder(_tow, Vector3.ZERO, 0.016, 0.016, 1.0, "cut", 8))
+		if not winter._mobile:
+			for segment in LINE_SECTIONS:
+				_rigging.append(winter._cylinder(_tow, Vector3.ZERO, 0.016, 0.016, 1.0, "cut", 8))
 		for x: float in [-0.88, 0.88]:
 			winter._box(sled, Vector3(x, 0.28, z), Vector3(0.12, 0.36, 0.12), "wood")
 			winter._box(cargo, Vector3(x, 0.68, side * 0.56), Vector3(0.08, 0.61, 0.092), "iron")
@@ -207,6 +211,14 @@ func build(winter: Node3D) -> void:
 	winter._solid(logs,Vector3(0,0.95,0),Vector3(4.57,1.9,0.32))
 	_mark_channel()
 	if winter._mobile:
+		_lines = MultiMesh.new()
+		_lines.transform_format = MultiMesh.TRANSFORM_3D
+		_lines.mesh = winter._unit_cone(0.016,0.016,8)
+		_lines.instance_count = LINE_SECTIONS * 2
+		var ropes := MultiMeshInstance3D.new()
+		ropes.multimesh = _lines
+		ropes.material_override = winter._materials.cut
+		_tow.add_child(ropes)
 		Scenery.rigid(_landing,true)
 		for part: Node3D in [self,sled,cargo,rack,logs]: Scenery.rigid(part)
 	_draw_ropes()
@@ -274,10 +286,12 @@ func _draw_ropes() -> void:
 			var u := float(part + 1) / LINE_SECTIONS
 			var pt := eye.lerp(palm, u) - Vector3.UP * (4.0 * fall * u * (1.0 - u))
 			pt.z += lag * sin(PI*u)
-			var line := _rigging[i * LINE_SECTIONS + part]
-			line.position = (previous + pt) * 0.5
-			line.scale.y = previous.distance_to(pt) + 0.002
-			line.quaternion = Quaternion(Vector3.UP, previous.direction_to(pt))
+			var index := i * LINE_SECTIONS + part
+			var axis := Basis(Quaternion(Vector3.UP, previous.direction_to(pt)))
+			axis.y *= previous.distance_to(pt) + 0.002
+			var pose := Transform3D(axis, (previous + pt) * 0.5)
+			if _lines: _lines.set_instance_transform(index, pose)
+			else: _rigging[index].transform = pose
 			previous = pt
 
 func _pull(delta: float, moving: bool, damaged: bool) -> void:
@@ -344,11 +358,13 @@ func progress() -> float:
 func advance(delta: float, state, player: Node3D, holding: bool) -> void:
 	var at := player.global_position
 	_thaw.set_shader_parameter("sled", Vector2(sled.position.x, sled.position.z))
-	_thaw.set_shader_parameter("boots", Vector2(at.x, at.z))
-	_thaw.set_shader_parameter("tow_speed", _speed / SPEED)
-	_thaw.set_shader_parameter("stride", clampf(player.velocity.length() / 4.0, 0, 1))
-	_jolt = maxf(0.0, _jolt - delta)
-	cargo.rotation.z = sin(_jolt * 34.0) * _jolt * 0.27
+	if not _winter._mobile:
+		_thaw.set_shader_parameter("boots", Vector2(at.x, at.z))
+		_thaw.set_shader_parameter("tow_speed", _speed / SPEED)
+		_thaw.set_shader_parameter("stride", clampf(player.velocity.length() / 4.0, 0, 1))
+	if _jolt > 0.0:
+		_jolt = maxf(0.0, _jolt - delta)
+		cargo.rotation.z = sin(_jolt * 34.0) * _jolt * 0.27
 	if _broken:
 		return
 	if not state.sled_freed:
@@ -370,7 +386,7 @@ func advance(delta: float, state, player: Node3D, holding: bool) -> void:
 			_lever.rotation.z = lerpf(0.0, 1.46, smoothstep(0.0, 1.25, _lower))
 			if _lower >= 1.25:
 				lowered = true
-		if lowered:
+		if lowered and _turn < 1.0:
 			_turn = minf(1.0, _turn + delta * 1.25)
 			ramp.rotation.z = 1.32 * (1.0 - smoothstep(0.0, 1.0, _turn))
 			_landing.lower(_turn)

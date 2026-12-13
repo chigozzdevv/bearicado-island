@@ -27,6 +27,10 @@ func run() -> void:
 	for rate in [30, 60, 120]:
 		exercise(rate)
 		interruptions(rate)
+	# The headless rendering driver cannot read instance transforms back.
+	if DisplayServer.get_name() != "headless":
+		winter._mobile = true
+		exercise(60)
 	winter.queue_free()
 	guard.queue_free()
 	await process_frame
@@ -139,8 +143,13 @@ func exercise(rate: int) -> void:
 				min_bend[side] = minf(min_bend[side], -angle)
 				max_bend[side] = maxf(max_bend[side], -angle)
 				max_lift = maxf(max_lift, boot.y - person.SOLE_HEIGHT - cart._surface(boot.x))
-			var end := cart._rigging[(side + 1) * cart.LINE_SECTIONS - 1]
-			worst_rope_gap = maxf(worst_rope_gap, end.to_global(Vector3.UP * 0.5).distance_to(person.grip(side)))
+			var index := (side + 1) * cart.LINE_SECTIONS - 1
+			var line: Transform3D
+			if cart._lines:
+				line = cart._tow.global_transform * cart._lines.get_instance_transform(index)
+			else:
+				line = cart._rigging[index].global_transform
+			worst_rope_gap = maxf(worst_rope_gap, (line * (Vector3.UP * 0.5)).distance_to(person.grip(side)))
 		max_reach = maxf(max_reach, cart.sled.position.x - person.position.x)
 		if cart.sled.position.x > prior + 0.0001:
 			check(false, "A slack rope never pushes the sled backwards")
