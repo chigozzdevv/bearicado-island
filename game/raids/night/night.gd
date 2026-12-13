@@ -338,6 +338,9 @@ func advance(delta: float) -> void:
 			_cue("gate", convoy.ramp.position, -6)
 		if not was_free and round.sled_freed:
 			_cue("ice", convoy.sled.position, -5)
+			if convoy.story and _player.reach._manual <= 0.0 and _player._movement_target().is_zero_approx():
+				var path_ahead := convoy.runner.global_position + Vector3.LEFT * 0.45 - feet
+				_player.turn_toward(atan2(-path_ahead.x,-path_ahead.z),-0.16)
 		if not pack.delivery_safe and round.delivered:
 			pack.delivery_safe = true
 			_cue("bell", convoy.sled.position, -6)

@@ -191,8 +191,11 @@ func bridge_contact() -> void:
 func sled_contact() -> void:
 	var night = game._night
 	var cart = night.convoy
+	check(cart.story, "The first crossing follows Mara")
 	night.round.remaining = 45
-	for offset: Vector3 in [Vector3(-1.86,0,0.53),Vector3(1.92,0,0),Vector3(-1.05,0,1.94),Vector3(0.12,0,-2)]:
+	var approaches := {"still":Vector3(-1.86,0,0.53), "look":Vector3(1.92,0,0), "move":Vector3(-1.05,0,1.94), "drag":Vector3(0.12,0,-2)}
+	for approach in approaches:
+		var offset: Vector3 = approaches[approach]
 		player.position = cart.sled.position + offset
 		player.velocity = Vector3.ZERO
 		player.reach.reset()
@@ -205,6 +208,22 @@ func sled_contact() -> void:
 		for i in 202:
 			await physics_frame
 			if night.round.sled_freed: break
+			if cart._hold > cart.RELEASE_SECONDS - 0.07:
+				if approach == "look": player.look_delta(Vector2(5,0),true)
+				elif approach == "move": player.touch_input = Vector2(0,-0.38)
+		if approach in ["look","move"]:
+			check(not player._turning, "Moving or looking during release keeps camera control")
+		elif approach == "drag":
+			var started: bool = player._turning
+			player.look_delta(Vector2(6,0),true)
+			check(started and not player._turning, "A drag immediately cancels the turn toward Mara")
+		else:
+			check(player._turning, "A stationary release begins a smooth turn")
+			for i in 40: await physics_frame
+			var eye: Camera3D = player.view_camera()
+			var toward := eye.global_position.direction_to(cart.runner.global_position + Vector3.UP*1.35)
+			check((-eye.global_basis.z).dot(toward) > 0.90, "The camera lifts off the logs to follow Mara")
+		player.touch_input = Vector2.ZERO
 		for i in 8: await physics_frame
 		check(night.round.sled_freed and not cart.blocked and not night.action.busy and not cart._loops[0].visible,
 			"One tap from %s releases the load and leaves Mara room to move" % offset)
