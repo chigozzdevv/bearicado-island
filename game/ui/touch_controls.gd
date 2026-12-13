@@ -16,10 +16,10 @@ var _look_index := -1
 var _origin := Vector2.ZERO
 var _offset := Vector2.ZERO
 
-const RADIUS := 62.0
-const TRAVEL := 52.0
-const HOME_X := 119.0
-const HOME_BOTTOM := 128.0
+const RADIUS := 82.0
+const TRAVEL := 55.0
+const HOME_X := 142.0
+const HOME_BOTTOM := 151.0
 
 
 func _ready() -> void:
@@ -152,11 +152,11 @@ func _draw() -> void:
 			var tip := at + direction * 3
 			var back := tip - direction * 6
 			draw_polyline(PackedVector2Array([back - direction.orthogonal() * 6, tip, back + direction.orthogonal() * 6]), lit, 2, true)
-	var knob := center + _offset * 0.65
+	var knob := center + _offset * 0.61
 	if not _offset.is_zero_approx():
 		var angle := _offset.angle()
 		draw_arc(center, RADIUS, angle-0.47, angle+0.47, 24, gold, 3.3, true)
-	draw_circle(knob, 24.0, Color("#07121dc9"), true, -1, true)
-	draw_circle(knob, 21.0, Color(gold,0.82) if active else Color(ivory,0.32), true, -1, true)
-	draw_arc(knob,21.0,0,TAU,48,gold if active else Color(ivory,0.9),1.4,true)
+	draw_circle(knob, 32.0, Color("#07121dc9"), true, -1, true)
+	draw_circle(knob, 29.0, Color(gold,0.82) if active else Color(ivory,0.32), true, -1, true)
+	draw_arc(knob,29.0,0,TAU,48,gold if active else Color(ivory,0.9),1.4,true)
 	draw_circle(knob,3.0,Color(ivory,0.9),true,-1,true)

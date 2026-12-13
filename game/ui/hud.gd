@@ -27,12 +27,18 @@ const RESERVE := Rect2(-266,-151,76,76)
 const SWAP := Rect2(-266,-241,76,76)
 const INTERACT := Rect2(-160,-304,86,86)
 const GUIDE := Rect2(-165,-191,96,96)
+const TOUCH_PRIMARY := Rect2(-207,-232,148,148)
+const TOUCH_RESERVE := Rect2(-326,-170,102,102)
+const TOUCH_SWAP := Rect2(-326,-287,102,102)
+const TOUCH_USE := Rect2(-189,-358,112,112)
+const TOUCH_GUIDE := Rect2(-196,-220,126,126)
 var is_touch := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
 var _root := Control.new()
 var _play := Control.new()
 var _touch_pad := Pad.new()
 var _aim := Aim.new()
 var _radar := Radar.new()
+var _radar_due := 0
 var _sword: Action
 var _power: Action
 var _action: Action
@@ -111,7 +117,7 @@ func _ready() -> void:
 	_action = _button("post","BRACE",WHITE,Vector2.ONE,Rect2(-116,-240,68,68),action_pressed)
 	_action.button_up.connect(func(): action_released.emit())
 	_action.hide()
-	_compass = _button("compass", "", GOLD, Vector2.ONE, GUIDE, face_objective)
+	_compass = _button("compass", "", GOLD, Vector2.ONE, TOUCH_GUIDE if is_touch else GUIDE, face_objective)
 	_compass.shortcut_key = "" if is_touch else "C"
 	_compass.accessibility_name = "Face the next objective"
 	_compass.hide()
@@ -265,7 +271,8 @@ func chapter_mode(exploring: bool) -> void:
 func _show_action_position(exploring: bool) -> void:
 	_action.tint = GOLD if _night else WHITE
 	if _night:
-		_place(_action,Vector2.ONE,GUIDE if exploring else INTERACT)
+		var area := TOUCH_GUIDE if exploring else TOUCH_USE
+		_place(_action,Vector2.ONE,area if is_touch else (GUIDE if exploring else INTERACT))
 	else:
 		_place(_action,Vector2.ONE,Rect2(-128,-145,87,87) if exploring else Rect2(-116,-240,68,68))
 
@@ -485,6 +492,8 @@ func night_controls(on: bool) -> void:
 	_change.visible = _market.visible and not _change.text.is_empty()
 	_ammo.visible = on
 	_reload.visible = on
+	_reload.alert = false
+	_switch.alert = false
 	_switch.visible = on
 	_sword.show()
 	_compass.hide()
@@ -505,10 +514,11 @@ func night_controls(on: bool) -> void:
 	mark_bear(Vector3.ZERO,false)
 	_health.visible = true
 	if on:
-		_place(_sword,Vector2.ONE,HAND)
-		_place(_switch,Vector2.ONE,SWAP)
-		_place(_reload,Vector2.ONE,RESERVE)
-		_place(_power,Vector2.ONE,RESERVE)
+		_place(_sword,Vector2.ONE,TOUCH_PRIMARY if is_touch else HAND)
+		_place(_switch,Vector2.ONE,TOUCH_SWAP if is_touch else SWAP)
+		_place(_reload,Vector2.ONE,TOUCH_RESERVE if is_touch else RESERVE)
+		_place(_power,Vector2.ONE,TOUCH_RESERVE if is_touch else RESERVE)
+		_place(_ammo,Vector2.ONE,Rect2(-190,-62,114,33) if is_touch else Rect2(-174,-62,114,33))
 		_switch.legend = ""
 		_reload.legend = ""
 		_power.legend = ""
@@ -532,6 +542,10 @@ func update_night(round, rifle:bool, rounds:int, reserve:int, reload_left:float,
 	_ammo_status(rifle, rounds, reserve, reload_left, aurora, power_left)
 	_reload.disabled = not rifle or rounds>=5 or reserve<=0 or reload_left>0
 	_reload.fill = 1.0-reload_left/1.5
+	_reload.loads = ceili(reserve / 5.0)
+	var empty := rifle and rounds == 0 and reload_left <= 0
+	_reload.alert = empty and reserve > 0
+	_switch.alert = empty and reserve == 0
 	_sword.glyph = "fire" if rifle else "sword"
 	_sword.legend = ""
 	_sword.accessibility_name = "Fire" if rifle else "Strike"
@@ -540,10 +554,9 @@ func update_night(round, rifle:bool, rounds:int, reserve:int, reload_left:float,
 	_reload.visible = rifle
 	_power.disabled = rifle or aurora < 3 or power_left>0
 	_power.fill = power_left/8.0 if power_left>0 else float(aurora)/3.0
-	_aim.target = aim
-	_aim.queue_redraw()
-	for button: Action in [_sword,_power,_reload]:
-		button.queue_redraw()
+	if _aim.target != aim:
+		_aim.target = aim
+		_aim.queue_redraw()
 
 func _ammo_status(rifle: bool, rounds: int, reserve: int, reload_left: float, aurora: int, power_left: float) -> void:
 	var description: String
@@ -584,6 +597,13 @@ func show_pack(positions:Array[Vector3],player_position:Vector3,look:Vector3) ->
 	_bear_number.text = str(positions.size())
 	_enemy_label.text = "attacking"
 	for at in positions: _radar.bears.append(Vector2(at.x,at.z))
+	_refresh_radar()
+
+func _refresh_radar() -> void:
+	if is_touch:
+		var now := Time.get_ticks_msec()
+		if now < _radar_due: return
+		_radar_due = now + 48
 	_radar.queue_redraw()
 
 func mark_bear(at: Vector3, active: bool) -> void:
@@ -646,7 +666,7 @@ func context_action(kind: String, caption: String = "") -> void:
 	_verb.visible = (_exploring or _night) and _action.visible and not caption.is_empty() and not _choices.visible
 	if _night and kind == "post" and not is_touch and caption == "Repair": _verb.text = "E · Repair"
 	_action.accessibility_name = caption.capitalize()
-	_action.queue_redraw()
+	if _action.visible: _action.queue_redraw()
 
 func contact(remaining := -1.0) -> void:
 	_aim.remaining = remaining
