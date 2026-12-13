@@ -1,3 +1,4 @@
+import { runs } from './runs.ts';
 import { ledger } from './chain.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { address, createSolanaRpc } from '@solana/kit';
@@ -44,6 +45,7 @@ type Proof = Pick<Challenge, 'playerId' | 'message' | 'parcel' | 'area'> &
 // The server indexes finalized deeds for the chart. The index is never an
 // ownership authority. A new game session always re-reads Solana after sign-in.
 export function identity(db: Db, origin: string, lookup = seeker, chain = ledger()) {
+  const progress = runs(db);
   const nonces = db.collection<Challenge>('island_nonces');
   const deeds = db.collection<Proof>('island_deeds');
   const chart = db.collection<{_id:string;slot:number;area:number;parcels:number}>('island_chart');
@@ -88,6 +90,13 @@ export function identity(db: Db, origin: string, lookup = seeker, chain = ledger
       sessions.set(token,{owner,expires:now()+6*3600_000});
       return {...world,session:token,seeker:holder};
     },
+    start: progress.start,
+    checkpoint: progress.checkpoint,
+    async qualify(input:Record<string,unknown>) {
+      const {owner} = session(input);
+      if (typeof input.parcel!=='string') throw new HttpError(400,'Unknown plot.');
+      return progress.qualify(owner,input.parcel,input.parts);
+    },
     async plan(input:Record<string,unknown>) {
       const {owner} = session(input);
       const parcel = input.parcel;
@@ -96,6 +105,7 @@ export function identity(db: Db, origin: string, lookup = seeker, chain = ledger
       const world = await chain.read(owner,true);
       if (parent && !world.claims.some(x=>x.parcel===parent)) throw new HttpError(409,'Claim the connecting territory first.');
       if (world.claims.some(x=>x.parcel===parcel)) return {existing:true,owner};
+      await progress.requireWin(owner,parcel);
       return chain.plan(owner,parcel,world.balance);
     },
     async sync(input:Record<string,unknown>) {

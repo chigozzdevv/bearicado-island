@@ -66,6 +66,9 @@ export function handler(store: CalloutStore | null, maxGap: number | (() => numb
       if (method === 'GET' && path === '/island/current') return live.quote();
       if (method === 'POST' && path === '/island/request') return live.wallet.issue(await body(request));
       if (method === 'POST' && path === '/island/confirm') return live.wallet.accept(await body(request));
+      if (method === 'POST' && path === '/island/watch') return live.wallet.start(await body(request));
+      if (method === 'POST' && path === '/island/checkpoint') return live.wallet.checkpoint(await body(request));
+      if (method === 'POST' && path === '/island/qualify') return live.wallet.qualify(await body(request));
       if (method === 'POST' && path === '/island/plan') return live.wallet.plan(await body(request));
       if (method === 'POST' && path === '/island/sync') return live.wallet.sync(await body(request));
       if (method === 'GET' && path === '/island/standings') return live.wallet.standings();

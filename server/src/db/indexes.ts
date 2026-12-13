@@ -2,6 +2,7 @@ import type { Db } from 'mongodb';
 
 export async function ensureIndexes(db: Db): Promise<void> {
   await Promise.all([
+    db.collection('island_watches').createIndex({removeAfter:1},{expireAfterSeconds:0}),
     db.collection('island_chart').createIndex({ area: -1, _id: 1 }),
     db.collection('island_nonces').createIndex({ removeAfter: 1 }, { expireAfterSeconds: 0 }),
     db.collection('island_deeds').createIndex({ id: 1 }, { unique: true }),
