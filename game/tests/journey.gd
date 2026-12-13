@@ -1,0 +1,306 @@
+extends SceneTree
+## Run the opening route and optionally all fourteen nights through the shipping app.
+const Island := preload("res://outpost/island.tscn")
+const Journey := preload("res://raids/trail/journey.gd")
+const DISTRICTS := {3:"harbour", 5:"pass", 6:"harbour", 8:"pass", 11:"ridge", 13:"river"}
+const FOUNDING := {
+	"harbour":{"stages":[0,1,2,3,4,5],"holds":[0,1,3],"timber":0},
+	"pass":{"stages":[0,1,2,3],"holds":[0,1,2],"timber":0},
+	"pine":{"stages":[0,1,2,3],"holds":[0,1,2],"timber":8},
+	"cove":{"stages":[0,1,2,3,4],"holds":[0,1,2,3],"timber":10},
+	"flats":{"stages":[0,1,2,3,4],"holds":[0,1,2],"timber":10},
+	"wharf":{"stages":[0,1,2,3],"holds":[0,2],"timber":12}
+}
+const RELIEF := {
+	"harbour": {"stages":[0,1,2], "holds":[0,2], "timber":8},
+	"pass": {"stages":[0,1,2,3], "holds":[0,1,2], "timber":12},
+	"ridge": {"stages":[0,1,2], "holds":[0,1], "timber":10},
+	"river": {"stages":[0,1,2], "holds":[0,2], "timber":8},
+}
+var failures := 0
+var total := 0.0
+var app
+var game
+var menu
+var weather := "offline"
+var bells := 0
+
+func _initialize():
+	run.call_deferred()
+
+func check(ok: bool, message: String):
+	print(("PASS " if ok else "FAIL ")+message)
+	if not ok: failures += 1
+
+func press(title: String) -> bool:
+	for button in menu._column.find_children("*","Button",true,false):
+		if button.accessibility_name == title and not button.disabled:
+			button.pressed.emit()
+			return true
+	check(false,"Missing button "+title+" on "+menu.page)
+	return false
+
+func run():
+	OS.set_environment("BEARRICADE_NO_SAVE", "1")
+	app = Island.instantiate()
+	root.add_child(app)
+	var deadline := Time.get_ticks_msec() + 45000
+	while app._menu.page == "loading" and Time.get_ticks_msec() < deadline:
+		await process_frame
+	if app._menu.page != "home":
+		check(false,"Loading reaches the main menu")
+		return await finish()
+	menu = app._menu
+	game = app._village
+	game._villagers.bell_struck.connect(func(): bells += 1)
+	if OS.get_cmdline_user_args().has("--red"): weather = "red"
+	if OS.get_cmdline_user_args().has("--storm"): weather = "storm"
+	if weather != "offline":
+		game._expansion.quote = {"price":47 if weather=="red" else 46, "high":50, "low":45, "at":int(Time.get_unix_time_from_system())}
+	if not press("About"): return await finish()
+	check(menu.page=="about","About explains the island")
+	menu._back()
+	if not press("Play"): return await finish()
+	for id in ["river", "ridge"]:
+		check(game.preparation.active and not menu.visible,"Play starts in the yard")
+		check(game.preparation._forecast.kind == weather,"Weather applied in the yard")
+		if weather == "red": check("SOLdium" in game.preparation._scroll.message and game.preparation._scroll.visible,"Falling SOL unfurls a river warning")
+		if id == "river":
+			var before: float = game.preparation.remaining
+			app._pause()
+			for frame in 80: await physics_frame
+			check(is_equal_approx(game.preparation.remaining,before),"Pause freezes preparation")
+			if not press("Resume"): return await finish()
+		await gather("timber",Vector3(-5.70,0,5.4))
+		await gather("stock",Vector3(4.55,0,-0.25))
+		var before_bell := bells
+		await gather("bell",Vector3(5.1,0,3.15))
+		check(bells > before_bell, "Early start sounds the bell")
+		for i in 120: await physics_frame
+		if game.preparation.active:
+			check(false,"Bell starts watch")
+			return await finish()
+		for index in 3:
+			var mission = game._night
+			if not mission or mission.journey != Journey.LEGS[id][index]:
+				check(false,"Wrong encounter or returning menu")
+				return await finish()
+			check(not menu.visible and not game._hud._radio.visible, "Started "+mission.journey+" in world")
+			check(mission.reserve>=40 and mission._spec.stores.size()==2 and mission._spec.conditions==weather,"Supplies and conditions carried forward")
+			await play(mission)
+			if not mission.round.held: return await finish()
+			if index < 2:
+				check(not game._expansion.practice_can_claim(id) and Journey.index(id) == index + 1, "Saved progress without granting territory")
+			for i in 110: await physics_frame
+		check(menu.page == "village" and game._expansion.practice_can_claim(id),"Completed "+id+" opens the claim")
+		check(game._expansion.practice_owned(id)==false and not game._expansion.deed(id),"Clearing does not claim wallet land")
+		check(preload("res://tests/deeds.gd").confirm(game._expansion,id)==OK,"Wallet confirmed "+id)
+		menu.update_event(game.live_event())
+		if not press("Continue"): return await finish()
+	check(game._winter_watch.state.night==3 and game._winter_watch.state.held==2 and game.preparation.active,"Both routes feed one continuing winter")
+	check(total >= 340.0, "Complete route spans more than five and a half minutes of encounters")
+	if "--winter" in OS.get_cmdline_user_args():
+		await play_winter()
+	print("SIMULATED PLAY SECONDS ", total)
+	await finish()
+
+func play_winter() -> void:
+	for n in range(3,15):
+		print("NIGHT ", n," ",game._expansion.secured_plots())
+		if not game.preparation.active:
+			check(false,"Yard after night "+str(n-1))
+			return
+		await gather("timber",Vector3(-5.70,0,5.4))
+		await gather("stock",Vector3(4.55,0,-0.25))
+		await gather("bell",Vector3(7.1,0,3.45))
+		for i in 120: await physics_frame
+		if game.preparation.active:
+			check(false, "Bell starts watch")
+			return
+		var watch = game._night
+		var expected: String = DISTRICTS.get(n,"")
+		var balance: int = game._expansion.practice_timber()
+		check(watch.district == expected, "Night %d starts %s" % [n,expected if expected else "village defense"])
+		if expected:
+			check(watch.field != null and not watch.round.objective_done and watch.round.landing_yield == 0,
+				expected+" starts with work outstanding and no payout")
+		await play(watch)
+		if not watch.round.held: return
+		for frame in 110: await physics_frame
+		if expected and n not in [3,5]:
+			check(game._expansion.practice_timber() == balance + RELIEF[expected].timber,
+				"%s credits exactly %d timber at dawn" % [expected,RELIEF[expected].timber])
+		if n<14:
+			if menu.visible and menu.page=="village":
+				check(preload("res://tests/deeds.gd").confirm(game._expansion,game._expansion.selected)==OK,"Wallet confirmed "+game._expansion.selected)
+				menu.update_event(game.live_event())
+				if not press("Continue"): return
+			elif game.session_finished(): game._next_session()
+			for frame in 3: await physics_frame
+	var final: Dictionary = game._winter_watch.state
+	check(final.night == 15 and final.held == 14, "Reached the last dawn by playing all fourteen nights")
+	check(game._expansion.secured_plots().size() == 4, "Secured all four routes in the same winter")
+
+func finish():
+	app.queue_free()
+	# Let the last frame's audio callbacks release their playback references.
+	for i in 3: await process_frame
+	OS.delay_msec(90)
+	quit(1 if failures else 0)
+
+func gather(key: String, goal: Vector3) -> void:
+	var hero = game._player
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_E
+	for frame in 500:
+		await physics_frame
+		if game.preparation.stores.has(key) or game._passage > 0: break
+		var stick: Vector3 = hero._head.global_basis.inverse() * (goal - hero.global_position)
+		hero.touch_input = Vector2(stick.x,stick.z).limit_length()
+		if game.preparation._near == key and not event.pressed:
+			event.pressed = true
+			game._input(event)
+	hero.touch_input = Vector2.ZERO
+	event.pressed = false
+	game._input(event)
+	check(game.preparation.stores.has(key) or (key=="bell" and game._passage>0),"Reached "+key+" at "+str(hero.position))
+
+func site_goal(field,feet:Vector3) -> Vector3:
+	var point: Vector3 = field.objective
+	match field.task:
+		"harbour":
+			if field.stage==0: return point+Vector3(0.93,0,0.5)
+			if field.stage==1: return point+Vector3(0.45,0,-0.94)
+			if field.stage<4: return point+Vector3(0.46,0,-0.56) if point.z>26 else point
+			if field.stage==4 or feet.z>24.9: return Vector3(-22.55,0,24.4)
+			return point+Vector3(1.32,0,-1.38)
+		"pine":
+			if field.stage==1: return point
+			if field.stage==2: return point+Vector3(0,0,0.99)
+			return point+Vector3(0.33,0,1.15)
+		"cove":
+			if field.stage%2==0 and field.stage<4: return point+Vector3(1.0,0,0.63)
+			return point+Vector3(-1.08,0,0.19)
+		"flats":
+			if field.stage<2: return point+Vector3(0,0,1.03)
+			return point+Vector3(0,0,-1.02)
+		"wharf":
+			if field.stage==1: return point
+			return point+Vector3(0,0,0.83)
+	return point+Vector3(1.12,0,0.55)
+
+func play(night):
+	var hero = game._player
+	var state = night.round
+	var field = night.field
+	var district: String = night.district
+	var max_bear_height:=0.0
+	var stages := []
+	var holds := []
+	var interact := InputEventKey.new()
+	interact.physical_keycode = KEY_E
+	for i in (9600 if night.pack.worksite else 18000):
+		await physics_frame
+		if district and field.stage not in stages:
+			stages.append(field.stage)
+			if night.pack.worksite: print("STAGE ",district," ",field.stage," ",i/60.0," ",hero.position," ",field.instruction)
+		if game.session_finished(): break
+		if night.braces.active:
+			var site: String = state.opening_side()
+			if not night.braces._fitted.is_empty(): site = "river" if site == "gate" else "gate"
+			var goal := Vector3(8.5,0,7.1)
+			if site == "gate" and hero.position.z>6.0: goal = Vector3(0,0,7.5)
+			if site == "river" and hero.position.x>7.6: goal = Vector3(10.6,0,2.03)
+			if site == "gate" and hero.position.x>9.1 and hero.position.z<2.6: goal=Vector3(8.7,0,2.04)
+			var walk: Vector3 = hero._head.global_basis.inverse() * (goal-hero.global_position)
+			hero.touch_input = Vector2(walk.x,walk.z).limit_length()
+			night.repair_held = night.posts.closest(hero.global_position,3.25)==site
+			continue
+		if i == 50 and night.journey == "guide":
+			check(field.tova._kneel > 0.85,"Tova starts injured")
+		if i == 300 and night.journey == "guide":
+			check(field.tova._limp > 0.85,"Tova shifts weight onto her good leg")
+		var eye: Vector3 = hero.view_camera().global_position
+		var target: Node3D
+		var visible := Vector3.ZERO
+		var best := INF
+		for b in night.pack.bears:
+			if b.hp <= 0: continue
+			max_bear_height=maxf(max_bear_height,b.global_position.y)
+			# Only interact with a visible point on the character. The lower
+			# part of a small bear can be hidden by the repaired boards.
+			for height in [0.98, 1.44, 1.61]:
+				var at: Vector3 = b.global_position + Vector3.UP * b.size * height
+				if eye.distance_squared_to(at) >= best: continue
+				var ray = PhysicsRayQueryParameters3D.create(eye, at, 1|4)
+				if game.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+					best = eye.distance_squared_to(at)
+					visible = at
+					target = b
+					break
+		if target:
+			var aim: Vector3 = visible - eye
+			hero.set_view(atan2(-aim.x,-aim.z),atan2(aim.y,Vector2(aim.x,aim.z).length()),true)
+			if night.mag: night.fire()
+			else: night.reload()
+		var goal: Vector3 = hero.position
+		if not district: night.repair_held = false
+		if night.convoy and not state.delivered:
+			goal = night.convoy.sled.position + Vector3(-0.65,0,1.7)
+			night.repair_held = not state.sled_freed
+			if night.convoy.needs_ramp():
+				night.repair_held = true
+				goal = night.convoy.LATCH + Vector3(0.4,0,0.91)
+		elif field:
+			goal = field.objective + Vector3(1.12,0,0.55)
+			if night.pack.worksite:
+				goal = site_goal(field,hero.position)
+			if district == "river" and field.stage <= 1:
+				# Regression: approaching diagonally used to snag the trading counter.
+				goal = field.objective + Vector3(1.05,0,0.83)
+			if district:
+				# Use the same hold/release flow as a player following the prompt.
+				# Escorting the worker and crossing the bridge require walking only.
+				var action = game._hud._action
+				var use: bool = action.visible and not action.disabled
+				if interact.pressed != use:
+					interact.pressed = use
+					game._input(interact)
+				if use and field.work >= 0.5 and field.stage not in holds:
+					holds.append(field.stage)
+			else:
+				night.repair_held = true
+		elif night.journey in ["gate",""] or night._spec.get("mode")=="winter":
+			var near: String = night.posts.closest(hero.position)
+			night.repair_held = near != "" and state.health[near] < state.max_health[near]
+			var gate: bool = night.pack.alive_at("gate") > 0
+			var river: bool = night.pack.alive_at("river") > 0
+			if gate and river:
+				gate = night._spec.get("route_side") == "gate" or (night._spec.get("route_side") != "river" and (target != null or i % 720 < 360))
+			if gate or (not night.pack.alive() and state._sides[0]=="gate"):
+				goal = Vector3(0,0,8.95) if hero.position.z > 6.0 else Vector3(8.5,0,7.1)
+			else:
+				goal = Vector3(10.9,0,2.04) if hero.position.x > 7 else Vector3(8.5,0,7.1)
+			if hero.position.x>9.1 and hero.position.z<2.6 and goal.z>6: goal=Vector3(8.7,0,2.04)
+			if hero.position.z>3.6 and hero.position.x>7 and goal.x>10: goal=Vector3(8.7,0,2.04)
+		var stick: Vector3 = hero._head.global_basis.inverse() * (goal - hero.global_position)
+		hero.touch_input = Vector2(stick.x,stick.z).limit_length()
+		if i % 1200 == 0:
+			print(night.journey," ",state.phase, " t ",i/60," hero ",hero.position.snapped(Vector3.ONE*0.1)," hp ",state.player_health," stopped ",state.bears_stopped," target ",goal," ",field.instruction if field else "")
+			for b in night.pack.bears:
+				if b.hp > 0: print("  ", b.kind," ", b.state, " ", b.position)
+	hero.touch_input = Vector2.ZERO
+	if district:
+		var contract: Dictionary = FOUNDING[district] if night.pack.worksite else RELIEF[district]
+		check(stages == contract.stages and holds == contract.holds,
+			"%s stages %s, prompted holds %s" % [district,stages,holds])
+		check(state.objective_done and state.landing_yield == contract.timber,
+			"%s completed for %d timber" % [district,state.landing_yield])
+	if night.journey == "gate":
+		check(night.braces.left == 0 and night.braces._fitted.size() == int(night._spec.cargo / 6), "Every delivered bundle fitted on the walk between posts")
+	total += state.elapsed
+	check(max_bear_height < 1.2, "Pack stays on the terrain")
+	if state.held and night._spec.has("expected"):
+		check(state.bears_stopped==night._spec.expected,"Pack matches the watch forecast (%d)" % night._spec.expected)
+	check(state.held, "%s in %.1fs stopped %d health %d reason %s" % [night.journey if night.journey else night._spec.id,state.elapsed,state.bears_stopped,state.player_health,state.loss_reason])
+

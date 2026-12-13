@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://outpost/outpost.gd" id="1"]
+[ext_resource type="Script" path="res://outpost/winter.gd" id="2"]
+
+[node name="Outpost" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Winter" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="PlayerStart" type="Marker3D" parent="."]
+position = Vector3(-1.5, 0.05, 14)
+
+[node name="BearStart" type="Marker3D" parent="."]
+position = Vector3(0, 0, 25)
+
+[node name="GatePost" type="Marker3D" parent="."]
+position = Vector3(0, 0, 8.1)
+
+[node name="RiverPost" type="Marker3D" parent="."]
+position = Vector3(9.3, 0, 2)
+
+[node name="RiverStart" type="Marker3D" parent="."]
+position = Vector3(24, 0, 2)
