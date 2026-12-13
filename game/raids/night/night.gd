@@ -79,6 +79,7 @@ var _benchmark := false
 var _tracing := false
 var _isolation := false
 var _measure_at := 0.0
+var _hud_frame := -1
 var _pulse := AudioStreamPlayer.new()
 var _muffle: AudioEffectLowPassFilter
 
@@ -502,6 +503,11 @@ func _repair(delta:float) -> void:
 			_cue("gate",posts.position_for(post)+Vector3.UP,-20)
 
 func _show() -> void:
+	# Catch-up physics steps share one on-screen update on phones.
+	if _winter._mobile:
+		var frame := Engine.get_process_frames()
+		if frame == _hud_frame: return
+		_hud_frame = frame
 	var camera: Camera3D = _player.view_camera()
 	var look := -camera.global_basis.z
 	var aim: Vector3 = pack.closest_in_cone(camera.global_position,look,32 if rifle else BLADE_REACH + 0.6,3.8 if rifle else 24.0)

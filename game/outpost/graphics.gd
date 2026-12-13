@@ -13,6 +13,7 @@ var _span := 0.0
 var _frames := 0
 var _slow := 0
 var _steady := 0
+var _late := 0
 
 static func selected(phone := OS.has_feature("mobile")) -> int:
 	var fallback := 0 if phone else 2
@@ -24,13 +25,17 @@ func apply(view: Viewport, phone: bool, mode: int) -> void:
 	current = mode
 	view.set_meta(&"graphics_mode",mode)
 	_phone = phone
-	if OS.has_feature("mobile"): Engine.max_fps = 60
+	if OS.has_feature("mobile"):
+		Engine.max_fps = 60
+		# Bound catch-up work after a stall without changing the 60 Hz simulation.
+		Engine.max_physics_steps_per_frame = 4 if mode == 0 else 8
 	_viewport = view
 	_width = PHONE_WIDTHS[mode]
 	_span = 0.0
 	_frames = 0
 	_steady = 0
 	_slow = 0
+	_late = 0
 	view.msaa_3d = Viewport.MSAA_2X if not phone and mode==2 else Viewport.MSAA_DISABLED
 	view.mesh_lod_threshold = [3.0,1.8,1.0][mode]
 	resize()
@@ -53,14 +58,18 @@ func sample(delta: float) -> void:
 	if not _phone or current!=0 or delta<=0.0: return
 	_span += minf(delta,0.1)
 	_frames += 1
+	if delta > 0.040: _late += 1
 	if _span < 1.0: return
 	var rate := _frames/_span
 	_span = 0
 	_frames = 0
-	_slow = _slow+1 if rate<37 else 0
-	_steady = _steady+1 if rate>54 else 0
+	# A fast average can hide a burst of frames that missed two refreshes.
+	_slow = _slow+1 if rate < 45 or _late >= 4 else 0
+	_steady = _steady+1 if rate > 54 and _late == 0 else 0
 	var next := _width
-	if _slow >= 2: next = maxi(MIN_WIDTH,_width-120)
+	if rate < 30 or _late >= 8: next = MIN_WIDTH
+	elif _slow >= 2: next = maxi(MIN_WIDTH,_width-120)
+	_late = 0
 	if _steady >= 8: next = mini(PHONE_WIDTHS[0],_width+120)
 	if next != _width:
 		_width = next
