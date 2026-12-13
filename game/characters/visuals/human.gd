@@ -184,6 +184,7 @@ func _ready() -> void:
 		var cover: ShaderMaterial = overcoat.duplicate()
 		cover.set_shader_parameter("inside_coat", true)
 		cover.set_shader_parameter("knee_y", -THIGH)
+		cover.set_shader_parameter("knee_angle", 0.0)
 		# The cuff swings outside the rest mesh when the knee folds.
 		leg.get_node("Mesh").extra_cull_margin = 0.32
 		cover.set_shader_parameter("coat_scale_squared", _body.scale * _body.scale)
