@@ -1,0 +1,38 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="Bearicado Island"
+config/version="0.21.4"
+run/main_scene="res://outpost/island.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+boot_splash/bg_color=Color(0.035, 0.055, 0.081, 1)
+boot_splash/image="res://assets/menu/loading.png"
+boot_splash/fullsize=true
+boot_splash/show_image=true
+
+[audio]
+
+general/text_to_speech=true
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode.macos=2
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/msaa_3d.mobile=0
+lights_and_shadows/directional_shadow/size=2048
+environment/defaults/default_clear_color=Color(0.19, 0.24, 0.36, 1)
