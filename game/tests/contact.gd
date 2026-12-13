@@ -31,6 +31,7 @@ func run() -> void:
 	await collect("stock",Vector3(4.6,0.03,-0.21),-0.4)
 	await collect("bell",Vector3(5.8,0.03,3.15),PI)
 	await bridge_contact()
+	await sled_contact()
 	plant()
 	for rate in [30,60,120]:
 		gait(rate)
@@ -186,6 +187,27 @@ func bridge_contact() -> void:
 	for frame in 26: await physics_frame
 	player.touch_input=Vector2.ZERO
 	check(player.global_position.z>1.18 and player.global_position.z<1.30,"The rope still stops a sprint off the bridge")
+
+func sled_contact() -> void:
+	var night = game._night
+	var cart = night.convoy
+	night.round.remaining = 45
+	for offset: Vector3 in [Vector3(-1.86,0,0.53),Vector3(1.92,0,0),Vector3(-1.05,0,1.94),Vector3(0.12,0,-2)]:
+		player.position = cart.sled.position + offset
+		player.velocity = Vector3.ZERO
+		player.reach.reset()
+		night.round.sled_freed = false
+		cart._hold = 0
+		cart._pulling = -1
+		for loop in cart._loops: loop.show()
+		for i in 6: await physics_frame
+		night.interact()
+		for i in 202:
+			await physics_frame
+			if night.round.sled_freed: break
+		for i in 8: await physics_frame
+		check(night.round.sled_freed and not cart.blocked and not night.action.busy and not cart._loops[0].visible,
+			"One tap from %s releases the load and leaves Mara room to move" % offset)
 
 # Walk each leg through support and swing using actual root displacement.
 func gait(rate: int) -> void:

@@ -312,18 +312,21 @@ func advance(delta: float) -> void:
 	danger.update(self,delta)
 	if convoy:
 		var was_free := round.sled_freed
-		var waiting := convoy.needs_ramp()
+		var waiting := convoy.needs_ramp() or convoy.can_lower(_player.global_position)
 		var sled_x: float = convoy.sled.position.x
 		var take := false
 		var feet: Vector3 = _player.global_position
 		if not danger.interrupted and repair_held and ((waiting and convoy.near_latch(feet)) or (not round.sled_freed and convoy.near_sled(feet))):
+			var grip: Vector3 = convoy.hand_position(feet,round.sled_freed)
 			if waiting:
 				# Work across the sweep of the lever rather than chasing its tip.
 				var face := 0.75 if feet.z>=convoy.LATCH.z else -0.57
 				_player.reach.stance = convoy.LATCH + Vector3(0,0,face)
-			take = _player.hold_point(convoy.hand_position(feet, round.sled_freed))
+			else:
+				_player.reach.stance = convoy.release_stance(feet,grip)
+			take = _player.hold_point(grip)
 		convoy.advance(delta, round, _player, take)
-		if take and waiting==convoy.needs_ramp() and was_free==round.sled_freed:
+		if take and waiting==(convoy.needs_ramp() or convoy.can_lower(feet)) and was_free==round.sled_freed:
 			_player.reach.point = convoy.hand_position(feet,round.sled_freed)
 		_drag_distance += maxf(0.0, sled_x - convoy.sled.position.x)
 		if _drag_distance >= 0.7:
@@ -514,7 +517,7 @@ func _show() -> void:
 		if round.phase == "objective":
 			_hud._enemy.hide()
 		return
-	if not (convoy and (convoy.needs_ramp() or (not round.sled_freed and convoy.near_sled(_player.global_position)))):
+	if not (convoy and (convoy.needs_ramp() or convoy.can_lower(_player.global_position) or (not round.sled_freed and convoy.near_sled(_player.global_position)))):
 		var near := posts.closest(_player.global_position)
 		var can_fix: bool = (not _hunt or convoy != null) and not near.is_empty() and round.health.get(near,100)<round.max_health.get(near,100)
 		_hud.context_action("post" if can_fix else "", "Repair" if round.timber > 0 else "No timber")
@@ -539,9 +542,9 @@ func _offer_action() -> void:
 		action.offer("",Vector3.INF)
 	elif field:
 		action.offer("work%d" % field.stage,field.hand_position(at))
-	elif convoy and (convoy.needs_ramp() or not round.sled_freed):
+	elif convoy and (convoy.needs_ramp() or convoy.can_lower(at) or not round.sled_freed):
 		var point := convoy.hand_position(at,round.sled_freed)
-		if convoy.needs_ramp():
+		if convoy.needs_ramp() or convoy.can_lower(at):
 			action.offer("ramp",point,convoy._lever)
 		else:
 			action.offer("sled",point,convoy._loops[convoy._pulling])

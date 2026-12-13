@@ -188,30 +188,28 @@ func hold_prompt(verb: String, progress: float, kind := "use") -> String:
 	return prompt
 
 func crossing(state, convoy, camera: Camera3D, feet: Vector3) -> void:
-	var distance := feet.distance_to(convoy.sled.position)
 	if state.delivered:
 		var bridge := Vector3(12.6,2.95,2.03)
 		guide(camera, bridge, feet.distance_to(Vector3(bridge.x,0,bridge.z)) < 3.0)
 		_condition.text = "Protect the bridge" if state.health.river > 0 else "Clear the bank"
 		if state.health.river > 0 and state.health.river < state.max_health.river:
 			_condition.text += "   ·   %d%%" % ceili(100.0 * state.health.river / state.max_health.river)
-	elif convoy.needs_ramp():
+	elif convoy.needs_ramp() or convoy.can_lower(feet):
 		var at_lever: bool = convoy.near_latch(feet)
-		guide(camera,convoy.LATCH + Vector3.UP*1.55,at_lever)
+		guide(camera,convoy.hand_position(feet,true) + Vector3.UP*0.45,at_lever)
 		if at_lever:
 			_condition.text = hold_prompt("lower the ramp", convoy.progress())
 		else:
 			_condition.text = "Lower the ramp"
 			context_action("")
 	elif state.sled_freed:
-		guide(camera,convoy.sled.position + Vector3.UP*1.85,distance <= convoy.ESCORT_RANGE)
-		_condition.text = "Return to Mara" if distance > convoy.ESCORT_RANGE else "Escort Mara home"
-		if convoy.blocked:
-			_condition.text = "Step beside the sled"
+		var walking: bool = convoy.beside(feet) and not convoy.blocked
+		guide(camera,convoy.escort_point(feet) + Vector3.UP*1.2,walking)
+		_condition.text = "Escort Mara home" if convoy.beside(feet) else "Return to Mara"
 	else:
 		var near: bool = convoy.near_sled(feet)
 		# Point at the frozen front runner, clear of the nearby log rack.
-		guide(camera,convoy.sled.position + Vector3(-0.93,1.74,0),near)
+		guide(camera,convoy.escort_point(feet) + Vector3.UP*1.5,near)
 		var task := hold_prompt("free Mara’s sled",convoy.progress()) if near else "Cross the ice to Mara"
 		_condition.text = "%s   ·   %ds" % [task,ceili(state.rescue_time)]
 

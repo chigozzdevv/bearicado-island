@@ -18,6 +18,7 @@ var _focus := Vector3.ZERO
 var _time := 0.0
 var _close := false
 var _manual := 0.0
+var _recover := 0.0
 var _blocked := false
 var _align := false
 
@@ -30,10 +31,12 @@ func reset() -> void:
 	grasp = 0.0
 	_time = 0.0
 	_manual = 0.0
+	_recover = 0.0
 	_close = false
 	lean = Vector3.ZERO
 
 func look_input(amount: float) -> void:
+	if amount > 0.001: _recover = 0.0
 	if _time > 0 and amount > 0.008:
 		_manual = 0.26
 
@@ -75,6 +78,7 @@ func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
 	var direction := flat.normalized()
 	var goal := Vector3.ZERO
 	if engaged:
+		_recover = 0.0
 		_time += dt
 		# Lean from the waist for a low case. Keep the eye on the player's
 		# side of the target and avoid following every turn of a crank.
@@ -90,6 +94,11 @@ func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
 			player._yaw_goal = rotate_toward(player._yaw_goal,yaw,dt * 5.8)
 			player._pitch_goal = move_toward(player._pitch_goal,pitch,dt*3.6)
 	else:
+		if _time > 0.15 and _align and contact and _manual <= 0: _recover = 0.38
+		if _recover > 0.0:
+			_recover = maxf(0.0,_recover-dt)
+			if player._pitch_goal < -0.17:
+				player._pitch_goal = move_toward(player._pitch_goal,-0.17,dt*2.35)
 		_time = 0.0
 		_close = false
 	lean = lean.lerp(goal,1.0-exp(-12.0*dt))

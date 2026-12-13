@@ -90,7 +90,7 @@ func _barricade(winter) -> void:
 			winter._box(self,center+Vector3(side*1.25,0.53,-0.16),Vector3(0.13,1.12,0.11),"dark")
 
 func _charge(delta: float, holding: bool, seconds: float) -> bool:
-	_tend = minf(seconds, _tend + delta) if holding else maxf(0, _tend - delta*0.5)
+	if holding: _tend = minf(seconds, _tend + delta)
 	work = _tend / seconds
 	if work < 1: return false
 	_tend = 0

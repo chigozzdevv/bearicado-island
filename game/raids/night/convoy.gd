@@ -4,10 +4,10 @@ const Hauler := preload("res://characters/visuals/hauler.gd")
 const Landing := preload("res://raids/night/landing.gd")
 const Scenery := preload("res://outpost/mobile_scenery.gd")
 const Prints := preload("res://outpost/bootprints.gd")
-const DEPARTURE := Vector3(12.98, 0.14, -4.48)
+const DEPARTURE := Vector3(13.78, 0.14, -4.12)
 const START := Vector3(27.85, 0.04, -6.2)
 const BANK := Vector3(14.61, 0.04, -6.2)
-const ESCORT_RANGE := 3.85
+const ESCORT_RANGE := 5.25
 const RELEASE_SECONDS := 1.1
 const SPEED := 0.36
 const HITCH_DISTANCE := 2.22
@@ -33,6 +33,19 @@ var _tension := 0.0
 
 func needs_ramp() -> bool:
 	return story and not lowered and sled.position.x <= 19.12
+
+
+func beside(at: Vector3) -> bool:
+	return minf(at.distance_squared_to(runner.position),at.distance_squared_to(sled.position)) <= ESCORT_RANGE*ESCORT_RANGE
+
+
+func can_lower(at: Vector3) -> bool:
+	return story and not lowered and near_latch(at) and _hold >= RELEASE_SECONDS
+
+
+func escort_point(at: Vector3) -> Vector3:
+	var side := -1.0 if at.z < sled.position.z else 1.0
+	return sled.position + Vector3(-1.0,0,side*1.52)
 
 
 func near_latch(at: Vector3) -> bool:
@@ -301,8 +314,18 @@ func _pull(delta: float, moving: bool, damaged: bool) -> void:
 	sled.rotation.z = atan2(tail - nose, 2.48)
 
 
+func release_stance(at: Vector3, grip: Vector3) -> Vector3:
+	# Step around the end of the load before reaching across the runner.
+	var offset := at - sled.position
+	var side := signf(grip.z - sled.position.z)
+	var spot := Vector3(grip.x,sled.position.y,sled.position.z + side*1.27)
+	if absf(offset.x) > 1.36 and absf(offset.z) < 1.0:
+		spot.x = sled.position.x + signf(offset.x)*1.78
+	return spot
+
+
 func hand_position(at: Vector3, freed: bool) -> Vector3:
-	if needs_ramp(): return _lever.to_global(Vector3(0.41,0.48,0))
+	if needs_ramp() or can_lower(at): return _lever.to_global(Vector3(0.41,0.48,0))
 	if freed: return Vector3.INF
 	var grip := Vector3(0,0.12,0.27)
 	if _hold == 0 or _pulling < 0:
@@ -316,7 +339,7 @@ func near_sled(at: Vector3) -> bool:
 	return at.distance_to(sled.position) < 2.55
 
 func progress() -> float:
-	return _lower / 1.5 if needs_ramp() else _hold / RELEASE_SECONDS
+	return _lower / 1.25 if _hold >= RELEASE_SECONDS else _hold / RELEASE_SECONDS
 
 func advance(delta: float, state, player: Node3D, holding: bool) -> void:
 	var at := player.global_position
@@ -337,22 +360,22 @@ func advance(delta: float, state, player: Node3D, holding: bool) -> void:
 		if _hold >= RELEASE_SECONDS:
 			state.sled_freed = true
 			_jam.hide()
-			for loop in _loops: loop.rotation.x=0
+			for loop in _loops: loop.hide()
 	elif not state.delivered:
 		# Include the runner and her stopping distance in the blocked lane.
 		var offset := at - sled.position
-		blocked = offset.x < 0.0 and absf(offset.z) < 0.96 and at.x > runner.position.x - 0.82
-		if needs_ramp():
-			_lower = minf(1.5, _lower + delta) if near_latch(at) and holding else maxf(0.0, _lower - delta * 0.35)
-			_lever.rotation.z = lerpf(0.0, 1.46, smoothstep(0.0, 1.5, _lower))
-			if _lower >= 1.5:
+		blocked = offset.x < 0.0 and absf(offset.z) < 0.81 and at.x > runner.position.x - 0.82
+		if can_lower(at) and holding:
+			_lower = minf(1.25, _lower + delta)
+			_lever.rotation.z = lerpf(0.0, 1.46, smoothstep(0.0, 1.25, _lower))
+			if _lower >= 1.25:
 				lowered = true
 		if lowered:
 			_turn = minf(1.0, _turn + delta * 1.25)
 			ramp.rotation.z = 1.32 * (1.0 - smoothstep(0.0, 1.0, _turn))
 			_landing.lower(_turn)
-		var ready := not needs_ramp() and (not lowered or _turn >= 1.0)
-		var moving := ready and offset.length() <= ESCORT_RANGE and not blocked and not endangered
+		var ready := sled.position.x > 19.12 or not story or _turn >= 1.0
+		var moving := ready and beside(at) and not blocked and not endangered
 		_pull(delta, moving, state.sled_health < 50)
 		if sled.position.x <= BANK.x:
 			state.delivered = true

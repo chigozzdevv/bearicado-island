@@ -88,7 +88,7 @@ func _fire(world, at: Vector3, fuel: float) -> void:
 	_fires.append(lamp)
 
 func _charge(delta: float, use: bool, duration: float) -> bool:
-	work = minf(1.0,work+delta/duration) if use else maxf(0.0,work-delta*0.25)
+	if use: work = minf(1.0,work+delta/duration)
 	if work < 1: return false
 	work = 0
 	_cue.call("gate",objective+Vector3.UP,-8)
