@@ -211,6 +211,14 @@ func desktop_play() -> void:
 	check(game.preparation.stores.has("timber") and not game._night.repair_held, "One click collects timber and releases")
 	check(not game.preparation._pickups.timber.visible and game.preparation._pickups.stock.visible and hud._waypoint.visible and "Collect supplies" in hud._condition.text, "The bench clears and the one marker moves to supplies")
 	check(hero._hands._field.timber.is_visible_in_tree() and not hero._hands._field.lamp.visible,"The right hand carries the bundle to the next pickup")
+	check(game.preparation._service.is_empty() and not hud._action.visible,"A second tap after collecting timber cannot open the shop")
+	var back_to_bench: Vector3 = game.preparation.STATIONS.timber - hero.global_position
+	var bench_angle := atan2(-back_to_bench.x,-back_to_bench.z)
+	hero.set_view(bench_angle + PI)
+	for i in 3: await physics_frame
+	check(not hud._action.visible and hud._compass.visible,"Facing away from the workbench keeps the direction control available")
+	hero.set_view(bench_angle)
+	for i in 3: await physics_frame
 	check(hud._action.visible and hud._action.legend=="TRADE" and hud._action.accessibility_name=="Open Trading Post","Trade action remains available without replacing the next objective")
 	game.preparation.remaining=0.001
 	for i in 110: await physics_frame

@@ -23,6 +23,7 @@ var _draw_length := 0.0
 var _toward := Vector3.ZERO
 var _near := ""
 var _service := ""
+var _last_pickup := ""
 var _scroll := preload("res://ui/river_scroll.gd").new()
 var _poll := 0.0
 var _kind := ""
@@ -95,6 +96,7 @@ func begin() -> void:
 	_progress = 0
 	_near = ""
 	_service = ""
+	_last_pickup = ""
 	var spec: Dictionary = _game._director.encounter
 	stores = Cycle.provisions(spec)
 	var winter = _game.get_node("Winter")
@@ -255,14 +257,21 @@ func _draw(delta: float) -> void:
 	var optional := not delivery.parcel.is_empty() and stores.has("timber") and stores.has("stock")
 	if optional and not delivery.carried and at.distance_to(delivery.destination) < 1.85:
 		closest = "parcel"
-	# Once collected, the same physical station can be used again for
-	# optional village business. Never add a second waypoint.
+	# Returning to the bench is deliberate. A second tap during the
+	# handoff must never open a menu behind the player.
 	var service := ""
 	if closest.is_empty():
-		for key in ["timber", "stock"]:
-			if stores.has(key) and at.distance_to(_station(key)) < 2.25:
-				service = "shop" if key == "timber" else "crew"
-				break
+		var forward := -camera.global_basis.z
+		var facing := Vector2(forward.x,forward.z).normalized()
+		for key: String in ["timber","stock"]:
+			if not stores.has(key): continue
+			var to := _station(key) - at
+			if to.length_squared() >= 2.25 * 2.25 or facing.dot(Vector2(to.x,to.z).normalized()) < 0.79:
+				if key == _last_pickup: _last_pickup = ""
+				continue
+			if key == _last_pickup or player._turning: continue
+			service = "shop" if key == "timber" else "crew"
+			break
 	if service != _service:
 		_service = service
 		_progress = 0
@@ -308,6 +317,7 @@ func _draw(delta: float) -> void:
 			player.set_field_kit("case")
 		else:
 			follow = player.reach._manual <= 0.0 and player._movement_target().is_zero_approx()
+			_last_pickup = _near
 			stores[_near] = true
 			_pickups[_near].hide()
 			player.set_field_kit("stock" if stores.has("stock") else "timber")
