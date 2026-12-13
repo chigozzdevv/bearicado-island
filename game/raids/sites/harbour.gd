@@ -1,0 +1,89 @@
+extends "res://raids/sites/site.gd"
+## The channel opens when the keeper fits the lens. The launch turns in from
+## open water and the player must get down the jetty and take its line.
+const Fleet := preload("res://story/harbor.gd")
+const START := Vector3(-9.85,0.12,12.32)
+const JETTY := Vector3(-22.75,-0.09,24.39)
+var port := Fleet.new()
+var _service: Vector3
+var _unloading := 0.0
+const LANDING := Vector3(-21.65,-0.06,24.01)
+var _rounded := false
+
+func build() -> void:
+	port.water = world._materials.ocean
+	add_child(port)
+	# Clear the trapping lodge and keep the sledge on the port side.
+	port.get_node("FishersSledge").position = Vector3(-14.05,0,13.53)
+	_service = port._fitted_cartridge.global_position
+	var lens := port._sled_lens.global_position
+	goal(Vector3(lens.x,0,lens.z),"Take the beacon lens","take the lens")
+
+func tick(delta:float,state,at:Vector3,using:bool) -> void:
+	port.advance(delta)
+	match stage:
+		0:
+			if progress(delta,using,1.32):
+				port.set_stage("carry")
+				var lens: Node3D = port._sled_lens
+				lens.show()
+				lens.global_basis = port._fitted_cartridge.global_basis
+				sling(lens,0.95)
+				cue.call("lens_latch",objective+Vector3.UP,-9.0)
+				step(Vector3(_service.x,0,_service.z),"Fit the lens at the beacon","fit the lens","press")
+		1:
+			var fitted := progress(delta,using,2.28,0.57)
+			unload(_service,work,0.12,false)
+			if fitted:
+				port.set_stage("inbound")
+				port.ring_bell()
+				cue.call("shutter",Fleet.BEACON+Vector3.UP,-7.0)
+				cue.call("ferry_horn",Fleet.BERTH,-8.0)
+				defend(Fleet.BEACON,"beacon")
+				# The straight bearing from the lens port runs through the tower.
+				step(Fleet.BEACON+Vector3(-1.82,0,-1.24),"Guard the beacon")
+		2:
+			if not port.ship_berthed(): return
+			# The boat is safely alongside. The light has done its job.
+			cargo=Vector3.INF
+			alarm=0.0
+			if not _rounded and (at.x < Fleet.BEACON.x-1.0 or at.z > Fleet.BEACON.z+0.6):
+				_rounded = true
+				goal(JETTY,"Reach the jetty")
+				cue.call("bell",Fleet.MOOR,-9.0)
+			elif not _rounded:
+				instruction="Round the beacon"
+			if at.distance_to(JETTY)<1.48 or at.z>25.3:
+				port.set_stage("moor")
+				cue.call("line_ashore",Fleet.MOOR,-6.0)
+				step(Fleet.MOOR,"Tie the bow line","tie the line")
+		3:
+			if progress(delta,using,1.52):
+				port.set_stage("secured",false)
+				cue.call("skiff",Fleet.BERTH,-12.0)
+				var medicine: Node3D = port._cases[1]
+				medicine.reparent(self)
+				medicine.rotation = Vector3.ZERO
+				sling(medicine,0.69)
+				step(JETTY,"Bring the medicine ashore")
+		4:
+			if _unloading>0 or (at.distance_to(JETTY)<1.04 and at.z<25.15):
+				_unloading = minf(1.0,_unloading+delta*1.95)
+				unload(LANDING,_unloading,0.16)
+				if _unloading>=1.0:
+					defend(LANDING,"medicine")
+					earned(state,"Protect the medicine",0)
+
+func hand_position(_at: Vector3) -> Vector3:
+	match stage:
+		0: return port._sled_lens.global_position+Vector3.UP*0.045
+		1:
+			if work>0: return port._sled_lens.global_position + port._fitted_cartridge.global_basis.z*0.055
+			return _service
+		3: return Fleet.MOOR+Vector3(0.13,0.61,0)
+	return Vector3.INF
+
+func _exit_tree() -> void:
+	if port.water:
+		port.water.set_shader_parameter("headway",0.0)
+		port.water.set_shader_parameter("vessel",Vector2(1000,1000))

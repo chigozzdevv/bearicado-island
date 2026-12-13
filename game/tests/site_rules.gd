@@ -1,0 +1,62 @@
+extends "res://tests/journey.gd"
+## Isolate loss, interruption and timer edge cases from the winning walkthrough.
+const Deeds := preload("res://tests/deeds.gd")
+const Profile := preload("res://outpost/profile.gd")
+
+func enter(keys: Array, season: int) -> void:
+	var winter=game._winter_watch
+	check(game._expansion.restore(Deeds.profile(keys)),"Loaded previous season")
+	winter.state.season=season
+	winter.state.night=4
+	game._expansion.quote={"price":46,"high":51,"low":45,"at":int(Time.get_unix_time_from_system())}
+	app._watch("play")
+	game.preparation.remaining=0.001
+	for frame in 114: await physics_frame
+
+func run():
+	OS.set_environment("BEARRICADE_NO_SAVE","1")
+	app=Island.instantiate()
+	root.add_child(app)
+	while app._menu.page=="loading": await process_frame
+	game=app._village
+	menu=app._menu
+	var prior := ["river","ridge","harbour","pass"]
+	await enter(prior,2)
+	var land=game._expansion
+	var night=game._night
+	var logs=night.field
+	check(night.district=="pine" and logs.capacity==100,"No timber leaves the load unreinforced")
+	var balance := Profile.timber()
+	logs.strike(99)
+	check(logs.strength==1 and night.round.phase!="complete","The last point of cargo strength still matters")
+	logs.strike(1)
+	for frame in 110: await physics_frame
+	check(not night.round.held and night.round.loss_reason=="cargo","Losing the load ends the watch")
+	check(not land.practice_can_claim("pine") and land.pending_plot().is_empty() and Profile.timber()==balance,"A lost load earns no deed or income")
+	check(game._winter_watch.state.night==5,"A loss consumes only one night")
+	app._leave()
+	for frame in 5: await physics_frame
+	prior.append_array(["pine","cove"])
+	await enter(prior,4)
+	var field=game._night.field
+	check(game._night.district=="flats" and field.freeze_time==10.0,"Storm shortens the sluice window")
+	var state=game._night.round
+	var far: Vector3=game._player.position
+	field.advance(3.0,state,game._player,true)
+	check(field.stage==0 and field.work==0 and far.distance_to(field.objective)>field.RANGE,"Holding the action from afar does nothing")
+	# Focus the second wheel, then exercise the latch and timeout directly.
+	var valve: Vector3=field.Works.VALVES[1]
+	field.tick(0.05,state,valve,false)
+	field.tick(2.8,state,valve,true)
+	check(field.stage==1 and field.active==0,"Either sluice can open first")
+	var left: float=field.window
+	app._pause()
+	for frame in 25: await physics_frame
+	check(field.window==left,"A paused watch cannot freeze a sluice")
+	app._resume()
+	field.tick(left+0.1,state,far,false)
+	check(field.stage==0 and field.work==0 and not state.objective_done,"Missed window refreezes the sluice without granting progress")
+	field.tick(2.8,state,field.objective,true)
+	field.tick(2.8,state,field.objective,true)
+	check(field.stage==2 and not state.objective_done and not land.practice_can_claim("flats"),"Reopening both feeds still requires the kiln")
+	await finish()
