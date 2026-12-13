@@ -143,6 +143,7 @@ func run() -> void:
 	await charge_trials()
 	await pack_reactions()
 	await bridge_footing()
+	await river_paths(island)
 	pack.clear()
 	pack.hunt = false
 	pack.spawn_wave(["gate"],["grizzly"])
@@ -234,6 +235,51 @@ func bridge_footing() -> void:
 				"The body settles on the ramp after its momentum carries it off the ice")
 			check(bear._stain.visible and not patch.is_empty() and absf(bear._stain.global_position.y-patch.position.y)<.015,
 				"The ground mark follows the ramp and deck height")
+
+
+func river_paths(island: Winter) -> void:
+	var cart := preload("res://raids/night/convoy.gd").new()
+	root.add_child(cart)
+	cart.build(island)
+	cart.sled.position = cart.BANK
+	pack.convoy = cart.sled
+	pack.delivery_safe = true
+	pack.enable_river_paths()
+	var start := Vector3(19.2,0.018,4.01)
+	player.position = Vector3(15.5,0.1,-4.9)
+	await pursue_from(13, "cub", start)
+	check(pack.paths._checked == 0, "A cub taking the open flank needs no grid survey")
+	await pursue_from(14, "cub", start)
+	check(pack.paths.recoveries > 0, "The opposite flank recovers at the bridge rope")
+	pack.convoy = null
+	pack.delivery_safe = false
+	cart.free()
+
+	var winch := preload("res://raids/trail/rescue.gd").new()
+	root.add_child(winch)
+	winch.build(island)
+	pack.route_name = "winch"
+	pack.enable_river_paths()
+	player.position = Vector3(13.3,0.07,-1.45)
+	await pursue_from(9, "grizzly", Vector3(13,0.07,-20))
+	check(pack.paths.recoveries > 0, "A grizzly turns around the winch when the keeper retreats")
+	pack.route_name = ""
+	pack.paths = null
+	winch.free()
+
+
+func pursue_from(id: int, kind: String, start: Vector3) -> void:
+	pack.clear()
+	var b := pack.bears[0]
+	b.deploy(id,kind,"river",2 if kind == "cub" else 0,start,start.direction_to(player.position),0)
+	b.assignment = "pursue"
+	var space := pack.get_world_3d().direct_space_state
+	for i in 720:
+		await physics_frame
+		pack.paths.scan(space)
+		pack.advance(STEP,player,{})
+		if b.state == "warn": break
+	check(b.state == "warn" and b.target == "player", "%s %d reaches the keeper within twelve seconds" % [kind,id])
 
 
 func charge_trials() -> void:

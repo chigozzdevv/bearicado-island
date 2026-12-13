@@ -232,6 +232,8 @@ func begin() -> void:
 			var face: Vector3 = field.objective - _player.global_position
 			_player.set_view(atan2(-face.x,-face.z),-0.09)
 		reserve += 18
+	elif convoy or journey == "winch":
+		pack.enable_river_paths()
 	if _spec.get("island",false):
 		pack.freeze = str(_spec.get("conditions", "offline"))
 		var visiting_site := district if _spec.has("route") and district!="harbour" else ""

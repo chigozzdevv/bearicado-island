@@ -305,12 +305,18 @@ func _crossing_route(b: Bear) -> void:
 	b.face((b.route.front() if not b.route.is_empty() else Vector3(19, 0, 0)) - b.global_position, TAU)
 
 
+func enable_river_paths() -> void:
+	paths = Paths.new(Vector3(19,0,-4) if convoy else Vector3(18,0,-9), true)
+
+
 func _follow_route(b: Bear, delta: float) -> bool:
 	while not b.route.is_empty() and b.global_position.distance_to(b.route[0]) < 1.1:
 		b.route.pop_front()
 	if b.route.is_empty():
 		return false
-	b.travel_to(b.route[0], b.pace, delta)
+	var goal := b.route[0]
+	if paths and convoy: goal = paths.waypoint(b,goal,delta)
+	b.travel_to(goal, b.pace, delta)
 	return true
 
 
@@ -318,6 +324,14 @@ func _pursue(b: Bear, player: Node3D, delta: float) -> void:
 	# Runners peel away on opposite arcs in open snow. Keep the last few
 	# metres straight so the direction of the committed attack stays readable.
 	var goal := player.global_position
+	# A cub at the bridge rail keeps switching sides. Measure progress
+	# towards the keeper, not the changing flank, until it clears the rail.
+	var river := paths and (convoy or route_name == "winch")
+	if river:
+		var step := paths.waypoint(b,goal,delta)
+		if step != goal:
+			b.travel_to(step,b.pace,delta)
+			return
 	if b.kind == "cub" and not b.crossed:
 		var line := goal - b.global_position
 		var gap := line.length()
@@ -326,7 +340,7 @@ func _pursue(b: Bear, player: Node3D, delta: float) -> void:
 			var arc := sin(PI * (gap - 4.25) / 9.75) * 3.6
 			if _visible_line(b.global_position + Vector3.UP * 0.6, goal + Vector3.UP * 0.6 + side * arc):
 				goal += side * arc
-	if paths: goal=paths.waypoint(b,goal,delta)
+	if paths and not river: goal=paths.waypoint(b,goal,delta)
 	b.travel_to(goal, b.pace, delta)
 
 func _crossing_approach(b: Bear, delta: float, player: Node3D, opened: Dictionary) -> void:

@@ -9,12 +9,14 @@ const WIDTH := EXTENT*2+1
 var _grid := AStarGrid2D.new()
 var _origin: Vector3
 var _checked := 0
+var _waiting := false
 var _probe := PhysicsShapeQueryParameters3D.new()
 var _tracks := {}
 var recoveries := 0
 
-func _init(center: Vector3) -> void:
+func _init(center: Vector3, on_demand := false) -> void:
 	_origin=Vector3(center.x,0,center.z)
+	_waiting=on_demand
 	_grid.region=Rect2i(-EXTENT,-EXTENT,WIDTH,WIDTH)
 	_grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_grid.default_compute_heuristic=AStarGrid2D.HEURISTIC_OCTILE
@@ -41,6 +43,7 @@ func _test(space:PhysicsDirectSpaceState3D, cell:Vector2i) -> void:
 	_grid.set_point_solid(cell,outside or not space.intersect_shape(_probe,1).is_empty())
 
 func scan(space:PhysicsDirectSpaceState3D) -> void:
+	if _waiting: return
 	# Spread the initial survey over many frames. Refresh moving freight
 	# later at a lower rate. No scanning when the night is paused.
 	var count := 14 if _checked<WIDTH*WIDTH else 3
@@ -69,7 +72,7 @@ func spawn(at: Vector3) -> Vector3:
 	return _point(_open(at))+Vector3.UP*0.08
 
 func waypoint(bear, goal:Vector3,delta:float) -> Vector3:
-	if _checked<WIDTH*WIDTH: return goal
+	if not _waiting and _checked<WIDTH*WIDTH: return goal
 	var id:int=bear.id
 	var at:Vector3=bear.global_position
 	var distance:=at.distance_to(goal)
@@ -89,6 +92,9 @@ func waypoint(bear, goal:Vector3,delta:float) -> Vector3:
 		trace.best=distance
 	trace.delay+=delta
 	if trace.delay<1.37: return goal
+	if _waiting:
+		_waiting=false
+		return goal
 	trace.delay=0.0
 	trace.best=distance
 	trace.timeout=3.85
