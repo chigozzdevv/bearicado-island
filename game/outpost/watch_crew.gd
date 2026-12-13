@@ -244,12 +244,12 @@ func vulnerable(person: Node3D, post: String) -> bool:
 	return not w.retreat or w.actor.position.distance_squared_to(w.shelter) > 0.36
 
 
-func exposed(post: String, at: Vector3) -> Node3D:
+func exposed(post: String, at: Vector3, engaged: Dictionary) -> Node3D:
 	var nearest: Node3D
 	var best := 42.25
 	for w: Worker in members.values():
 		var d := at.distance_squared_to(w.actor.global_position)
-		if d < best and vulnerable(w.actor, post):
+		if d < best and not engaged.has(w.actor.get_instance_id()) and vulnerable(w.actor, post):
 			best = d
 			nearest = w.actor
 	return nearest

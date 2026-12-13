@@ -23,6 +23,8 @@ var crossed:=false
 var snagged := false
 var route: Array[Vector3] = []
 var assignment := ""
+var provoked_until := 0.0
+var break_until := 0.0
 var ice_run := false
 var sway_side:=1.
 var shove:=Vector3.ZERO
@@ -146,6 +148,8 @@ func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3
 	snagged = false
 	route.clear()
 	assignment = ""
+	provoked_until = 0.0
+	break_until = 0.0
 	ice_run = false
 	charge_rest = 0.0
 	victim = null

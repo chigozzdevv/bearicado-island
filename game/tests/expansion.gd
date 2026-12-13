@@ -65,9 +65,10 @@ func _run() -> void:
 	var ray := PhysicsRayQueryParameters3D.create(Night.LANDING_START + Vector3.UP, Night.LANDING_START - Vector3.UP, 1)
 	check(not outpost.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(), "Landing is grounded on the physical island")
 	await _play(outpost, expedition, false)
-	check(not expedition.round.held and expedition.round.loss_reason == "escort" and expedition.round.escort_health == 0
-		and expedition.round.escort_name == "Mara" and not outpost._expansion.practice_can_claim(),
-		"Leaving Mara exposed loses the crossing even if the sled survives")
+	check(expedition.round.escort_name == "Mara" and expedition.round.escort_health < 100,
+		"The pack reaches Mara when the keeper stays on the bank")
+	check(not expedition.round.held and expedition.round.loss_reason == "sled" and expedition.round.sled_health == 0
+		and not outpost._expansion.practice_can_claim(), "A second bear destroys the unattended cargo before a claim")
 	outpost._next_session()
 	expedition = outpost._night
 	await _play(outpost, expedition, true)

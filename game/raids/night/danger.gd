@@ -1,6 +1,5 @@
 extends RefCounted
-## Physical danger takes the place of the task prompt. One marker points
-## at the animal responsible. The original job returns as soon as it's safe.
+## Only immediate danger can interrupt work. Navigation keeps its destination.
 var source
 var warning := ""
 var interrupted := false
@@ -53,6 +52,7 @@ func update(night,_delta:float) -> void:
 	if previous and previous!=_actor: previous.watch_pack(Vector3.INF,false)
 	if field and not night.round.objective_done:
 		job=field.objective
+	var pinned := false
 	var closest := INF
 	var raider
 	var urgency:=0
@@ -85,6 +85,10 @@ func update(night,_delta:float) -> void:
 		if not guarding and not face_to_face: continue
 		var point := protects if guarding else feet
 		if not night.pack._visible_line(at+Vector3.UP*0.94, point+Vector3.UP*1.16,"",_actor if guarding else null): continue
+		if guarding and not pinned:
+			pinned = true
+			closest = INF
+		if pinned and not guarding: continue
 		var dist := at.distance_squared_to(point)
 		if dist>=closest: continue
 		closest=dist
@@ -104,23 +108,21 @@ func update(night,_delta:float) -> void:
 		warning += " · %d%%" % night.round.escort_health
 	if _actor:
 		night.pack.escort=_actor
-		_actor.watch_pack(facing,interrupted)
+		_actor.watch_pack(facing,pinned)
 	else: night.pack.escort=null
-	if convoy: convoy.endangered=interrupted
-	elif field and not night.pack.worksite and night.district!="pass": field.endangered=interrupted
+	if convoy: convoy.endangered=pinned
+	elif field and not night.pack.worksite and night.district!="pass": field.endangered=pinned
 	if interrupted and not before:
 		night._player.reach.reset()
 		night.repair_held=false
 
-func draw(night,camera:Camera3D) -> void:
+func draw(night,_camera:Camera3D) -> void:
 	if not is_instance_valid(source) or source.hp<=0 or warning.is_empty(): return
 	var hud=night._hud
 	if interrupted:
 		hud.context_action("")
-	elif night.repair_held and hud._action.visible: return
+	elif hud._action.visible or (hud._waypoint.visible and source.target != "person"): return
 	# Preserve cargo and bridge condition when the threat points at the same job.
 	if not hud._condition.text.begins_with(warning+" "):
 		hud._condition.text=warning
 	hud._condition.add_theme_color_override("font_color",hud.GOLD)
-	var center:Vector3=source.global_position+Vector3.UP*source.size
-	hud.guide(camera,center+Vector3.UP*0.84,camera.is_position_in_frustum(center))

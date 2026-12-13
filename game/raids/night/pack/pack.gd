@@ -37,8 +37,10 @@ var convoy: Node3D
 var escort: Node3D
 var watch: Node3D
 var _chaser := -1
+var _consider_at := 0.0
 var _time := 0.0
 var _safe_until := {}
+var _engaged := {}
 var delivery_safe := false
 var _rush := 0
 const Bear:=preload("res://raids/night/pack/ursid.gd")
@@ -120,6 +122,7 @@ func clear() -> void:
 	_crew_cleared.clear()
 	_safe_until.clear()
 	_chaser = -1
+	_consider_at = 0.0
 	_absent.clear()
 	for v in _voice:v.stop()
 
@@ -191,6 +194,7 @@ func spawn_wave(sides:Array[String],kinds:Array[String]) -> void:
 		b.pelt.eyeshine = not hunt
 		b.pelt.exposure(freeze)
 	_crowd_time=0
+	_consider_at = 0.0
 
 func _trail_route(b: Bear) -> void:
 	# Approach from different edges of the actual clearing. The player can flank the first group.
@@ -267,12 +271,15 @@ func _crossing_route(b: Bear) -> void:
 		b.route.assign([Vector3(21.4,0.04,-9.65)])
 	elif b.kind == "cub" and not delivery_safe:
 		b.assignment = "sled"
-		if b.slot % 2 == 0:
+		if (b.id + _rush) % 3 == 0:
+			b.global_position = Vector3(30.8, 0.05, -0.15)
+			b.route.assign([Vector3(28.4, 0.04, -4.12)])
+		elif (b.id + _rush) % 3 == 1:
 			b.global_position = Vector3(14.9, 0.05, -17.1)
 			b.route.assign([Vector3(16.8, 0.04, -9.7)])
 		else:
-			b.global_position = Vector3(28.5, 0.05, -9.4)
-			b.route.assign([Vector3(25.1, 0.04, -7.4)])
+			b.global_position = Vector3(26.0, 0.05, -15.0)
+			b.route.assign([Vector3(24.4, 0.04, -9.2)])
 	elif b.kind == "grizzly" and (b.slot == 0 or _rush == 2 and b.slot == 1):
 		b.assignment = "bridge"
 		b.global_position = Vector3(30.2, 0.05, 2.02)
@@ -467,9 +474,47 @@ func _pursue_person(b: Bear, victim: Node3D, player: Node3D, delta: float) -> bo
 	return true
 
 
+# Only an animal with a clean approach can threaten the escort. Hold the
+# line of a committed lunge, then give another animal space to close in.
+func _read_pack(player: Node3D) -> void:
+	if not is_instance_valid(escort):
+		_chaser = -1
+		return
+	if _time < _consider_at: return
+	_consider_at = _time + 0.24
+	if _time < _safe_until.get(escort.get_instance_id(),0.0):
+		_chaser = -1
+		return
+	var point := escort.global_position
+	var closest := INF
+	var next := -1
+	for b in bears:
+		if b.hp <= 0 or b.kind == "old_red" or b.assignment == "bridge": continue
+		if b.state in ["warn","lunge"] and b.target=="person" and b.victim == escort:
+			_chaser = b.id
+			return
+		if b.state != "approach" or _time < maxf(b.provoked_until,b.break_until): continue
+		var at := b.global_position
+		var gap := at.distance_to(point)
+		var keeper := at.distance_to(player.global_position)
+		if keeper + 0.65 < gap and keeper < 6.0 and _can_swipe(b,player,6.0): continue
+		if gap > 17.0: continue
+		var score := gap - (1.4 if b.id == _chaser else 0.0) - (1.5 if b.assignment=="intercept" else 0.0)
+		if score >= closest: continue
+		if not _visible_line(at+Vector3.UP*0.9,point+Vector3.UP,"",escort): continue
+		closest = score
+		next = b.id
+	_chaser = next
+
+
 func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
+	if (is_instance_valid(escort) or convoy or b.crossed or worksite) and _time < b.provoked_until and _can_swipe(b,player,8.0):
+		if _can_swipe(b,player,2.55): _attack(b,"player",player.global_position)
+		else: _pursue(b,player,delta)
+		return
 	if _raid(b,delta,player): return
 	if b.id == _chaser and is_instance_valid(escort):
+		if b.global_position.distance_squared_to(escort.global_position) < 16.0: b.route.clear()
 		if _follow_route(b,delta) or _pursue_person(b,escort,player,delta): return
 	if convoy:
 		_crossing_approach(b, delta, player, opened)
@@ -486,9 +531,11 @@ func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 		_impact(b, 30, at - normal, at + Vector3.UP * b.size * 0.55, true, false)
 		trapped.emit(at)
 		return
-	if b.crossed and is_instance_valid(watch):
-		var civilian: Node3D = watch.exposed(b.post, at)
-		if civilian and _pursue_person(b, civilian, player, delta): return
+	if b.crossed and is_instance_valid(watch) and _time >= b.break_until:
+		var civilian: Node3D = watch.exposed(b.post, at, _engaged)
+		if civilian and _pursue_person(b, civilian, player, delta):
+			_engaged[civilian.get_instance_id()] = true
+			return
 	if hunt or (b.crossed and _open(opened, "storehouse")):
 		if b.kind == "old_red" and hunt and b.charge_rest <= 0.0 and at.distance_squared_to(player.global_position)>22.0 and _can_swipe(b,player,10.6):
 			# Pick one line in open ground. No retargeting when the player moves.
@@ -558,7 +605,9 @@ func _contact(b:Bear,player:Node3D,opened:Dictionary) -> void:
 			if not _visible_line(feet + Vector3.UP*0.85, point + Vector3.UP, "", victim): return
 			var key := victim.get_instance_id()
 			if _time < _safe_until.get(key, 0.0): return
-			_safe_until[key] = _time + 1.85
+			_safe_until[key] = _time + (3.6 if convoy else 2.6)
+			b.break_until = _time + 4.4
+			_consider_at = 0.0
 			struck_person.emit(victim, b.kind)
 		"cargo":
 			# A lunge commits to its start point. A moving wagon can escape it.
@@ -577,7 +626,7 @@ func _contact(b:Bear,player:Node3D,opened:Dictionary) -> void:
 			var closest := convoy.global_position
 			closest.x += clampf(feet.x - closest.x, -1.35, 1.35)
 			if feet.distance_to(closest) < 1.96 and _visible_line(feet + Vector3.UP * 0.7, closest + Vector3.UP * 0.7, "sled"):
-				struck_post.emit("sled", 24)
+				struck_post.emit("sled", 12 if b.kind=="cub" else 24)
 		"post":
 			if not _open(opened,b.post) and feet.distance_to(b.committed)<1.66*b.size+.70 and _visible_line(feet+Vector3.UP*.78,b.committed+Vector3.UP*.78,b.post):
 				struck_post.emit(b.post, force)
@@ -673,15 +722,15 @@ func _separate() -> void:
 
 func advance(delta:float,player:Node3D,opened:Dictionary) -> void:
 	_time += delta
-	if is_instance_valid(escort):
-		var chaser: Bear
-		for bear in bears:
-			if bear.hp <= 0 or bear.assignment == "bridge" or bear.kind == "old_red": continue
-			if bear.id == _chaser:
-				chaser = bear
-				break
-			if chaser == null or bear.assignment == "intercept": chaser = bear
-		_chaser = chaser.id if chaser else -1
+	_read_pack(player)
+	if is_instance_valid(watch):
+		# Keep each retreating villager in one encounter at a time.
+		_engaged.clear()
+		for key in _safe_until:
+			if _time < _safe_until[key]: _engaged[key] = true
+		for b in bears:
+			if b.hp > 0 and b.state in ["warn","lunge"] and b.target=="person" and is_instance_valid(b.victim):
+				_engaged[b.victim.get_instance_id()] = true
 	_voice_wait = maxf(0, _voice_wait-delta)
 	_step_wait = maxf(0,_step_wait-delta)
 	_crowd_time-=delta
@@ -720,6 +769,8 @@ func _impact(b: Bear, amount: int, origin: Vector3, contact: Vector3, stagger :=
 	b.hit(amount, origin, contact, stagger)
 	hit.emit(contact, b.kind, b.hp)
 	if direct:
+		b.provoked_until = _time + 3.6
+		_consider_at = 0.0
 		self.confirmed.emit(contact, float(b.hp)/maxi(1,b.initial_hp))
 	if b.hp==0:defeated.emit(b.id,b.kind)
 

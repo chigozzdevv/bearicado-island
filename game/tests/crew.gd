@@ -61,6 +61,12 @@ func run() -> void:
 	night.round.hit_post("gate",1000)
 	for i in 12: await physics_frame
 	check(runner.retreat and builder.actor.visible and not builder.hurt,"Runners flee when the gate breaks without an arbitrary injury")
+	var previous: Vector3 = runner.actor.position
+	runner.actor.position = builder.actor.position + Vector3.RIGHT*0.95
+	var exposed = crew.exposed("gate",builder.actor.global_position,{})
+	var next = crew.exposed("gate",builder.actor.global_position,{builder.actor.get_instance_id():true})
+	check(exposed==builder.actor and next!=null and next!=exposed,"The next bear can threaten a different worker at the breach")
+	runner.actor.position = previous
 	night.round.crew_breached("gate")
 	for i in 3: await physics_frame
 	check(builder.hurt and builder.actor._pose=="injured" and night.pack._absent.has("gate"),"The struck worker staggers and leaves the front rank")

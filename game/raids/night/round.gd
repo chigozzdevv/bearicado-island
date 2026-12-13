@@ -131,6 +131,7 @@ func configure(spec: Dictionary, starting_timber: int) -> void:
 	cargo_reward = 0
 	if crossing:
 		_opening_seconds = 4.5
+		if journey == "crossing": rescue_time = 50.0
 	attacked.clear()
 	frost_guard = spec.get("perk","")=="frost"
 	_landing = bool(spec.get("landing", false))
@@ -310,7 +311,10 @@ func advance(delta: float) -> void:
 				phase = "rush"
 				remaining = PEAK_AT
 				var arrivals := _kinds.size()
-				if _on_site and _island and arrivals>=3:
+				if journey == "crossing" and arrivals >= 2:
+					arrivals = 1 if wave_number == 1 else mini(2,arrivals-1)
+					remaining = 6.0 if wave_number == 1 else 4.2
+				elif _on_site and _island and arrivals>=3:
 					arrivals = 3 if arrivals>=5 else 2
 					remaining=3.5 if _weather in ["red","storm"] else 4.75
 				elif journey=="last" and arrivals>=4:

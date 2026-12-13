@@ -116,11 +116,22 @@ func interference() -> void:
 		check("Protect Mara" in game._hud._condition.text and "Sled 18%" in game._hud._condition.text and game._hud._condition.get_theme_color("font_color")==game._hud.THREAT,"A wounded sled remains visible during an interruption")
 		raider.route.clear()
 		raider.state="approach"
-		night.pack._chaser=raider.id
+		night.pack._consider_at = 0
+		night.pack._read_pack(game._player)
+		check(night.pack._chaser==raider.id,"An exposed escort draws a nearby bear")
+		night.pack._impact(raider,1,game._player.global_position,raider.global_position)
+		night.pack._read_pack(game._player)
+		check(night.pack._chaser!=raider.id and raider.provoked_until>night.pack._time,"A hit pulls attention away from the escort")
+		raider.provoked_until=0
+		night.pack._consider_at=0
+		night.pack._read_pack(game._player)
 		night.pack._approach(raider,0.016,game._player,{})
 		check(raider.target=="person" and raider.victim==actor and raider.state=="warn","A bear winds up against the actual escort")
 		var away: Vector3 = game._player.global_position
 		game._player.global_position=actor.global_position+Vector3.FORWARD*0.9
+		night.pack._consider_at=0
+		night.pack._read_pack(game._player)
+		check(night.pack._chaser==raider.id and raider.victim==actor,"A committed lunge keeps its original target")
 		var health: int = night.round.player_health
 		night.pack._contact(raider,game._player,{})
 		check(night.round.player_health<health and night.round.escort_health==100,"Stepping into the path takes the hit for Mara")
