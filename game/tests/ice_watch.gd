@@ -1,0 +1,122 @@
+extends SceneTree
+## Market -> ground conditions -> pack -> supply carried into the next watch.
+## Uses only the memory profile. No wallet session or quote provider.
+const Land := preload("res://outpost/expansion.gd")
+const Winter := preload("res://outpost/winter_watch.gd")
+const Profile := preload("res://outpost/profile.gd")
+const Cycle := preload("res://world/island_cycle.gd")
+const Round := preload("res://raids/night/round.gd")
+const Deeds := preload("res://tests/deeds.gd")
+const Island := preload("res://outpost/island.tscn")
+var failures:=0
+
+func _initialize() -> void:
+	OS.set_environment("BEARRICADE_NO_SAVE","1")
+	run.call_deferred()
+
+func check(ok:bool, label:String) -> void:
+	print(("PASS " if ok else "FAIL ")+label)
+	failures+=int(not ok)
+
+func count_waves(base:Dictionary,kind:String) -> int:
+	var plan:=base.duplicate(true)
+	var preview:=Cycle.Ice.plan(plan,kind)
+	Cycle.equip(plan,{},kind)
+	var raid:=Round.new()
+	raid.configure(plan,6)
+	var count:=0
+	for size in raid._sizes: count+=size
+	return count if count==plan.expected and count==preview.count else -1
+
+func run() -> void:
+	var land:=Land.new()
+	var winter:=Winter.new()
+	var first:=Cycle.build(land,winter)
+	var totals:={}
+	for kind in ["offline","calm","frost","red","storm","thaw"]:
+		totals[kind]=count_waves(first,kind)
+	check(totals=={"offline":18,"calm":18,"frost":19,"red":21,"storm":23,"thaw":16},"Crossing packs "+str(totals))
+	check(first.wave_sizes==[3,4,3,4,4],"Previewing weather never mutates the next run")
+	var almost_full:={"wave_sizes":[7,6,6],"pressure":1,"salt":true}
+	var capped:=Cycle.Ice.plan(almost_full,"storm")
+	check(capped.count==22 and capped.blocked==2,"Salt can only block bears that could have crossed")
+	almost_full.wave_sizes=[7,7,7]
+	check(Cycle.Ice.plan(almost_full,"storm").blocked==0,"Full groups leave the reserve alone")
+	check(Cycle.Ice.plan({"wave_sizes":[1,2]},"thaw").count==3,"A thaw cannot increase a small group")
+	var orders:=["river","ridge","harbour","pass","pine","cove","flats","wharf"]
+	check(land.restore(Deeds.profile(orders.slice(0,2))),"Set up the two starting territories")
+	winter.state.night=3
+	var job:=Cycle.build(land,winter)
+	Cycle.equip(job,{},"red")
+	var result:=Round.new()
+	result.configure(job,6)
+	result.objective_done=true
+	result._end(true,"")
+	check(job.get("relief","")=="harbour" and land.record_winter(winter,job,result,0)==OK,"A supply boat returned with the roads open")
+	winter=Winter.new()
+	check(winter.state.get("salt",false) and winter.state.night==4,"SOLdium survives a profile reload")
+	check(Deeds.confirm(land,"harbour")==OK,"The wallet confirms the harbour before the next defense")
+	var post:=Cycle.build(land,winter)
+	var neutral:=count_waves(post,"offline")
+	check(count_waves(post,"red")==neutral+1 and count_waves(post,"frost")==neutral,"A reserve keeps two red-night bears off the ice")
+	check(count_waves(post,"thaw")==neutral-2 and winter.state.salt,"A thaw won't drain reserves in the yard")
+	Cycle.equip(post,{},"red")
+	result.configure(post,6)
+	result._end(true,"")
+	check(post.salt_used==2 and land.record_winter(winter,post,result,0)==OK and not Winter.new().state.salt,"A frozen defense spends the reserve once")
+	check(land.record_winter(winter,post,result,0)!=OK,"Retrying the same dawn cannot double spend")
+	var matrix:=0
+	land.restore(Deeds.profile(orders))
+	for year in [1,2,6,8]:
+		winter.state.season=year
+		for n in range(1,15):
+			winter.state.night=n
+			var spec:=Cycle.build(land,winter)
+			for mode in ["frost","red","storm","thaw","offline"]:
+				if count_waves(spec,mode)>0: matrix+=1
+	check(matrix==280,"All 280 seasonal forecasts match their playable groups")
+	await interference()
+	quit(1 if failures else 0)
+
+func interference() -> void:
+	Profile.data().clear()
+	var app:=Island.instantiate()
+	root.add_child(app)
+	while app._menu.page=="loading": await process_frame
+	var game=app._village
+	game._expansion.quote={"price":47,"high":50,"low":46,"at":int(Time.get_unix_time_from_system())}
+	app._watch("play")
+	var prep=game.preparation
+	var forecast:=int(prep._outlook.count)
+	prep.remaining=.002
+	for frame in 138: await physics_frame
+	var night=game._night
+	check(night._spec.expected==forecast and night.round._weather=="red","Bell locks the exact displayed forecast")
+	game._expansion.quote={"price":50,"high":50,"low":46,"at":int(Time.get_unix_time_from_system())}
+	prep.poll(.6)
+	check(night.round._weather=="red" and "Next watch" in game._hud._change.text,"A mid-fight recovery does not rewrite the attack")
+	for frame in 240:
+		if night.pack.alive()>0: break
+		await physics_frame
+	var raider
+	for bear in night.pack.bears:
+		if bear.hp>0 and bear.ice_run: raider=bear
+	check(raider!=null,"A freeze opens a real shortcut onto the convoy path")
+	if raider:
+		var actor=night.convoy.runner
+		raider.global_position=actor.global_position+Vector3(0,0,-1.85)
+		night.repair_held=true
+		night.danger.update(night,1.0/60.0)
+		night._show()
+		check(night.convoy.endangered and not night.repair_held and game._hud._condition.text=="Protect Mara","The runner takes cover, the task stops and one prompt identifies the threat")
+		for frame in 11: actor.advance_pull(1.0/60.0,0,0,0)
+		check(actor.alarm.bend>.15 and actor.alarm.focus>.4,"The hauling rig leans and tracks the runner")
+		night.round.sled_health=18
+		night._show()
+		check("Protect Mara" in game._hud._condition.text and "Sled 18%" in game._hud._condition.text and game._hud._condition.get_theme_color("font_color")==game._hud.THREAT,"A wounded sled remains visible during an interruption")
+		raider.reset()
+		night.danger.update(night,1.0/60.0)
+		night._show()
+		check(not night.convoy.endangered and not actor.alarm.close and "Mara" in game._hud._condition.text,"The next task returns once the threat is gone")
+	app.queue_free()
+	await process_frame
