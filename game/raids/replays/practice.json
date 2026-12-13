@@ -1,0 +1,11 @@
+{
+  "id": "winter_night_training",
+  "mode": "training",
+  "label": "Training night",
+  "mission": "winter_night",
+  "encounter": "gate_and_river",
+  "fronts": "both",
+  "wave_sizes": [6, 6, 6, 6, 6],
+  "old_red": true,
+  "seed": 17
+}
