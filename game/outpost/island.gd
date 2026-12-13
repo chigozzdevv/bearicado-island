@@ -5,6 +5,8 @@ const Profile := preload("res://outpost/profile.gd")
 const VILLAGE := "res://outpost/outpost.tscn"
 
 var _menu: Menu
+var _brief := preload("res://ui/mission_scroll.gd").new()
+var briefings := DisplayServer.get_name() != "headless"
 var _village: Node3D
 var _pending_raid: Dictionary = {}
 var _poll := 0.0
@@ -18,6 +20,12 @@ func _ready() -> void:
 	Profile.apply_audio()
 	_menu = Menu.new()
 	add_child(_menu)
+	var page := CanvasLayer.new()
+	page.layer = 32
+	add_child(page)
+	page.add_child(_brief)
+	_brief.accepted.connect(_enter)
+	_brief.closed.connect(_leave)
 	_menu.page_changed.connect(_framing)
 	_menu.start_requested.connect(_start)
 	_menu.patrol_requested.connect(_start_patrol)
@@ -139,7 +147,7 @@ func _pan_camera() -> void:
 
 
 func _process(delta: float) -> void:
-	if _booting or not is_instance_valid(_village): return
+	if _booting or not is_instance_valid(_village) or _brief.visible: return
 	if not _village.arrival.is_empty():
 		var kind: String = _village.arrival
 		_village.arrival = ""
@@ -166,6 +174,17 @@ func _start() -> void:
 	if _booting or not is_instance_valid(_village):
 		return
 	_menu.hide()
+	if briefings and _brief.present(_village.current_raid()):
+		_village.set_map_open(true)
+		_village.show()
+		_village._player.hide()
+		_overlook.make_current()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	_enter()
+
+
+func _enter() -> void:
 	_village.show()
 	_village._player.show()
 	_village._player.view_camera().make_current()
