@@ -18,6 +18,10 @@ const TIMBER_NORMAL = preload("res://assets/textures/timber-normal.jpg")
 const WINTER_SKY = preload("res://assets/textures/winter-sky.hdr")
 const BLUE_HOUR = preload("res://assets/materials/blue_hour.gdshader")
 const MobileScenery = preload("res://outpost/mobile_scenery.gd")
+const Graphics := preload("res://outpost/graphics.gd")
+var _graphics := Graphics.new()
+var _mode := -1
+var _chimneys: Array[CPUParticles3D] = []
 var _mobile := OS.has_feature("mobile")
 var _phone_scenery := MobileScenery.new()
 var _night_watch := false
@@ -63,17 +67,43 @@ func _ready() -> void:
 	_play_wind()
 	if _mobile:
 		MobileScenery.batch(self,_flames)
-		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
-		var size := DisplayServer.window_get_size()
-		get_viewport().scaling_3d_scale = clampf(1140.0 / maxf(1.0, maxi(size.x,size.y)),0.55,1.0)
+	apply_graphics()
+	get_viewport().size_changed.connect(_graphics.resize)
+
+
+func apply_graphics() -> void:
+	var mode := Graphics.selected(_mobile)
+	if _mode == mode: return
+	_mode = mode
+	_graphics.apply(get_viewport(),_mobile,mode)
+	var snow := get_node("Snowfall") as CPUParticles3D
+	snow.amount = [58,104,160][mode] if _mobile else [96,242,510][mode]
+	snow.fixed_fps = [20,30,0][mode]
+	for smoke in _chimneys:
+		smoke.amount = [6,12,16][mode] if _mobile else [10,20,34][mode]
+		smoke.fixed_fps = [12,20,0][mode]
+	_drift.multimesh.visible_instance_count = 5 if mode==0 else -1
+	_nearest_tick = 0.0
+	_apply_detail()
+
+
+func _apply_detail() -> void:
+	var sun := get_node("LowWinterSun") as DirectionalLight3D
+	sun.shadow_enabled = _mode > 0 and not (_mobile and _night_watch)
+	sun.directional_shadow_max_distance = (18.0 if _mode==1 else 27.0) if _mobile else (36.0 if _mode==1 else 70.0)
+	if _mobile:
+		_phone_scenery.set_detail(_mode==0,_night_watch,get_node("Terrain/Sea"),get_node("WinterDusk").environment)
+	elif _mode==2:
+		for lamp in _lamps: lamp.visible = true
 
 
 func _process(delta: float) -> void:
+	_graphics.sample(delta)
 	_embers_time += delta
 	if _drift.visible:
 		var camera := get_viewport().get_camera_3d()
 		if camera: _drift.follow(camera.global_position)
-	if _mobile:
+	if _mobile or _mode != 2:
 		_nearest_tick -= delta
 		if _nearest_tick <= 0.0:
 			_nearest_tick = 0.35
@@ -82,6 +112,7 @@ func _process(delta: float) -> void:
 		if _lamp_tick > 0.0: return
 		_lamp_tick = 0.10
 	for index in _lamps.size():
+		if not _lamps[index].visible: continue
 		var phase := _embers_time * 2.4 + index * 2.1
 		_lamps[index].light_energy = (1.82 if _night_watch else 0.96) + sin(phase) * 0.07 + sin(phase * 5.2) * 0.03
 		_flames[index].scale = Vector3(0.124, 0.197 + sin(phase * 3.5) * 0.017, 0.119)
@@ -96,7 +127,7 @@ func _update_nearest_lights() -> void:
 		return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
 	for index in nearby.size():
 		var lamp: OmniLight3D = nearby[index]
-		lamp.visible = index < 3 and lamp.global_position.distance_squared_to(eye) < 25.0*25.0
+		lamp.visible = index < _mode + 1 and lamp.global_position.distance_squared_to(eye) < (196.0 if _mode==0 else 625.0)
 
 
 func _palette() -> void:
@@ -211,7 +242,6 @@ func set_night_watch(enabled: bool) -> void:
 	var environment: Environment = get_node("WinterDusk").environment
 	var sun := get_node("LowWinterSun") as DirectionalLight3D
 	var bounce := get_node("SnowBounce") as DirectionalLight3D
-	sun.shadow_enabled = not (enabled and _mobile)
 	bounce.light_energy = 0.094 if enabled else 0.125
 	environment.background_energy_multiplier = 0.52 if enabled else 1.0
 	for lamp in _lamps:
@@ -220,12 +250,12 @@ func set_night_watch(enabled: bool) -> void:
 		lamp.light_energy = 1.82 if enabled else 0.96
 	_nearest_tick = 0.0
 	if not enabled:
-		if _mobile: _phone_scenery.set_watch(false,get_node("Terrain/Sea"),environment)
+		_apply_detail()
 		set_evening(false)
 		return
 	set_story_weather("")
 	environment.sky.sky_material = _twilight
-	if _mobile: _phone_scenery.set_watch(true,get_node("Terrain/Sea"),environment)
+	_apply_detail()
 	environment.ambient_light_color = Color("#94a9c9")
 	environment.ambient_light_energy = 0.27
 	environment.fog_light_color = Color("#313e51")
@@ -930,6 +960,7 @@ func track_footstep(position: Vector3, yaw: float) -> void:
 
 func _chimney_smoke(lodge: Node3D, at: Vector3) -> void:
 	var exhaust := CPUParticles3D.new()
+	_chimneys.append(exhaust)
 	exhaust.name = "ChimneySmoke"
 	exhaust.position = at
 	exhaust.amount = 16 if _mobile else 34

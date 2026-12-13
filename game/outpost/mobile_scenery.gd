@@ -18,15 +18,16 @@ func register_spruce(instances: MultiMesh, variant: int) -> void:
 	_forest.append({"instances":instances, "day":instances.mesh, "night":_crown_meshes[variant]})
 
 
-func set_watch(enabled: bool, sea: MeshInstance3D, environment: Environment) -> void:
+func set_detail(compact: bool, night: bool, sea: MeshInstance3D, environment: Environment) -> void:
 	for stand in _forest:
-		stand.instances.mesh = stand.night if enabled else stand.day
-	if not enabled:
+		stand.instances.mesh = stand.night if compact or night else stand.day
+	if not _day_sea:
+		_day_sea = sea.mesh
+		_day_surface = sea.material_override
+	if not compact and not night:
 		sea.mesh = _day_sea
 		sea.material_override = _day_surface
 		return
-	_day_sea = sea.mesh
-	_day_surface = sea.material_override
 	if not _night_sky:
 		_night_sky = PanoramaSkyMaterial.new()
 		_night_sky.panorama = load("res://assets/textures/watch-sky.jpg")
@@ -39,7 +40,7 @@ func set_watch(enabled: bool, sea: MeshInstance3D, environment: Environment) -> 
 		_sea_surface.albedo_color = Color("#516a78")
 		_sea_surface.roughness = 1.0
 		_sea_surface.metallic_specular = 0.0
-	environment.sky.sky_material = _night_sky
+	if night: environment.sky.sky_material = _night_sky
 	sea.mesh = _night_sea
 	sea.material_override = _sea_surface
 

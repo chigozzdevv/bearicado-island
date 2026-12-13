@@ -236,6 +236,7 @@ func _leave() -> void:
 func _apply_preferences() -> void:
 	if is_instance_valid(_village):
 		_village.call("apply_preferences", Profile.sensitivity(), Profile.finish())
+		_village.get_node("Winter").apply_graphics()
 
 
 func _activate_event() -> void:

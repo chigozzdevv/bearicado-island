@@ -18,6 +18,7 @@ var _veil := ShaderMaterial.new()
 var _ticker: Label
 var _loading_label: Label
 const Profile := preload("res://outpost/profile.gd")
+const Graphics := preload("res://outpost/graphics.gd")
 const Campaign := preload("res://story/campaign.gd")
 const VillageMap := preload("res://ui/menu/village_map.gd")
 const Showcase := preload("res://ui/menu/showcase.gd")
@@ -449,8 +450,41 @@ func _shop_row(title: String, action: String, tint: Color, callback: Callable) -
 	return button
 
 
+func _graphics() -> void:
+	_column.add_child(_label("Graphics",19))
+	var row := HBoxContainer.new()
+	row.name = "Graphics"
+	row.add_theme_constant_override("separation",6)
+	_column.add_child(row)
+	var group := ButtonGroup.new()
+	for i in Graphics.MODES.size():
+		var title: String = Graphics.MODES[i]
+		var option := _button(title,_set_graphics.bind(i),false)
+		option.text = title
+		option.button_group = group
+		option.toggle_mode = true
+		option.button_pressed = Graphics.selected()==i
+		option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		option.custom_minimum_size.y = 48
+		option.add_theme_stylebox_override("pressed",_box(GOLD))
+		option.add_theme_stylebox_override("hover_pressed",_box(GOLD))
+		option.add_theme_color_override("font_pressed_color",INK)
+		option.add_theme_color_override("font_hover_pressed_color",INK)
+		option.add_theme_font_override("font",_body_font)
+		option.add_theme_font_size_override("font_size",18)
+		row.add_child(option)
+
+
+func _set_graphics(mode: int) -> void:
+	if mode == Graphics.selected(): return
+	Profile.data().set_value("graphics","mode",mode)
+	Profile.persist()
+	preferences_changed.emit()
+
+
 func _settings() -> void:
 	_heading("Settings")
+	_graphics()
 	_slider("Look sensitivity", "controls", "sensitivity", 0.4, 2.0, Profile.sensitivity(), 0.05)
 	_slider("Master volume", "audio", "volume", 0.0, 1.0, Profile.volume(), 0.05)
 	_gap(4)

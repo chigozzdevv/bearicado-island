@@ -119,8 +119,10 @@ func tick_pose(delta:float, viewer:Vector3, visible_here:bool, nearby:bool) -> v
 	_elapsed+=delta
 	var distance:=global_position.distance_squared_to(viewer)
 	var detailed := visible_here and (nearby or distance < 92.0)
-	_tufts.visible=detailed and not OS.has_feature("mobile")
+	var detail: int = get_viewport().get_meta(&"graphics_mode",2)
+	_tufts.visible=detailed and detail==2 and not OS.has_feature("mobile")
 	var frame := 1.0 / 60.0 if detailed and not OS.has_feature("mobile") else (1.0 / 30.0 if visible_here else 0.16)
+	if visible_here and not detailed and detail==0: frame = 0.05
 	if _elapsed<frame:return
 	_animate(_elapsed)
 	_frost.advance(self,visible_here,distance)

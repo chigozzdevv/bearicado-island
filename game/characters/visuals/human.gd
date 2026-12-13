@@ -262,7 +262,20 @@ func _ground_stride(hip: float, sway: float, stride: float, stance: float, run: 
 		hip = minf(limit,hip) - margin*margin/.048
 	return hip
 
+var _pose_time := 0.0
+
 func _process(delta: float) -> void:
+	if role != "defender" and get_viewport().get_meta(&"graphics_mode",2) < 2:
+		if not is_visible_in_tree(): return
+		var camera := get_viewport().get_camera_3d()
+		if camera:
+			_pose_time += delta
+			var far := camera.global_position.distance_squared_to(global_position) > 144.0
+			var behind := camera.is_position_behind(global_position + Vector3.UP)
+			var period := 0.125 if behind else (0.05 if far else 0.0)
+			if _pose_time < period: return
+			delta = _pose_time
+			_pose_time = 0.0
 	_clock += delta
 	alarm.step(self,delta)
 	_duty.advance(_pose,_weight,delta)
