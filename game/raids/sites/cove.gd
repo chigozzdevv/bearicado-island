@@ -55,7 +55,9 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 		var prev := work
 		var done := progress(delta,using,2.65,0.17)
 		_haul(selected,smoothstep(0.0,1.0,work))
-		if prev<0.32 and work>=0.32: cue.call("ice",objective,-11,1.18)
+		if prev<0.32 and work>=0.32:
+			cue.call("ice",objective,-8,1.18)
+			startled.emit(objective,3.8)
 		if done:
 			sling(_baskets[selected],0.65)
 			_shelf = CELLAR+Vector3(0.37,1.15,0) if stage==0 else CELLAR+Vector3(0.34,0.91,-0.85)

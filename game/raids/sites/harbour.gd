@@ -39,6 +39,7 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 				port.ring_bell()
 				cue.call("shutter",Fleet.BEACON+Vector3.UP,-7.0)
 				cue.call("ferry_horn",Fleet.BERTH,-8.0)
+				startled.emit(Fleet.BEACON,6.0)
 				defend(Fleet.BEACON,"beacon")
 				# The straight bearing from the lens port runs through the tower.
 				step(Fleet.BEACON+Vector3(-1.82,0,-1.24),"Guard the beacon")
@@ -56,6 +57,9 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 			if at.distance_to(JETTY)<1.48 or at.z>25.3:
 				port.set_stage("moor")
 				cue.call("line_ashore",Fleet.MOOR,-6.0)
+				port.ring_bell()
+				cue.call("ferry_horn",Fleet.MOOR,-6.0,0.88)
+				startled.emit(JETTY,5.15)
 				step(Fleet.MOOR,"Tie the bow line","tie the line")
 		3:
 			if progress(delta,using,1.52):

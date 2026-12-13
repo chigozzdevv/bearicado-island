@@ -103,7 +103,7 @@ func run():
 		menu.update_event(game.live_event())
 		if not press("Continue"): return await finish()
 	check(game._winter_watch.state.night==3 and game._winter_watch.state.held==2 and game.preparation.active,"Both routes feed one continuing winter")
-	check(total >= 340.0, "Complete route spans more than five and a half minutes of encounters")
+	check(total >= 300.0, "Six encounters span at least five minutes after shorter regroup windows")
 	if "--winter" in OS.get_cmdline_user_args():
 		await play_winter()
 	print("SIMULATED PLAY SECONDS ", total)
@@ -117,8 +117,11 @@ func play_winter() -> void:
 			return
 		await gather("timber",Vector3(-5.70,0,5.4))
 		await gather("stock",Vector3(4.55,0,-0.25))
-		await gather("bell",Vector3(7.1,0,3.45))
-		for i in 120: await physics_frame
+		if not game.preparation.delivery.trail_site.is_empty():
+			await hike(game.preparation.delivery.trail_site)
+		else:
+			await gather("bell",Vector3(7.1,0,3.45))
+			for i in 120: await physics_frame
 		if game.preparation.active:
 			check(false, "Bell starts watch")
 			return
@@ -172,6 +175,31 @@ func gather(key: String, goal: Vector3) -> void:
 	hero.touch_input = Vector2.ZERO
 	check(game.preparation.stores.has(key) or (key=="bell" and game._passage>0),"Reached "+key+" at "+str(hero.position))
 
+func hike(id: String) -> void:
+	var previous: Vector3 = game._player.position
+	var longest := 0.0
+	var hiked := 0.0
+	var steps := 0
+	for i in 2000:
+		await physics_frame
+		var at: Vector3 = game._player.position
+		longest=maxf(longest,at.distance_to(previous))
+		hiked += at.distance_to(previous)
+		previous = at
+		if not game.preparation.active: break
+		var guide: Vector2 = game._hud._radar.goal
+		var move: Vector3 = game._player._head.global_basis.inverse()*(Vector3(guide.x,0,guide.y)-at)
+		game._player.touch_input=Vector2(move.x,move.z).limit_length()
+		if steps!=game.preparation.delivery._leg or i%600==599:
+			print("WALK ",id," ",at," to ",guide," at ",i)
+			steps=game.preparation.delivery._leg
+	game._player.touch_input=Vector2.ZERO
+	check(game._night.on_foot and not game.preparation.active and longest<0.24 and hiked>11.0,
+		"Walked %.1fm to %s without a camera cut or a jump" % [hiked,id])
+	if game.preparation.active:
+		game.preparation.remaining=0.001
+		for frame in 114: await physics_frame
+
 func site_goal(field,feet:Vector3) -> Vector3:
 	var point: Vector3 = field.objective
 	match field.task:
@@ -205,6 +233,12 @@ func play(night):
 	var stages := []
 	var holds := []
 	var tapped_stage := -1
+	var clear_path := true
+	var escort: PhysicsShapeQueryParameters3D
+	if night.journey == "guide":
+		escort = PhysicsShapeQueryParameters3D.new()
+		escort.collision_mask = 1
+		escort.shape = field.tova.get_node("VillagerBody").get_child(0).shape
 	var interact := InputEventKey.new()
 	interact.physical_keycode = KEY_E
 	for i in (9600 if night.pack.worksite else 18000):
@@ -213,6 +247,10 @@ func play(night):
 			stages.append(field.stage)
 			if night.pack.worksite: print("STAGE ",district," ",field.stage," ",i/60.0," ",hero.position," ",field.instruction)
 		if game.session_finished(): break
+		if escort and i % 6 == 0:
+			escort.transform.origin = field.tova.global_position + Vector3.UP*0.92
+			if not game.get_world_3d().direct_space_state.intersect_shape(escort,1).is_empty():
+				clear_path = false
 		if night.braces.active:
 			var site: String = state.opening_side()
 			if not night.braces._fitted.is_empty(): site = "river" if site == "gate" else "gate"
@@ -308,6 +346,14 @@ func play(night):
 			"%s completed for %d timber" % [district,state.landing_yield])
 	if night.journey == "gate":
 		check(night.braces.left == 0 and night.braces._fitted.size() == int(night._spec.cargo / 6), "Every delivered bundle fitted on the walk between posts")
+		check(state._crew_members.gate.front() == "Iven" and state._crew_members.river.front() == "Mara", "Both rescues return to lead their posts")
+	if night.journey == "lamps":
+		check(field.found and field.objective==field.tova.position and state._work_step==3, "All three signals lead to the missing patrol")
+	if night.journey == "winch":
+		check(field.cargo.ashore and field.cargo.iven.global_position.x < 13.4, "The rescue completes on the bank")
+	if night.journey == "guide":
+		check(clear_path, "Tova clears the trees, signal fires and moving gate")
+		check(field.tova.position.z < 8.5 and field._opening == 1.0, "Tova makes it through the gate before the trail clears")
 	total += state.elapsed
 	check(max_bear_height < 1.2, "Pack stays on the terrain")
 	if state.held and night._spec.has("expected"):

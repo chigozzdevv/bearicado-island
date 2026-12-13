@@ -3,9 +3,10 @@ extends Node3D
 const SignalFire := preload("res://raids/trail/signals.gd")
 const Rescue := preload("res://raids/trail/rescue.gd")
 const Human := preload("res://characters/visuals/crew.gd")
+const Villagers := preload("res://outpost/villagers.gd")
 const ESCORT_RANGE := 6.3
 const LIGHTS := [Vector3(-15,0.05,16), Vector3(-17,0.05,24), Vector3(-5.5,0.05,23.9)]
-const PATH := [Vector3(-16,0.04,21),Vector3(-18,0.04,17),Vector3(-18,0.04,13.5),Vector3(-10,0.04,13),Vector3(-2,0.04,13),Vector3(0,0.04,11.6)]
+const PATH := [Vector3(-16,0.04,21),Vector3(-18,0.04,17),Vector3(-17.35,0.04,14.1),Vector3(-10,0.04,13),Vector3(-2,0.04,13),Vector3(0,0.04,11.6)]
 const PILES := [Vector3(3.45,0.05,13.4),Vector3(-11.3,0.05,14.1)]
 var stocked := false
 var loaded := false
@@ -16,13 +17,19 @@ var task: String
 var stage := 0
 var cargo: Rescue
 var tova: Node3D
+var found := false
+var _past_birches := false
 var lamps: Array[SignalFire] = []
 var work := 0.0
 var objective := Vector3.ZERO
 var instruction := ""
 var _tend := 0.0
 var _elapsed := 0.0
-var _moving := 0.0
+var _rising := 0.0
+var _gate: Node3D
+var _closed: Transform3D
+var _opening := 0.0
+var _shelter := Vector3(0.82,0.012,8.35)
 var _surface: ShaderMaterial
 var _cue: Callable
 var _previous := 0
@@ -46,16 +53,16 @@ func configure(key: String, winter, cue: Callable) -> void:
 		for at: Vector3 in LIGHTS:
 			_brazier(winter, at, task == "guide")
 		if task == "guide":
-			tova = Human.new()
-			tova.role = "traps"
-			tova.identity = "Tova"
-			add_child(tova)
-			tova.position = Vector3(-11.65,0.05,22.4)
-			tova.set_pose("injured")
-			tova.rotation.y = -0.16
-			objective = tova.position
-		else:
-			objective = LIGHTS.front()
+			_gate = winter.get_node("GateFront")
+			_closed = _gate.transform
+		tova = Human.new()
+		tova.role = "traps"
+		tova.identity = "Tova"
+		add_child(tova)
+		tova.position = Vector3(-11.65,0.05,22.4)
+		tova.set_pose("injured")
+		tova.rotation.y = -0.16
+		objective = tova.position if task == "guide" else LIGHTS.front()
 	elif task == "last":
 		_brazier(winter, FIRE, true)
 		objective = PILES[0]
@@ -70,6 +77,10 @@ func configure(key: String, winter, cue: Callable) -> void:
 				winter._box(rack,Vector3(0,0.48,0.55*side),Vector3(0.12,0.97,0.11),"dark")
 			winter._box(rack,Vector3(0,0.96,0),Vector3(1.05,0.06,0.29),"snow")
 			winter._solid(rack,Vector3.UP*0.43,Vector3(1.05,0.86,0.96))
+
+func _exit_tree() -> void:
+	if is_instance_valid(_gate):
+		_gate.transform = _closed
 
 func _brazier(winter, at: Vector3, lit: bool) -> void:
 	var lamp := SignalFire.new()
@@ -149,7 +160,8 @@ func advance(delta: float, state, player, holding: bool) -> void:
 					_cue.call("gate", Rescue.WINCH + Vector3.UP, -18)
 				if cargo.ratio >= 1.0:
 					stage = 2
-					state.objective_done = true
+			if stage == 2:
+				state.objective_done = cargo.ashore
 		"lamps":
 			if stage < LIGHTS.size():
 				if _charge(delta, use, 1.4 if stocked else 2.4):
@@ -157,27 +169,37 @@ func advance(delta: float, state, player, holding: bool) -> void:
 					if stage < LIGHTS.size():
 						objective = LIGHTS[stage]
 					else:
-						state.objective_done = true
+						objective = tova.position
+						_cue.call("hurt",objective+Vector3.UP,-10)
+			else:
+				if not found and feet.distance_to(tova.position)<2.1: found = true
+				# Round the birches on the open side, clear of the boulder.
+				_past_birches = _past_birches or found or feet.x < -9.4 or (feet.x < -8.3 and (feet.z>24.4 or feet.z<22.1))
+				objective = tova.position if _past_birches else Vector3(-9.78,0.05,24.9)
+				# Keep her exposed until the last group has been driven off.
+				state.objective_done = found and state.wave_number==state.wave_count and state.bears_left==0
 		"guide":
 			objective = tova.position
 			if stage == 0:
 				if _charge(delta, use, 1.8):
 					tova.set_pose("limp")
+					_rising = 0.5
 			elif stage <= PATH.size():
 				var target: Vector3 = PATH[stage-1]
-				var offset: Vector3 = target - tova.position
 				var separated := feet.distance_to(tova.position) > ESCORT_RANGE
-				_moving = move_toward(_moving, 0.0 if separated or endangered else 0.76, delta * 1.7)
-				var pace := _moving * (0.9 + 0.10*sin(_elapsed*5))
-				tova.set_motion(pace)
-				tova.rotation.y = lerp_angle(tova.rotation.y, atan2(-offset.x,-offset.z), 1-exp(-delta*5))
-				tova.position = tova.position.move_toward(target, pace*delta)
-				if tova.position.distance_to(target)<0.05:
+				_rising = maxf(0.0,_rising-delta)
+				var pace := 0.0 if separated or endangered or _rising > 0 else 0.69 + 0.08*sin(_elapsed*5)
+				if Villagers.walk(tova, target, pace, delta, "limp"):
 					stage += 1
 					if stage > PATH.size():
-						state.objective_done = true
-						tova.set_motion(0)
-						tova.set_pose("brace")
+						if feet.x > 0: _shelter.x *= -1
+						_cue.call("gate", _gate.global_position, -9)
+			elif not state.objective_done:
+				_open_gate(delta)
+				state.objective_done = Villagers.walk(tova, _shelter, 0.86 if _opening > 0.65 else 0.0, delta, "limp")
+				if state.objective_done: tova.set_pose("injured")
+			else:
+				Villagers.face(tova, PATH.back(), delta)
 		"last":
 			var lamp := lamps[0]
 			lamp.fuel = maxf(0.0, lamp.fuel - delta * (0.023 if stocked else 0.030))
@@ -192,6 +214,13 @@ func advance(delta: float, state, player, holding: bool) -> void:
 					objective = FIRE
 				loaded = not loaded
 
+func _open_gate(delta: float) -> void:
+	if _opening >= 1.0: return
+	_opening = minf(1.0, _opening + delta*0.82)
+	var hinge := Vector3.LEFT*1.865
+	var turn := Basis(Vector3.UP, PI*0.5*smoothstep(0.0,1.0,_opening))
+	_gate.transform = _closed * Transform3D(turn, hinge - turn*hinge)
+
 func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 	# Read the new stage after the interaction so the old prompt cannot linger.
 	var action := ""
@@ -204,12 +233,13 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 				action = "release Iven’s line" if stage == 0 else "pull Iven ashore"
 				detail = "   ·   %ds" % ceili(_time_left())
 			else:
-				instruction = "Clear the bank"
+				instruction = "Clear the bank" if cargo.ashore else "Protect Iven"
 		"lamps":
 			if stage < LIGHTS.size():
 				action = "light the last signal fire" if stage == LIGHTS.size()-1 else "light the signal fire"
 			else:
-				instruction = "Clear the ridge"
+				escort = true
+				instruction = "Keep Tova safe" if found else "Find Tova"
 		"guide":
 			if stage == 0:
 				action = "help Tova up"
@@ -218,7 +248,7 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 				reached = feet.distance_to(objective) <= ESCORT_RANGE
 				instruction = "Escort Tova to the gate" if reached else "Return to Tova"
 			else:
-				instruction = "Clear the trail"
+				instruction = "Clear the trail" if tova.position.z < 9.5 else "Protect Tova"
 		"last":
 			if _waiting_to_refuel():
 				instruction = "Hold the ridge"
@@ -237,4 +267,3 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 		if not action.is_empty(): instruction = action.left(1).to_upper() + action.substr(1)
 	instruction += detail
 	hud._condition.text = instruction
-

@@ -223,8 +223,7 @@ func begin() -> void:
 			var goal: Vector3 = field.objective - _player.global_position
 			_player.set_view(atan2(-goal.x,-goal.z), -0.08)
 	if not district.is_empty():
-		_winter.set_evening(true)
-		_winter.set_story_weather("river" if district in ["harbour","river","cove","wharf"] else "signal")
+		_winter.set_route_light(district)
 		_winter.get_node("Snowfall").position = entry_point()+Vector3.UP*7.0
 		stage_district()
 		if field is Site: field.supply(_spec)
@@ -374,7 +373,11 @@ func advance(delta: float) -> void:
 			# A burst of heat buys breathing room. Old Red stands his ground.
 			pack.scatter(field.FIRE,6.8)
 			round.player_health=mini(100,round.player_health+10)
-		if district: round.work_changed(field.stage,round.objective_done)
+		if journey=="lamps" and field.stage>stage:
+			var lit: Vector3 = field.LIGHTS[stage]
+			pack.scatter(lit,5.6)
+			_cue("aurora",lit,-11.0,0.87)
+		if district or journey=="lamps": round.work_changed(field.stage,round.objective_done)
 		if operating and stage == field.stage:
 			var followed: Vector3 = field.hand_position(_player.global_position)
 			if followed.is_finite(): _player.reach.point = followed
@@ -681,6 +684,7 @@ func _indicator(look: Vector3) -> void:
 
 func _impact(post: String, damage: int) -> void:
 	if post == "sled":
+		braces.sled_hit(convoy,round.sled_health)
 		convoy.hit(round.sled_health)
 		_cue("gate", convoy.sled.position, -4)
 		return

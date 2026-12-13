@@ -41,7 +41,7 @@ func update(night,_delta:float) -> void:
 		_actor=field.cargo.iven
 		_name="Iven"
 		protects=_actor.global_position
-	elif night.journey=="guide" and not night.round.objective_done:
+	elif (night.journey=="guide" or (night.journey=="lamps" and field.stage==field.LIGHTS.size())) and not night.round.objective_done:
 		_actor=field.tova
 		_name="Tova"
 		protects=_actor.global_position

@@ -8,6 +8,7 @@ func enter(keys: Array, season: int) -> void:
 	check(game._expansion.restore(Deeds.profile(keys)),"Loaded previous season")
 	winter.state.season=season
 	winter.state.night=4
+	winter.state.closed = ["river"] if season==2 else []
 	game._expansion.quote={"price":46,"high":51,"low":45,"at":int(Time.get_unix_time_from_system())}
 	app._watch("play")
 	game.preparation.remaining=0.001

@@ -72,6 +72,7 @@ var _island := false
 var _weather := ""
 var _route := ""
 var _on_site := false
+var _workplace := ""
 var _night_number := 1
 var _daily := false
 var _winter := false
@@ -92,7 +93,7 @@ func work_changed(step: int, finished: bool) -> void:
 	if journey == "crossing":
 		_work_step = maxi(_work_step, step)
 		return
-	if not _on_site: return
+	if not _on_site and journey != "lamps": return
 	if step>_work_step or (finished and not _counterattack):
 		_work_step = maxi(step,_work_step)
 		_noise = 4.0
@@ -105,7 +106,11 @@ func _waiting_for_load() -> bool:
 	# Only the first group starts on a clock. The other four follow
 	# the release, the pack ice, the opening ramp and the safe landing.
 	if journey == "crossing": return wave_number > _work_step + 1
+	if _island and journey=="lamps": return wave_number > _work_step
 	if not _island or not _on_site or objective_done or wave_count<2: return false
+	# Don't send the last group to an empty dock or unopened ice holes.
+	if _workplace=="harbour" and wave_number==wave_count: return _work_step < 4
+	if _workplace=="cove" and wave_number==wave_count: return _work_step < 3
 	# On the pass, the second and third groups operate the forge sequence.
 	if wave_number==wave_count and _work_step<2: return true
 	return wave_number==2 and _work_step==0
@@ -120,6 +125,7 @@ func configure(spec: Dictionary, starting_timber: int) -> void:
 	_weather = str(spec.get("conditions",""))
 	_route = str(spec.get("route_side",""))
 	_on_site = spec.has("relief")
+	_workplace = spec.get("route","")
 	_work_step=0
 	_noise=0
 	_counterattack=false
@@ -252,6 +258,11 @@ func _next_wave() -> void:
 			continue
 		var old_red := _with_old_red and wave_number == wave_count and index == bears_left - 1
 		var grizzly := (hunting and index != 0) or (index + wave_number) % 3 == 0 or (wave_number >= 4 and index % 2 == 1)
+		match _workplace:
+			"cove": grizzly = index % 3 == 2 or (wave_number==wave_count and index==0)
+			"pine": grizzly = index == 0 or index%2 == 0
+			"harbour": grizzly = wave_number >= 3 or index%2 == 1
+			"pass": grizzly = index != 1
 		if _island and not hunting and _route.is_empty():
 			# Fast scouts lead the alternating attacks, heavy bears lead the siege.
 			if _night_number == 7 and index < 2: grizzly = false
@@ -275,6 +286,7 @@ func _next_wave() -> void:
 		elif _noise>0: remaining=1.1
 	elif _island and crossing and wave_number==1:
 		remaining=float({"storm":2.8,"red":3.15,"frost":3.65,"thaw":5.2}.get(_weather,4.1))
+	if _island and journey=="lamps": remaining = 0.85
 	if journey == "crossing" and wave_number > 1:
 		remaining = 1.5
 	bell.emit(lanes)
@@ -378,6 +390,10 @@ func bear_down(kind: String) -> void:
 		phase = "repair"
 		remaining = 4.0 if crossing else QUIET_SECONDS
 		if journey == "crossing": remaining = 2.5
+		if _island and journey=="gate" and health==max_health:
+			remaining = 2.0
+		if _island and journey=="lamps":
+			remaining = 2.5
 		if _on_site:
 			remaining = 1.25 if wave_number == wave_count else (2.6 if objective_done or _noise>0 else 4.0)
 		if _island and _night_number >= 3 and not hunting:
