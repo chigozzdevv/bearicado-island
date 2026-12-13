@@ -43,7 +43,7 @@ var _powered := false
 var _charge := 0.0
 var _blade := Sword.new()
 var _field := preload("res://characters/defender/field_kit.gd").new()
-var _beam := SpotLight3D.new()
+var _beam: Light3D
 var _night_lantern := true
 var _kit := ""
 var _night := false
@@ -106,14 +106,24 @@ func _ready() -> void:
 	_rifle.hide()
 	_arms[1].add_child(_field)
 	_field.hide()
-	_beam.position = Vector3(0.13,-0.13,-0.20)
+	if OS.has_feature("mobile"):
+		var glow := OmniLight3D.new()
+		glow.position = Vector3(0.14,-0.19,-1.23)
+		glow.omni_range = 6.4
+		glow.omni_attenuation = 1.22
+		glow.light_energy = 0.94
+		_beam = glow
+	else:
+		var spot := SpotLight3D.new()
+		spot.position = Vector3(0.13,-0.13,-0.20)
+		spot.light_energy = 1.45
+		spot.spot_range = 14.0
+		spot.spot_angle = 29.0
+		spot.spot_angle_attenuation = 1.7
+		spot.shadow_enabled = true
+		_beam = spot
 	_beam.light_color = Color("#ffe0a6")
-	_beam.light_energy = 1.45
 	_beam.light_cull_mask = 1
-	_beam.spot_range = 14.0
-	_beam.spot_angle = 29.0
-	_beam.spot_angle_attenuation = 1.7
-	_beam.shadow_enabled = not OS.has_feature("mobile")
 	_beam.hide()
 	add_child(_beam)
 	get_viewport().size_changed.connect(_fit_viewport)
@@ -169,8 +179,12 @@ func night_weapon(enabled: bool, rifle: bool, animate_switch: bool) -> void:
 	_grip.visible = true
 	_grip.transform = Transform3D(Basis.from_euler(Vector3(-.11,-.18,1.23)),Vector3(.017,-.047,.067)) if _rifle_selected else _blade.transform
 	_beam.visible = (_night and _night_lantern) or _kit == "lamp"
-	_beam.spot_range = 23.0 if enabled else 14.0
-	_beam.spot_angle = 34.0 if enabled else 29.0
+	if _beam is SpotLight3D:
+		_beam.spot_range = 23.0 if enabled else 14.0
+		_beam.spot_angle = 34.0 if enabled else 29.0
+	elif _beam is OmniLight3D:
+		_beam.omni_range = 9.0 if enabled else 6.4
+		_beam.light_energy = 1.45 if enabled else 0.94
 
 func rifle_discharge() -> void:
 	_rifle_shot = 0.0

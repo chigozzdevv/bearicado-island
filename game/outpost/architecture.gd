@@ -4,6 +4,18 @@ extends RefCounted
 
 const Geometry := preload("res://world/geometry.gd")
 const WINTER_PANORAMA := "res://assets/textures/winter-sky.hdr"
+# The phone mesh stores the finish in its vertices, leaving only the lit
+# windows separate from the rest of each building.
+const PAINT := {
+	"wood": Color("#75513a"), "red_boards": Color("#923c2e"), "blue_boards": Color("#24545c"),
+	"log": Color("#775d48"), "dark": Color("#402a22"), "pale": Color("#ad8e6c"),
+	"stone": Color("#b6b2ab"), "blue_stone": Color("#8e9a9e"), "rock": Color("#7f898c"),
+	"slate": Color("#9b9190"), "iron": Color("#363837"), "cut": Color("#aa8060"),
+	"rime": Color("#bce0ec"), "mortar": Color("#55514b"), "cloth": Color("#bd7540"),
+	"river_cloth": Color("#568695"), "track": Color("#8b9db1"), "snow": Color("#dceaf1"),
+}
+const WOOD := ["wood","red_boards","blue_boards","log","dark","pale"]
+const STONE := ["stone","blue_stone","rock"]
 const LODGE_WIDTH := 8.90
 const LODGE_DEPTH := 5.34
 const LODGE_DOOR := Rect2(-1.02, 0.35, 1.42, 2.12)
@@ -75,11 +87,21 @@ class MeshBatch:
 
 	func quad(key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3,
 			uv_scale := Vector2.ONE, uv_offset := Vector2.ZERO) -> void:
-		var surface: SurfaceTool = surfaces.get(key)
+		var joined := mobile and PAINT.has(key)
+		var slot := "facade" if joined else key
+		var surface: SurfaceTool = surfaces.get(slot)
 		if surface == null:
 			surface = SurfaceTool.new()
 			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-			surfaces[key] = surface
+			surfaces[slot] = surface
+		if joined:
+			var kind := 0.0
+			if key in WOOD: kind = 1.0
+			elif key in STONE: kind = 2.0
+			elif key == "slate": kind = 3.0
+			elif key == "snow": kind = 4.0
+			surface.set_color(PAINT[key])
+			surface.set_uv2(Vector2(kind,clampf(outward.normalized().y,-1.0,1.0)))
 		var vertices := [a, b, c, d]
 		var uv := [uv_offset, uv_offset + Vector2(0.0, uv_scale.y), uv_offset + uv_scale,
 			uv_offset + Vector2(uv_scale.x, 0.0)]
@@ -115,7 +137,7 @@ class MeshBatch:
 		for key in surfaces:
 			var surface: SurfaceTool = surfaces[key]
 			surface.generate_normals()
-			surface.generate_tangents()
+			if key != "facade": surface.generate_tangents()
 			if mobile: surface.index()
 			if not materials.is_empty(): surface.set_material(materials.get(key, materials["wood"]))
 			surface.commit(shape)

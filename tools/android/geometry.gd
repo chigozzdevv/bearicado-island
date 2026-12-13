@@ -1,6 +1,7 @@
 extends SceneTree
 ## Prepare fixed surfaces and joint meshes for the Android package.
 const Geometry := preload("res://world/geometry.gd")
+const Winter := preload("res://outpost/winter.gd")
 const Architecture := preload("res://outpost/architecture.gd")
 const Landscape := preload("res://outpost/landscape.gd")
 const Coast := preload("res://outpost/skerries.gd")
@@ -12,6 +13,7 @@ const Cast := preload("res://characters/visuals/cast.gd")
 const Wardrobe := preload("wardrobe.gd")
 
 func _initialize() -> void:
+	OS.set_environment("BEARRICADE_NO_SAVE","1")
 	build.call_deferred()
 
 
@@ -45,6 +47,12 @@ func build() -> void:
 		"stones": Landscape.shore_stones(64491), "coast": coast.build(true)
 	})
 	coast.free()
+	root.set_meta(Geometry.CACHE,meshes)
+	var island := Winter.new()
+	island._mobile = true
+	root.add_child(island)
+	meshes.shade = island.shade_map()
+	island.free()
 	var bundle := Resource.new()
 	bundle.set_meta("meshes", meshes)
 	var file := OS.get_cmdline_user_args()[0]

@@ -12,7 +12,7 @@ const LOAD := Vector3(-28.05,0.095,6.65)
 const DROP := Vector3(-22.85,0.095,6.65)
 
 static func build(w, site: Node3D, id: String) -> void:
-	var batch := Batch.new(w._materials)
+	var batch := Batch.new(w._materials,w._mobile)
 	match id:
 		"pine": _sawmill(w,site,batch)
 		"cove": _smokehouse(w,site,batch)

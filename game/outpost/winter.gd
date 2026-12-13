@@ -146,33 +146,41 @@ func _palette() -> void:
 	var ice := _shader(preload("res://assets/materials/mobile_ice.gdshader") if _mobile else ICE)
 	ice.set_shader_parameter("snow_scan", SNOW_SCAN)
 	_materials = {
-		"wood": _timber(Color("#75513a")),
-		"red_boards": _timber(Color("#923c2e")),
-		"blue_boards": _timber(Color("#24545c")),
+		"wood": _timber(Architecture.PAINT.wood),
+		"red_boards": _timber(Architecture.PAINT.red_boards),
+		"blue_boards": _timber(Architecture.PAINT.blue_boards),
 		"ocean": _shader(OCEAN),
 		"gold": _material(Color("#f8b871"), 0.5, 1.1),
-		"log": _timber(Color("#775d48")),
-		"dark": _timber(Color("#402a22")),
-		"cut": _material(Color("#aa8060")),
-		"pale": _timber(Color("#ad8e6c")),
-		"iron": _material(Color("#363837"), 0.58),
-		"stone": _scanned_surface(MASONRY, MASONRY_NORMAL, Color("#b6b2ab"), 0.62, true),
-		"blue_stone": _scanned_surface(MASONRY, MASONRY_NORMAL, Color("#8e9a9e"), 0.62, true),
-		"rock": _scanned_surface(MASONRY, MASONRY_NORMAL, Color("#7f898c"), 1.34, true),
-		"slate": _scanned_surface(SLATE, SLATE_NORMAL, Color("#9b9190"), 0.48),
-		"mortar": _material(Color("#55514b")),
+		"log": _timber(Architecture.PAINT.log),
+		"dark": _timber(Architecture.PAINT.dark),
+		"cut": _material(Architecture.PAINT.cut),
+		"pale": _timber(Architecture.PAINT.pale),
+		"iron": _material(Architecture.PAINT.iron, 0.58),
+		"stone": _scanned_surface(MASONRY, MASONRY_NORMAL, Architecture.PAINT.stone, 0.62, true),
+		"blue_stone": _scanned_surface(MASONRY, MASONRY_NORMAL, Architecture.PAINT.blue_stone, 0.62, true),
+		"rock": _scanned_surface(MASONRY, MASONRY_NORMAL, Architecture.PAINT.rock, 1.34, true),
+		"slate": _scanned_surface(SLATE, SLATE_NORMAL, Architecture.PAINT.slate, 0.48),
+		"mortar": _material(Architecture.PAINT.mortar),
 		"snow": snow,
 		"ice": ice,
-		"rime": _material(Color("#bce0ec"), 0.21),
+		"rime": _material(Architecture.PAINT.rime, 0.21),
 		"ground": snow,
-		"track": _material(Color("#8b9db1")),
-		"cloth": _material(Color("#bd7540")),
-		"river_cloth": _material(Color("#568695")),
+		"track": _material(Architecture.PAINT.track),
+		"cloth": _material(Architecture.PAINT.cloth),
+		"river_cloth": _material(Architecture.PAINT.river_cloth),
 		"glass": _material(Color("#edaa62"), 0.37, 0.5),
 		"ember": _material(Color("#ff9a3d"), 0.45, 1.8),
 		"core": _material(Color("#ffe0a4"), 0.36, 1.5),
 		"flake": _material(Color("#becde5"), 0.9, 0.22),
 	}
+	if _mobile:
+		var facade := _shader(preload("res://assets/materials/mobile_timber.gdshader"))
+		facade.set_shader_parameter("assembled",true)
+		facade.set_shader_parameter("grain",TIMBER_SCAN)
+		facade.set_shader_parameter("masonry",MASONRY)
+		facade.set_shader_parameter("slate",SLATE)
+		facade.set_shader_parameter("snow_scan",SNOW_SCAN)
+		_materials.facade = facade
 
 
 func _light_world() -> void:
@@ -221,9 +229,19 @@ func _light_world() -> void:
 		sun.directional_shadow_max_distance = 27.0
 		sun.shadow_blur = 0.75
 	add_child(sun)
-	var fill := DirectionalLight3D.new()
+	# Keep one light type over every phone view. A passing lantern then
+	# reuses the same lighting program on both sides of the village.
+	var fill: Light3D
+	if _mobile:
+		var bounce := OmniLight3D.new()
+		bounce.omni_range = 142.0
+		bounce.omni_attenuation = 0.015
+		bounce.position = Vector3(18,37,-17)
+		fill = bounce
+	else:
+		fill = DirectionalLight3D.new()
+		fill.rotation_degrees = Vector3(-46.0, 150.0, 0.0)
 	fill.name = "SnowBounce"
-	fill.rotation_degrees = Vector3(-46.0, 150.0, 0.0)
 	fill.light_color = Color("#c5d1e3")
 	fill.light_energy = 0.11
 	add_child(fill)
@@ -249,7 +267,7 @@ func set_night_watch(enabled: bool) -> void:
 	_night_watch = enabled
 	var environment: Environment = get_node("WinterDusk").environment
 	var sun := get_node("LowWinterSun") as DirectionalLight3D
-	var bounce := get_node("SnowBounce") as DirectionalLight3D
+	var bounce := get_node("SnowBounce") as Light3D
 	bounce.light_energy = 0.094 if enabled else 0.125
 	environment.background_energy_multiplier = 0.52 if enabled else 1.0
 	for lamp in _lamps:
@@ -364,7 +382,12 @@ func _build_ground() -> void:
 ## Bake short-range skylight occlusion once from the static footprint. This
 ## grounds the timber and masonry without a screen-space pass or any new lights.
 func _ground_shade() -> void:
-	if _mobile: return
+	var shade: Image = Geometry.library().get("shade") if _mobile else shade_map()
+	if shade:
+		_materials.snow.set_shader_parameter("shade", ImageTexture.create_from_image(shade))
+
+
+func shade_map() -> Image:
 	const SCALE := 8.0
 	const CENTER := 256
 	var shade := Image.create(CENTER*2,CENTER*2,false,Image.FORMAT_R8)
@@ -392,7 +415,7 @@ func _ground_shade() -> void:
 					if occlusion > shade.get_pixel(x,y).r:
 						shade.set_pixel(x,y,Color(occlusion,0,0))
 	shade.generate_mipmaps()
-	_materials.snow.set_shader_parameter("shade",ImageTexture.create_from_image(shade))
+	return shade
 
 
 func _snowdrift() -> ArrayMesh:
@@ -941,9 +964,9 @@ func _build_distance() -> void:
 			else:
 				shore_spruce.append(tree)
 	_forest_batch(forest, _unit_cone(0.07, 0.50, 7), trunks, "dark")
-	_forest_batch(forest, Landscape.pine(39167, 2 if _mobile else 5), close_spruce, "", 0)
-	_forest_batch(forest, Landscape.pine(21740, 2 if _mobile else 3), ridge_spruce, "", 1)
-	_forest_batch(forest, Landscape.pine(68741, 2), shore_spruce, "", 2)
+	_forest_batch(forest, _phone_scenery.spruce(0) if _mobile else Landscape.pine(39167,5), close_spruce, "", 0)
+	_forest_batch(forest, _phone_scenery.spruce(1) if _mobile else Landscape.pine(21740,3), ridge_spruce, "", 1)
+	_forest_batch(forest, _phone_scenery.spruce(2) if _mobile else Landscape.pine(68741,2), shore_spruce, "", 2)
 	var scree := MeshInstance3D.new()
 	scree.name = "ShoreStones"
 	scree.mesh = Geometry.shape("stones", Landscape.shore_stones.bind(64491))
@@ -955,10 +978,10 @@ func _forest_batch(forest: Node3D, mesh: Mesh, trees: Array[Transform3D], surfac
 	if not _mobile:
 		_batch(forest,mesh,trees,surface)
 		return
-	# A single island-wide bound otherwise submits every needle on every shore.
+	# Keep distant shores separate without submitting a draw per small grove.
 	var stands := {}
 	for tree in trees:
-		var grid := Vector2i(floori(tree.origin.x / 14.0),floori(tree.origin.z / 14.0))
+		var grid := Vector2i(floori(tree.origin.x / 38.0),floori(tree.origin.z / 38.0))
 		if not stands.has(grid):
 			var slots: Array[Transform3D] = []
 			stands[grid] = slots

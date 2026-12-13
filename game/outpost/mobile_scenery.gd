@@ -6,6 +6,7 @@ const WATCH_SKY := "res://assets/textures/watch-sky.jpg"
 
 var _forest: Array[Dictionary] = []
 var _crown_meshes: Dictionary = {}
+var _needles: Dictionary = {}
 var _crown_material: StandardMaterial3D
 var _night_sky: PanoramaSkyMaterial
 var _night_sea: PlaneMesh
@@ -14,15 +15,23 @@ var _day_sea: Mesh
 var _day_surface: Material
 
 
-func register_spruce(instances: MultiMesh, variant: int) -> void:
+func spruce(variant: int, detailed := false) -> ArrayMesh:
+	if detailed:
+		if not _needles.has(variant):
+			_needles[variant] = preload("res://outpost/landscape.gd").pine([39167,21740,68741][variant],2)
+		return _needles[variant]
 	if not _crown_meshes.has(variant):
 		_crown_meshes[variant] = _spruce_crown(variant)
-	_forest.append({"instances":instances, "day":instances.mesh, "night":_crown_meshes[variant]})
+	return _crown_meshes[variant]
+
+
+func register_spruce(instances: MultiMesh, variant: int) -> void:
+	_forest.append({"instances":instances, "variant":variant})
 
 
 func set_detail(compact: bool, night: bool, sea: MeshInstance3D, environment: Environment) -> void:
 	for stand in _forest:
-		stand.instances.mesh = stand.night if compact or night else stand.day
+		stand.instances.mesh = spruce(stand.variant, not compact and not night)
 	if not _day_sea:
 		_day_sea = sea.mesh
 		_day_surface = sea.material_override
@@ -66,7 +75,7 @@ func _spruce_crown(variant: int) -> ArrayMesh:
 		var corners := [Vector2(0,0),Vector2(0,1),Vector2(1,0),Vector2(1,0),Vector2(0,1),Vector2(1,1)]
 		for corner: Vector2 in corners:
 			surface.set_uv(Vector2((variant + corner.x) / 3.0,(face + corner.y) / 2.0))
-			surface.set_normal(Vector3.UP)
+			surface.set_normal((Vector3.UP + across * (corner.x - 0.5) * 1.28).normalized())
 			surface.add_vertex(across * ((corner.x - 0.5) * 0.8) + Vector3.UP * (1.035-corner.y*1.08))
 	return surface.commit()
 

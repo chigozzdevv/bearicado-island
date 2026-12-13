@@ -2,17 +2,47 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, vertex_lighting;
 
 uniform vec4 base_color : source_color;
+uniform bool assembled = false;
 uniform sampler2D grain : source_color, repeat_enable, filter_linear_mipmap;
-varying float dry;
+uniform sampler2D masonry : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D snow_scan : source_color, repeat_enable, filter_linear_mipmap;
+
+varying flat float finish;
+varying vec3 stain;
+varying float shelter;
 
 void vertex() {
-	UV = UV * vec2(0.84,0.59) + MODEL_MATRIX[3].xz * vec2(0.216,0.317);
-	dry = 0.57 + 0.43*smoothstep(-0.1,0.62,(MODEL_MATRIX*vec4(VERTEX,1.0)).y);
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	finish = assembled ? UV2.x : 1.0;
+	stain = assembled ? COLOR.rgb : base_color.rgb;
+	float up = assembled ? UV2.y : normalize(mat3(MODEL_MATRIX) * NORMAL).y;
+	shelter = (0.62 + 0.38*smoothstep(-0.15,0.57,world.y)) * (0.89 + 0.11*up);
+	if (finish < 1.5) {
+		UV = UV * vec2(0.84,0.59) + MODEL_MATRIX[3].xz * vec2(0.216,0.317);
+	} else if (finish < 2.5) {
+		vec3 n = abs(normalize(mat3(MODEL_MATRIX)*NORMAL));
+		UV = (n.y > 0.65 ? world.xz : (n.z > n.x ? world.xy : world.zy)) * 0.62;
+	} else if (finish < 3.5) {
+		UV *= 0.48;
+	} else {
+		UV = world.xz * 0.61;
+	}
 }
 
 void fragment() {
-	vec3 wood = texture(grain,UV).rgb;
-	float wear = dot(wood,vec3(0.299,0.587,0.114));
-	ALBEDO = mix(base_color.rgb*(0.24 + wear*1.35),wood,0.11 + smoothstep(0.51,0.81,wear)*0.32)*dry;
+	vec3 color = stain;
+	if (finish > 0.5 && finish < 1.5) {
+		vec3 wood = texture(grain,UV).rgb;
+		float wear = dot(wood,vec3(0.299,0.587,0.114));
+		color = mix(stain * (0.24 + wear*1.35),wood,0.10 + smoothstep(0.51,0.81,wear)*0.28);
+	} else if (finish > 1.5 && finish < 2.5) {
+		color *= texture(masonry,UV).rgb;
+	} else if (finish > 2.5 && finish < 3.5) {
+		color *= texture(slate,UV).rgb;
+	} else if (finish > 3.5) {
+		color *= 0.72 + 0.44*texture(snow_scan,UV).r;
+	}
+	ALBEDO = color * shelter;
 	ROUGHNESS = 0.85;
 }

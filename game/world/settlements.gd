@@ -74,7 +74,7 @@ static func _timber_yard(world, site: Node3D) -> void:
 	_cabin(world, site, "MillHouse", Vector3(26.0,-0.015,5.9), -2.38, true)
 	_trail(site, [Vector2(22,2), Vector2(23.8,2.4), Vector2(24.7,4.45)])
 	var lumber: Node3D = world._branch(site, "Sawhorses", Vector3(28.55,0.0,-0.32))
-	var batch := Architecture.MeshBatch.new(world._materials)
+	var batch := Architecture.MeshBatch.new(world._materials,world._mobile)
 	for x: float in [-0.86, 0.86]:
 		for z: float in [-0.4,0.4]:
 			batch.beam(Vector3(x,0,z), Vector3(x,0.87,-z*0.44), Vector2(0.09,0.12), "dark")
@@ -91,7 +91,7 @@ static func _trappers(world, site: Node3D) -> void:
 	_cabin(world, site, "TrappersLodge", Vector3(-12.35,0,20.1), 2.30, false)
 	_trail(site, [Vector2(-6,13.25), Vector2(-8.4,15), Vector2(-10.1,16.6), Vector2(-10.75,18.8)])
 	var rack: Node3D = world._branch(site,"DryingRack",Vector3(-12.75,0.0,16.1))
-	var batch := Architecture.MeshBatch.new(world._materials)
+	var batch := Architecture.MeshBatch.new(world._materials,world._mobile)
 	for x: float in [-1.1,1.1]:
 		batch.beam(Vector3(x,0,0),Vector3(x,2.18,0),Vector2(0.11,0.11),"wood")
 		batch.beam(Vector3(x,1.35,0),Vector3(x*0.50,2.05,0),Vector2(0.075,0.08),"wood")
@@ -114,7 +114,7 @@ static func _harbour(world, site: Node3D) -> void:
 	# the sheave and fans out to a crate sling.
 	var yard: Node3D = world._branch(site, "JettyCrane", Vector3(-19.8,-0.035,21.55))
 	yard.rotation.y = 0.42
-	var beam := Architecture.MeshBatch.new(world._materials)
+	var beam := Architecture.MeshBatch.new(world._materials,world._mobile)
 	for sign_x: float in [-1.0,1.0]:
 		beam.beam(Vector3(sign_x*0.51,0,0),Vector3(0,2.63,0),Vector2(0.14,0.14),"log")
 	beam.box(Transform3D.IDENTITY,Vector3(0,2.22,0),Vector3(0.23,4.55,0.23),"wood")
@@ -140,7 +140,7 @@ static func _ironworks(world, site: Node3D) -> void:
 	_trail(site, [Vector2(-4.40,-8.5), Vector2(-4.3,-11.9), Vector2(-6.55,-15.6),
 		Vector2(-7.38,-17.25), Vector2(-9.33,-18.1)])
 	var lift: Node3D = world._branch(site,"OreLift",Vector3(-7.29,0,-20.65))
-	var batch := Architecture.MeshBatch.new(world._materials)
+	var batch := Architecture.MeshBatch.new(world._materials,world._mobile)
 	for side: float in [-1.0,1.0]:
 		var x := side*1.04
 		batch.box(Transform3D.IDENTITY,Vector3(x,1.8,-0.4),Vector3(0.23,3.9,0.23),"dark")
