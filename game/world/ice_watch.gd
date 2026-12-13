@@ -57,22 +57,3 @@ static func warning(reading: Dictionary, spec: Dictionary, pack: Dictionary) -> 
 	if pack.blocked>0:
 		return "%s  ·  SOLdium broke the ice\n%d turned back. %d bears threaten the village." % [price,pack.blocked,pack.count]
 	return "%s  ·  SOLdium low\nIce is spreading. %d bears threaten %s." % [price,pack.count,target(spec)]
-
-static func takeaway(spec: Dictionary) -> String:
-	var key: String = spec.get("journey",spec.get("relief",""))
-	return {
-		"crossing":"Get the timber home before the bears reach Mara.",
-		"winch":"Pull Iven out before the pack reaches him.",
-		"gate":"Use Mara’s timber to keep the bears out.",
-		"lamps":"Light the ridge so the patrol can see the bears.",
-		"guide":"Keep the pack away from Tova.",
-		"last":"Keep the fire between the bears and the village.",
-		"harbour":"Keep the bears off the medicine boat." if spec.has("route") else "Rescue the fisher before the pack closes in.",
-		"pass":"The gate needs iron. Keep the bears off the forge.",
-		"pine":"Save the logs. The village needs a new gate.",
-		"cove":"Get the catch home before the bears take it.",
-		"flats":"Restore SOLdium before the pack shuts down the kiln.",
-		"wharf":"Get the cargo inland before the pack surrounds it.",
-		"river":"Get medicine past the bears to the clinic.",
-		"ridge":"Relight the patrol’s fires before the bears close in."
-	}.get(key,"Keep the bears outside the village.")

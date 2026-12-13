@@ -6,6 +6,7 @@ const Cycle := preload("res://world/island_cycle.gd")
 const Preparation := preload("res://outpost/preparation.gd")
 var preparation := Preparation.new()
 var _passage := 0.0
+var _priming := false
 var _fade := ColorRect.new()
 var _arrival: Label
 var _rising := 0.0
@@ -455,11 +456,12 @@ func _spawn_player() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_director) or _map_open or _director.phase == "prep":
 		return
+	if _priming: return
 	if _passage > 0.0:
 		if preparation.active:
 			_villagers.advance(delta, true, false, _player.global_position)
 		_passage = maxf(0.0, _passage-delta)
-		_fade.modulate.a = smoothstep(0.0, 0.38, 1.55-_passage)
+		_fade.modulate.a = smoothstep(0.0,0.38,(0.65 if _arrival.text.is_empty() else 1.55)-_passage)
 		if _passage <= 0.0:
 			if preparation.active:
 				preparation.depart()
@@ -467,6 +469,8 @@ func _physics_process(delta: float) -> void:
 				_player.active = true
 				_night.begin()
 				fade_in()
+				if get_node("Winter")._mobile and _night.pack and DisplayServer.get_name()!="headless":
+					_prime_pack()
 			else:
 				_next_session()
 		return
@@ -487,7 +491,7 @@ func _physics_process(delta: float) -> void:
 						preparation.depart()
 						_night.begin()
 						return
-					_transition(Cycle.Ice.takeaway(_director.encounter))
+					_transition("")
 				return
 		if _player.global_position.y < -5.5:
 			_player.velocity = Vector3.ZERO
@@ -848,8 +852,25 @@ func _on_impact(post: String, damage: int, _reduced: int) -> void:
 	elif post == "river" and damage > 0:
 		_play("ice",_position_markers.river,-4.0)
 
+# Compile the skinned material behind the opaque fade, before the clock runs.
+func _prime_pack() -> void:
+	if _night.pack.bears.is_empty(): return
+	var bear = _night.pack.bears[0]
+	if bear.hp > 0 or bear.visible: return
+	var camera: Camera3D = _player.view_camera()
+	var origin: Vector3 = bear.global_position
+	bear.global_position = camera.to_global(Vector3(0,-1.15,-3))
+	bear.show()
+	_priming = true
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(bear) and bear.hp == 0:
+		bear.hide()
+		bear.global_position = origin
+	_priming = false
+
+
 func _transition(message: String) -> void:
-	_passage = 1.55
+	_passage = 0.65 if message.is_empty() else 1.55
 	_player.active = false
 	_player.touch_input = Vector2.ZERO
 	_arrival.text = message
