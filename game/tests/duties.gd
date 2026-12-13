@@ -6,6 +6,7 @@ const Rescue := preload("res://raids/trail/rescue.gd")
 const Winter := preload("res://outpost/winter.gd")
 const Duties := preload("res://characters/visuals/duties.gd")
 const Hauler := preload("res://characters/visuals/hauler.gd")
+const Villagers := preload("res://outpost/villagers.gd")
 
 var failed := 0
 
@@ -64,9 +65,22 @@ func shoulder_check() -> void:
 	mara.free()
 	keeper.free()
 
+func watch_yard() -> void:
+	var yard := Villagers.new()
+	root.add_child(yard)
+	yard.begin_watch()
+	for tick in 540: yard.advance(1./60,true,false,Vector3.ZERO)
+	check(yard.runner.position.distance_to(Villagers.HANDOFF)<0.02 and yard._spare.visible, "Edda brings dressing from the storehouse")
+	check(yard.scout.position.z > 6, "Liv steps forward to watch the gate")
+	yard.spot("river", Vector3(19,0,2))
+	for tick in 420: yard.advance(1./60,true,false,Vector3.ZERO)
+	check(yard.runner.position.distance_to(Villagers.STORE)<0.02 and yard.scout.position.distance_to(Villagers.LOOKOUT_POST)<0.02, "The alarm brings the lookout and runner back to their posts")
+	yard.free()
+
 func run() -> void:
 	stopping()
 	shoulder_check()
+	watch_yard()
 	var colors := {}
 	var slip := 0.0
 	var finite := true
@@ -103,6 +117,7 @@ func run() -> void:
 	var rescue := Rescue.new()
 	root.add_child(rescue)
 	rescue.build(winter)
+	await physics_frame
 	var worst := 0.0
 	for frame in 540:
 		rescue.advance(1.0/60.0,frame>145 and frame<427)
@@ -111,6 +126,31 @@ func run() -> void:
 			var grip := rescue.raft.to_local(rescue.iven._elbows[1].to_global(Duties.PALM))
 			worst = maxf(worst,Vector2(grip.x-Rescue.RAIL.x,grip.y-Rescue.RAIL.y).length())
 	check(worst<0.03,"Lookout braces against a rolling raft, max drift %.4f m" % worst)
+	rescue.ratio = 0.997
+	rescue.advance(0.0,false)
+	var step := 0.0
+	var continuous := true
+	var clear := true
+	var reacts := false
+	var body := PhysicsShapeQueryParameters3D.new()
+	body.collision_mask = 1
+	body.shape = rescue.iven.get_node("VillagerBody").get_child(0).shape
+	for frame in 900:
+		var before := rescue.iven.global_position
+		if rescue.ashore: rescue.threat = Rescue.WINCH
+		rescue.advance(1.0/60.0,true)
+		rescue.iven._process(1.0/60.0)
+		step = maxf(step,before.distance_to(rescue.iven.global_position))
+		if rescue.iven.alarm.close and rescue.iven._pose == "flee": reacts = true
+		if rescue.ashore:
+			body.transform.origin = rescue.iven.global_position + Vector3.UP*0.94
+			if not winter.get_world_3d().direct_space_state.intersect_shape(body,1).is_empty(): clear = false
+		if rescue.iven.global_position.x < 14.45:
+			continuous = continuous and rescue.iven.global_position.z < -8.8
+	check(rescue.ashore and rescue.iven.get_parent() == rescue and rescue.iven.position.distance_to(Rescue.SHELTER) < 0.02,
+		"Iven steps off the raft and reaches shelter")
+	check(reacts and clear, "Iven recoils, flees the winch and clears the palisade through the north opening")
+	check(continuous and step < 0.079 and rescue.raft.rotation.is_zero_approx(), "No jump, cable crossing or rolling raft at disembarkation")
 	rescue.free()
 	winter.free()
 	quit(1 if failed else 0)

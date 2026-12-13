@@ -311,6 +311,10 @@ func advance(delta: float) -> void:
 				_hitstop = 0.05
 				if _power <= 0.0: _aurora = mini(3,_aurora+1)
 	danger.update(self,delta)
+	if convoy and round.delivered:
+		convoy.threat = _nearest_bear(convoy.runner.global_position)
+	elif journey=="winch" and field.cargo.ashore:
+		field.cargo.threat = _nearest_bear(field.cargo.iven.global_position)
 	if convoy:
 		var was_free := round.sled_freed
 		var waiting := convoy.needs_ramp() or convoy.can_lower(_player.global_position)
@@ -649,6 +653,17 @@ func _bell(sides:Array[String]) -> void:
 		_bell_at = posts.position_for("river")+Vector3.UP*1.9
 		_bell_left = .58 if gate else 0.0
 		_bell_count = 2
+
+func _nearest_bear(at: Vector3) -> Vector3:
+	var best := 12.0 * 12.0
+	var threat := Vector3.INF
+	for bear in pack.bears:
+		if bear.hp <= 0: continue
+		var distance := at.distance_squared_to(bear.global_position)
+		if distance < best:
+			best = distance
+			threat = bear.global_position
+	return threat
 
 func _indicator(look: Vector3) -> void:
 	# Re-evaluate after a turn, a miss or an interrupted wind-up. A bear

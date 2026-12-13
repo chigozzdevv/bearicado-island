@@ -26,6 +26,7 @@ func run() -> void:
 	game._winter_watch.state.night = 4
 	app._menu._continue_story()
 	check(game.preparation.active and game._villagers.bell_position().x > 6.5,"The watch bell is clear of the storehouse")
+	check(game._villagers.scout.position.x > 6.3, "The lookout starts outside the storehouse")
 	game.adjust_crew("gateCrew",-1)
 	game.adjust_crew("runners",1)
 	game.preparation.remaining = 0.01
@@ -60,6 +61,18 @@ func run() -> void:
 	check(builder.actor.position.distance_to(start)>0.95 and not builder.cargo and builder.actor._pose=="brace","A builder fits the board and works at the post")
 	check(runner.delivery==1 and crew._tracks.steps>0,"Runners deliver physical crates and leave boot prints")
 	check(night.pack._crew.gate.is_equal_approx(builder.actor.global_position),"The pack tracks the visible worker")
+	var bear = night.pack.bears.front()
+	bear.post = "gate"
+	bear.hp = 100
+	bear.position = builder.site + Vector3.BACK*8
+	crew._hold(builder,1./60)
+	check(builder.actor._pose == "alarm" and not builder.taking_cover, "The lead worker signals an approach before falling back")
+	bear.position = builder.site + Vector3.BACK*3.2
+	for tick in 75: crew._hold(builder,1./60)
+	check(builder.taking_cover and builder.actor.position.z < 8, "An approaching bear drives the worker back")
+	bear.reset()
+	for tick in 100: crew._hold(builder,1./60)
+	check(not builder.taking_cover and builder.actor.position.z > 9, "The worker returns when the bear leaves")
 	night.round.remaining = 0.01
 	for i in 12: await physics_frame
 	night.round.hit_post("gate",1000)

@@ -246,8 +246,28 @@ func exercise(rate: int) -> void:
 	check(cart.lowered and state.delivered and is_zero_approx(cart.ramp.rotation.z), "The lever lowers the ramp and both reach the bank")
 	check(milestones == [1,2,3,4], "Sled release, mid-ice, ramp and delivery advance the remaining groups in order")
 	check(state.delivered and not cart.beside(guard.position), "Mara finishes the pull while the keeper covers the bridge")
+	cart.threat = cart.sled.position
+	var reacts := false
+	var clear := true
+	var body := PhysicsShapeQueryParameters3D.new()
+	body.collision_mask = 1
+	body.shape = person.get_node("VillagerBody").get_child(0).shape
 	for i in rate * 2:
 		cart.advance(dt, state, guard, false)
+		if person.alarm.close and person._pose == "flee": reacts = true
+		body.transform.origin = person.global_position + Vector3.UP*1.04
+		if not winter.get_world_3d().direct_space_state.intersect_shape(body,1).is_empty(): clear = false
 	check(is_zero_approx(cart._speed) and person.swing == -1 and cart._tension < 0.01, "Load and gait settle at delivery")
+	var released := true
+	for handle in cart._handles:
+		released = released and handle.get_parent() == cart._tow and absf(handle.global_position.y - 0.127) < 0.012
+	check(released and person.is_processing(), "Both tow handles drop to the planks and Mara can move freely")
+	var parked := cart.sled.position
+	for i in rate*10:
+		cart.advance(dt, state, guard, false)
+		body.transform.origin = person.global_position + Vector3.UP*1.04
+		if not winter.get_world_3d().direct_space_state.intersect_shape(body,1).is_empty(): clear = false
+	check(reacts and clear, "Mara reacts to danger and clears the booth, wall and north opening")
+	check(cart.sled.position == parked and person.position.distance_to(Convoy.Rescue.SHELTER) < 0.02 and person._pose == "idle", "Mara gets behind the lodge without dragging the parked sled")
 	cart.retire(guard)
 	cart.free()

@@ -36,6 +36,7 @@ class Worker:
 	var stagger := 0.0
 	var foot := 0
 	var windup := 0.0
+	var taking_cover := false
 
 var members := {}
 var _round
@@ -261,19 +262,20 @@ func _hold(w: Worker, delta: float) -> void:
 	w.startled = maxf(0.0, w.startled-delta)
 	w.windup = maxf(0.0, w.windup-delta)
 	var outward := Vector3.BACK if w.role == "gate" else Vector3.RIGHT
-	var danger: bool = _pack.alive_at(w.role) > 0 or _round.health[w.role] <= 0
-	# Follow the animal at this opening. Carrying a plank keeps both
-	# hands on it until release, even when the lookout glances aside.
-	var hazard:=Vector3.INF
-	var nearest:=81.0
-	if danger:
-		for bear in _pack.bears:
-			if bear.hp<=0 or bear.post!=w.role: continue
-			var gap:float=bear.global_position.distance_squared_to(w.actor.global_position)
-			if gap<nearest:
-				nearest=gap
-				hazard=bear.global_position
-	w.actor.watch_pack(hazard, w.cargo==null and (w.startled>0 or nearest<7.6))
+	# Measure the approach to the post, so stepping back cannot cancel the alarm.
+	var hazard := Vector3.INF
+	var nearest := 100.0
+	for bear in _pack.bears:
+		if bear.hp <= 0 or bear.post != w.role: continue
+		var gap: float = bear.global_position.distance_squared_to(w.site)
+		if gap < nearest:
+			nearest = gap
+			hazard = bear.global_position
+	var limit := 7.5 if w.taking_cover else 4.8 + 0.47*w.slot
+	w.taking_cover = nearest < limit*limit or _round.health[w.role] <= 0
+	var danger := w.taking_cover
+	var close := hazard.distance_squared_to(w.actor.position) < 7.6
+	w.actor.watch_pack(hazard, not w.cargo and (w.startled>0 or close))
 	var destination := w.site
 	if danger:
 		destination -= outward * (1.76 if w.slot < 2 else 0.68)
@@ -285,11 +287,14 @@ func _hold(w: Worker, delta: float) -> void:
 			destination.x *= 1.29
 	if not _walk(w, destination, 2.46 if danger else 1.62, delta):
 		return
-	_face(w, outward, delta)
+	var warning := hazard.is_finite() and not danger and w.slot == 0 and not w.cargo
+	_face(w, hazard - w.actor.position if (warning or danger) and hazard.is_finite() else outward, delta)
 	if w.cargo:
 		_release(w, not danger)
 	if w.startled > 0.0:
 		w.actor.set_pose("alarm",w.startled)
+	elif warning:
+		w.actor.set_pose("alarm",0.86)
 	elif not danger and w.windup <= 0.0 and (w.labour > 0.0 or _round.health[w.role] < _round.max_health[w.role]):
 		w.actor.set_pose("brace")
 	else:

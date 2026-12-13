@@ -1,6 +1,7 @@
 extends Node3D
 ## The runner pulls independently. The timber moves only when the lines take up slack.
 const Hauler := preload("res://characters/visuals/hauler.gd")
+const Rescue := preload("res://raids/trail/rescue.gd")
 const Landing := preload("res://raids/night/landing.gd")
 const Scenery := preload("res://outpost/mobile_scenery.gd")
 const Fittings := preload("res://characters/visuals/mesh.gd")
@@ -29,6 +30,11 @@ var _lever: Node3D
 var _lower := 0.0
 var _turn := 0.0
 var _rigging: Array[MeshInstance3D] = []
+var _handles: Array[Node3D] = []
+var _drops: Array[Transform3D] = []
+var _released := 0.0
+var threat := Vector3.INF
+var _escape := 0
 var _lines: MultiMesh
 var _runner_speed := 0.0
 var _effort := 0.0
@@ -162,11 +168,12 @@ func build(winter: Node3D) -> void:
 		winter._box(sled, Vector3(0, 0.085, z), Vector3(2.62, 0.12, 0.11), "dark")
 		winter._beam(sled, Vector3(-1.29, 0.08, z), Vector3(-1.58, 0.34, z), 0.068, "pale")
 		var hand: Node3D = runner._elbows[0 if side<0 else 1]
-		var hold := Vector3(0,-0.321,-0.012)
-		winter._beam(hand,hold-Vector3.RIGHT*0.072,hold+Vector3.RIGHT*0.072,0.018,"pale")
+		var handle: Node3D = winter._branch(hand,"TowHandle",Hauler.Duties.PALM)
+		_handles.append(handle)
+		winter._beam(handle,Vector3.LEFT*0.072,Vector3.RIGHT*0.072,0.018,"pale")
 		for edge: float in [-1,1]:
-			var end := hold+Vector3.RIGHT*0.061*edge
-			winter._beam(hand,end-Vector3.RIGHT*0.009,end+Vector3.RIGHT*0.009,0.022,"iron")
+			var end := Vector3.RIGHT*0.061*edge
+			winter._beam(handle,end-Vector3.RIGHT*0.009,end+Vector3.RIGHT*0.009,0.022,"iron")
 		if not winter._mobile:
 			for segment in LINE_SECTIONS:
 				_rigging.append(winter._cylinder(_tow, Vector3.ZERO, 0.016, 0.016, 1.0, "cut", 8))
@@ -231,7 +238,7 @@ func build(winter: Node3D) -> void:
 		ropes.material_override = winter._materials.cut
 		_tow.add_child(ropes)
 		if winter._mode == 0:
-			_join_fittings([cargo, _landing, _landing.get_node("Hoist"), _landing.get_node("ReceivingBay")] + _loops + runner._elbows)
+			_join_fittings([cargo, _landing, _landing.get_node("Hoist"), _landing.get_node("ReceivingBay")] + _loops + _handles)
 			Scenery.rigid(_jam)
 			# The ice ridges straddle four scenery cells but form one short strip.
 			var ridges: Node3D = winter._branch(_landing,"Ridges",Vector3(20,0,START.z))
@@ -255,7 +262,7 @@ func _join_fittings(pivots: Array) -> void:
 			var tint: Color
 			if material in [palette.iron, palette.cut, palette.cloth]:
 				tint = material.albedo_color
-			elif material == palette.pale and pivot in runner._elbows:
+			elif material == palette.pale and pivot in _handles:
 				tint = material.get_meta("stain")
 			else:
 				continue
@@ -317,7 +324,7 @@ func _surface(x: float) -> float:
 func _draw_ropes() -> void:
 	# The eyes stay tied to their own mitten even when the runner shifts weight.
 	for i in 2:
-		var palm := sled.to_local(runner.grip(i))
+		var palm := sled.to_local(_handles[i].global_position)
 		var eye := Vector3(-1.46, 0.246, 0.45 if i == 0 else -0.45)
 		var fall := lerpf(0.23, 0.008, _tension)
 		var lag := (1.0-_tension)*sin(runner._clock*2.42+i)*0.026
@@ -325,6 +332,7 @@ func _draw_ropes() -> void:
 		for part in LINE_SECTIONS:
 			var u := float(part + 1) / LINE_SECTIONS
 			var pt := eye.lerp(palm, u) - Vector3.UP * (4.0 * fall * u * (1.0 - u))
+			if _released > 0.0: pt.y = maxf(pt.y,0.04)
 			pt.z += lag * sin(PI*u)
 			var index := i * LINE_SECTIONS + part
 			var axis := Basis(Quaternion(Vector3.UP, previous.direction_to(pt)))
@@ -333,6 +341,23 @@ func _draw_ropes() -> void:
 			if _lines: _lines.set_instance_transform(index, pose)
 			else: _rigging[index].transform = pose
 			previous = pt
+
+func _unhitch(delta: float, player: Vector3) -> void:
+	if _drops.is_empty():
+		for handle in _handles:
+			handle.reparent(_tow)
+			_drops.append(handle.transform)
+		runner.set_pose("idle")
+		runner.set_process(true)
+	if _released < 1.0:
+		_released = minf(1.0, _released + delta/0.43)
+		for i in 2:
+			var rest := Transform3D(Basis(Vector3.UP,PI/2),Vector3(-2.01,0.048,0.43 if i==0 else -0.43))
+			_handles[i].transform = _drops[i].interpolate_with(rest,_released*_released)
+		_draw_ropes()
+		return
+	_escape = Rescue.retreat(runner, threat, _escape, delta, player)
+	runner.position.y = lerpf(0.104,0.012,1.0-smoothstep(-7.86,-7.55,runner.position.z))
 
 func _pull(delta: float, moving: bool, damaged: bool) -> void:
 	# The snow at both landings yields under the runners. The middle
@@ -449,6 +474,9 @@ func advance(delta: float, state, player: Node3D, holding: bool) -> void:
 		elif on_approach(): stage = 3
 		elif sled.position.x <= (START.x + RAMP_STOP) * 0.5: stage = 2
 		state.work_changed(stage, state.delivered)
+	if state.delivered and _effort <= 0.0 and runner.swing == -1:
+		_unhitch(delta, at)
+		return
 	var foot := runner.swing
 	runner.advance_pull(delta, _runner_speed, _effort, _tension)
 	if foot >= 0 and runner.swing == -1:
@@ -464,6 +492,7 @@ func hit(hp: int) -> void:
 	_speed = 0.0
 	_runner_speed = 0.0
 	_tow.hide()
+	for handle in _handles: handle.hide()
 	runner.set_pose("brace")
 	runner.set_motion(0.0)
 	runner.set_process(true)
