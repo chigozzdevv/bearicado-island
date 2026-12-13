@@ -17,6 +17,44 @@ func check(value: bool, label: String) -> void:
 func paw(index:=0) -> Vector3:
 	return animal._skeleton.to_global(animal._skeleton.get_bone_global_pose(animal._legs[index].paw).origin)
 
+func follow_through(rate: int) -> void:
+	animal.reset_pose()
+	var dt := 1.0/rate
+	animal.set_pose("windup")
+	for frame in rate/2: animal._animate(dt)
+	var lifted := paw().y
+	var lowest := lifted
+	for frame in ceili(rate*.41):
+		animal.set_pose("attack", smoothstep(.02,.355,frame*dt))
+		animal._animate(dt)
+		if frame*dt < .2: lowest = minf(lowest,paw().y)
+	check(lifted-lowest < .065, "The loaded paw stays up through release at %d Hz" % rate)
+	var previous := paw().y
+	var rise := 0.0
+	animal.set_pose("idle")
+	for frame in rate/3:
+		animal._animate(dt)
+		var current := paw().y
+		rise = maxf(rise, current-previous)
+		previous = current
+	check(rise < .01 and previous < lifted-.3, "The paw settles without a second sweep at %d Hz" % rate)
+
+func recoil() -> void:
+	animal.scale = Vector3.ONE
+	for side: int in [-1,1]:
+		var foot := 0 if side > 0 else 1
+		var low := 0.0
+		for height: float in [.55,1.35]:
+			animal.reset_pose()
+			var support := paw(1-foot)
+			animal.recoil_from(side,height,.5)
+			for i in 4: animal._animate(1.0/60)
+			var head := animal._skeleton.get_bone_global_pose(animal._head).origin
+			check(head.x*side>.10 and paw(foot).y>support.y+.08 and paw(1-foot).distance_to(support)<.01,
+				"Contact unloads one paw and braces the other on side %d" % side)
+			if height<1.0: low = head.y
+			else: check(head.y>low+.04, "A low impact compresses the shoulders more than a high one")
+
 func turning() -> void:
 	animal.scale = Vector3.ONE
 	for turn: float in [-2.1,2.1]:
@@ -44,9 +82,10 @@ func turning() -> void:
 		check(samples>180 and worst<.012,"Paws stay on the curved path at %.1f radians/s, peak drift %.4f m" % [turn,worst])
 
 func all_paws() -> void:
-	for speed: float in [1.2, 4.6]:
+	animal.scale = Vector3.ONE
+	for speed: float in [1.2, 3.0, 4.6, 5.6]:
 		animal.reset_pose()
-		animal.set_pose("walk" if speed < 2.0 else "charge")
+		animal.set_pose("walk" if speed < 4.0 else "charge")
 		var last: Array[Vector3] = [Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO]
 		var planted := [false,false,false,false]
 		var drift := [0.,0.,0.,0.]
@@ -123,6 +162,9 @@ func run() -> void:
 		animal.set_pose("attack",smoothstep(.02,.355,float(frame)/60.0))
 		animal._animate(1.0/60)
 	check(paw(1).z<start.z-.38 and animal._swipe>.94,"The extended paw and the collision frame coincide")
+	follow_through(30)
+	follow_through(60)
+	recoil()
 	all_paws()
 	turning()
 	animal.queue_free()

@@ -636,7 +636,11 @@ func _landed(at: Vector3, mass: float) -> void:
 func _contact(at: Vector3, remaining: float) -> void:
 	var fatal := remaining <= 0
 	_hud.contact(remaining)
-	_cue("blade_hit", at, -7 if fatal else -11, 0.74 if fatal else (1.05 if rifle else 0.91))
+	if rifle:
+		_cue("thud", at, -5 if fatal else -8, randf_range(0.82,1.04))
+		_cue("snow", at, -14 if fatal else -17, randf_range(1.09,1.31))
+	else:
+		_cue("blade_hit", at, -7 if fatal else -11, 0.74 if fatal else 0.91)
 	if fatal:
 		if OS.has_feature("mobile"): Input.vibrate_handheld(30, 0.48)
 

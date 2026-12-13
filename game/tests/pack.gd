@@ -141,6 +141,8 @@ func run() -> void:
 	obstacle.queue_free()
 	await physics_frame
 	await charge_trials()
+	await pack_reactions()
+	await bridge_footing()
 	pack.clear()
 	pack.hunt = false
 	pack.spawn_wave(["gate"],["grizzly"])
@@ -172,6 +174,68 @@ func run() -> void:
 	quit(1 if failures else 0)
 
 
+func pack_reactions() -> void:
+	pack.clear()
+	pack.hunt = true
+	player.position = Vector3(0,.02,16)
+	pack.spawn_wave(["gate","gate"],["grizzly","grizzly"])
+	var lead := pack.bears[0]
+	var second := pack.bears[1]
+	lead.position = Vector3(-.72,.02,19.5)
+	second.position = Vector3(.72,.02,19.5)
+	await simulate(1,{})
+	check(lead.state=="warn" and second.state=="flank", "Only the lead commits to the crowded line")
+	var aim := lead.committed
+	await simulate(42,{})
+	check(second.position.x>1.7 and lead.committed==aim, "The follower moves to an open side while the first holds its line")
+	await simulate(19,{})
+	check(lead.state=="lunge" and second.state=="warn", "The second approach has its own warning")
+	pack._impact(lead,50,player.position,lead.position+Vector3.UP)
+	check(lead.state=="lunge" and lead.committed==aim,"A late impact cannot redirect an airborne swipe")
+
+	pack.clear()
+	pack.spawn_wave(["gate"],["grizzly"])
+	lead.position = Vector3(0,.02,24.5)
+	await simulate(23,{})
+	var start := lead.position
+	var at := start + Vector3(.35,1.3,-1.2)
+	pack._impact(lead,50,player.position,at)
+	await simulate(8,{})
+	check(lead.state=="stagger" and start.distance_to(lead.position)<.2 and lead.position.x < start.x,
+		"The runner checks its stride away from the contact")
+	await simulate(34,{})
+	check(lead.state=="approach" and lead.position.z<start.z-.7 and lead.pelt._favour < -.35,
+		"The runner gets moving again with its weight shifted")
+	pack.clear()
+	pack.spawn_wave(["gate"],["grizzly"])
+	check(lead.pelt._favour==0 and lead.pelt._wounded==0 and lead.flank_until==0, "A fresh animal inherits no injury or flank cooldown")
+
+
+func bridge_footing() -> void:
+	var bear := pack.bears[0]
+	for fall in [false,true]:
+		pack.clear()
+		bear.deploy(1,"grizzly","river",0,Vector3(24.5,.018,2.03),Vector3.LEFT,0)
+		var rise := 0.0
+		for i in 90:
+			await physics_frame
+			if bear.state=="fallen": continue
+			var before := bear.position.y
+			bear.travel_to(Vector3(15.6,.12,2.03),3.0,STEP)
+			rise = maxf(rise,absf(before-bear.position.y))
+			if fall and bear.position.x<=22.45:
+				bear.hit(100,Vector3(25,1,2.03),bear.position+Vector3.UP,false)
+		if not fall:
+			check(rise<.032 and absf(bear.position.y-.189)<.01, "The bear climbs the bridge without popping up a step")
+		else:
+			var ground := bear._ground(bear.global_position)
+			var patch := bear._ground(bear._stain.global_position)
+			check(not ground.is_empty() and absf(bear.position.y-ground.position.y-.018)<.01,
+				"The body settles on the ramp after its momentum carries it off the ice")
+			check(bear._stain.visible and not patch.is_empty() and absf(bear._stain.global_position.y-patch.position.y)<.015,
+				"The ground mark follows the ramp and deck height")
+
+
 func charge_trials() -> void:
 	pack.hunt = true
 	var stops := []
@@ -186,6 +250,8 @@ func charge_trials() -> void:
 		var start := stops.size()
 		await simulate(32,{})
 		check(boss.state=="brace" and boss.position.z > 21.9, "Old Red plants before charging")
+		check(boss.pelt._plant>.40 and boss.pelt._foot_load.x>.95 and boss.pelt._foot_load.y>.95,
+			"Old Red lowers both shoulders with both front paws grounded")
 		var line := boss.committed
 		var barrier: StaticBody3D
 		if response == "evade":

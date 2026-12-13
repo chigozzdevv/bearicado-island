@@ -76,7 +76,7 @@ func advance(actor: Node3D, on_screen: bool, distance_squared: float) -> void:
 	if actor._pose == "defeat": return
 	# Wait for the chest to crest, for a running stride, or for the swipe to
 	# leave its windup. A blocked animal can't keep pumping out running breaths.
-	var breath := sin(now*2.2)
+	var breath := sin(now*2.2+actor.breath_offset)
 	var active: bool = actor._pace>0.5
 	var exhale: bool = actor._swipe>0.28 and _last_swipe<=0.28
 	var normal: bool = actor._phase<_last_phase if active else breath<_last_lung and _last_lung>0.97

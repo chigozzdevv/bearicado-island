@@ -381,18 +381,44 @@ func _can_swipe(b:Bear,player:Node3D,reach:float) -> bool:
 	var origin:=b.global_position+Vector3.UP*.91*b.size
 	return b.global_position.distance_squared_to(at)<reach*reach and _visible_line(origin,at+Vector3.UP*.84)
 
+func _make_room(b: Bear, at: Vector3) -> bool:
+	# Two animals cannot land on the same patch of snow. When one has
+	# committed, its neighbour looks for a clear shoulder to run around.
+	if b.kind == "old_red" or _time < b.flank_until: return false
+	var from := b.global_position
+	var line := at - from
+	line.y = 0.0
+	if line.length_squared() < 3.24: return false
+	for lead in bears:
+		if lead == b or lead.target != "player" or lead.state not in ["warn","lunge","brace","drive"]: continue
+		if lead.global_position.distance_squared_to(from) > 13.0: continue
+		if line.normalized().dot(lead.aim) < 0.52: continue
+		var aside := line.cross(Vector3.UP).normalized()
+		if aside.dot(lead.global_position - from) > 0.0: aside = -aside
+		var gap := from + line * 0.33 + aside * (2.65 if b.kind == "cub" else 2.15)
+		if not b.can_plant(gap) or not _visible_line(from + Vector3.UP*0.72, gap + Vector3.UP*0.72): continue
+		b.state = "flank"
+		b.target = ""
+		b.committed = gap
+		b.left = 0.94
+		b.flank_until = _time + 3.5
+		return true
+	return false
+
 func _attack(b:Bear,what:String,at:Vector3) -> void:
 	if what != "person": b.victim = null
+	if what == "player" and _make_room(b, at): return
 	b.target=what
 	b.committed=at
 	var diff:=at-b.global_position
 	diff.y=0
 	b.aim=diff.normalized() if diff.length_squared()>.002 else -b.global_basis.z
-	b.stop()
+	b.plant()
 	b.state="warn"
 	var side := b.aim.dot(b.global_basis.x)
 	b.pelt.striking_paw = (1-b.pelt.striking_paw) if absf(side)<.13 else int(side>0)
-	b.left = _attack_warning(b)
+	b.warning_time = _attack_warning(b) + 0.045 * (b.id % 3)
+	b.left = b.warning_time
 	b.pelt.set_pose("windup",.01)
 	warned.emit(b.global_position)
 	if _voice_wait > 0 and b.kind != "old_red": return
@@ -420,7 +446,7 @@ func _attack_warning(b: Bear) -> float:
 # animals on the far side, and a committed charge cannot be interrupted.
 func scatter(at: Vector3, radius: float) -> void:
 	for b in bears:
-		if b.hp<=0 or b.state not in ["approach","warn","rest"] or b.kind=="old_red": continue
+		if b.hp<=0 or b.state not in ["approach","flank","warn","rest"] or b.kind=="old_red": continue
 		var offset := b.global_position-at
 		offset.y=0
 		if offset.length()>radius or offset.length()<0.12 or not _exposed(b,at): continue
@@ -677,9 +703,16 @@ func _step(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 	b.charge_rest = maxf(0.0, b.charge_rest - delta)
 	match b.state:
 		"approach":_approach(b,delta,player,opened)
+		"flank":
+			b.travel_to(b.committed, b.pace, delta)
+			var to := player.global_position - b.global_position
+			b.pelt.head_lead = clampf(wrapf(atan2(-to.x,-to.z) - b.rotation.y,-PI,PI),-0.8,0.8)
+			if b.left <= 0.0 or b.global_position.distance_squared_to(b.committed) < 0.19 or to.length_squared() < 2.56:
+				b.state = "approach"
 		"brace":
+			b.settle_impact(delta)
 			b.face(b.aim,delta*5.4)
-			b.pelt.set_pose("windup",smoothstep(0.0,0.62,1.0-b.left/TELL))
+			b.pelt.set_pose("plant",smoothstep(0.0,0.72,1.0-b.left/TELL))
 			if b.left<=0:
 				b.state="drive"
 				b.left=1.8
@@ -688,8 +721,9 @@ func _step(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 			b.pelt.set_pose("stagger", smoothstep(0.12,1.2,b.left))
 			if b.left<=0: b.state="approach"
 		"warn":
+			b.settle_impact(delta)
 			b.face(b.aim,delta*5.4)
-			b.pelt.set_pose("windup",1.-maxf(0,b.left)/_attack_warning(b))
+			b.pelt.set_pose("windup",1.-maxf(0,b.left)/b.warning_time)
 			if b.left<=0:
 				b.state="lunge"
 				b.left=.48
@@ -698,7 +732,11 @@ func _step(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 				var charge := float(BARRIER_ATTACKS[b.kind].speed) if b.target in ["post", "store"] else 2.20
 				if b.target == "player":
 					charge = 3.65 if b.kind == "old_red" else (2.7 if b.kind == "grizzly" else 2.35)
-				b.travel_to(b.committed, b.pace * charge, delta, false)
+				var reach := b.committed - b.aim * 1.08 * b.size
+				if (reach - b.global_position).dot(b.aim) > 0.05:
+					b.travel_to(reach, b.pace * charge, delta, false)
+				else:
+					b.stop()
 			b.pelt.set_pose("attack",smoothstep(.02,.355,.48-b.left))
 			if b.left<=.076:
 				b.state="rest"

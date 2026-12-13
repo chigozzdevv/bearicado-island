@@ -39,6 +39,11 @@ var _rush := 0.0
 var _stagger := 0.0
 var _recoil := 0.0
 var _recoil_side := 1.0
+var _high_hit := 0.0
+var _favour := 0.0
+var _wounded := 0.0
+var _plant := 0.0
+var breath_offset := 0.0
 var _landing := 0.0
 var _chest_lag := 0.0
 var _head_lag := 0.0
@@ -120,6 +125,11 @@ func reset_pose() -> void:
 	_stagger = 0.0
 	_recoil = 0.0
 	_recoil_side = 1.0
+	_high_hit = 0.0
+	_wounded = 0.0
+	_favour = 0.0
+	_plant = 0.0
+	breath_offset = 0.0
 	_landing = 0.0
 	_age = 0.0
 	_previous_yaw = atan2(global_basis.z.x, global_basis.z.z)
@@ -130,6 +140,12 @@ func reset_pose() -> void:
 func startle_from_light(side: float = 1.0) -> void:
 	_flinch = 1.0
 	_recoil_side = signf(side) if absf(side) > .05 else _recoil_side
+	_high_hit = 0.0
+
+func recoil_from(side: float, height: float, loss: float) -> void:
+	startle_from_light(side)
+	_high_hit = smoothstep(0.7,1.35,height)
+	_wounded = clampf(loss,0.0,1.0) * _recoil_side
 
 func set_motion(speed: float) -> void:
 	_speed = maxf(speed,0.0)
@@ -145,7 +161,8 @@ func set_pose(pose: String, weight: float = 1.0) -> void:
 	_weight = clampf(weight,0.0,1.0)
 
 func _stride_length() -> float:
-	return stride_scale * lerpf(1.78,3.08,smoothstep(2.2,5.6,_speed))
+	# Keep the paws inside their reach until the end of stance.
+	return stride_scale * lerpf(1.78,2.85,smoothstep(2.2,5.6,_speed))
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
@@ -178,6 +195,10 @@ func _animate(delta: float) -> void:
 	_bank = lerpf(_bank,clampf(rate*0.15,-1,1)*_pace,1-exp(-9.0*delta))
 	var coil_target := smoothstep(.08,.8,_weight) if _pose == "windup" else 0.0
 	var swipe_target := _weight if _pose == "attack" else 0.0
+	# Don't drop the loaded paw back to neutral between wind-up and extension.
+	if _pose == "attack":
+		coil_target = _coil * (1.0 - smoothstep(.05,.62,swipe_target))
+	_plant = lerpf(_plant, _weight if _pose == "plant" else 0.0, ease)
 	_coil = lerpf(_coil,coil_target,1.0-exp(-delta*(13.0 if swipe_target>0.0 else 9.0)))
 	var recovering := _swipe > swipe_target
 	_swipe = lerpf(_swipe,swipe_target,1.0-exp(-delta*(11.0 if recovering else 26.0)))
@@ -185,10 +206,12 @@ func _animate(delta: float) -> void:
 	_stagger = lerpf(_stagger, _weight if _pose=="stagger" else 0.0, ease)
 	_collapse = lerpf(_collapse,1.0 if _pose=="defeat" else 0.0,1.0-exp(-delta*6.8))
 	_flinch = maxf(0.0,_flinch-delta*2.7)
-	var breathing := (1.0-_collapse)*(1.0-_pace)*sin(_age*2.2)
+	var breathing := (1.0-_collapse)*(1.0-_pace)*sin(_age*2.2+breath_offset)
 	# A new hit keeps the existing recoil rather than resetting the neck to rest.
 	_recoil = lerpf(_recoil, _flinch*_flinch*_recoil_side, 1.0-exp(-delta*25.0))
 	var recoil := absf(_recoil)
+	_favour = lerpf(_favour, _wounded * (1.0-_collapse), 1.0-exp(-delta*6.0))
+	var limp := _favour * (0.62 + 0.38*swing*_pace)
 	var load := pow(maxf(0.0,cos(2.0*TAU*_phase-0.73)),2.0)*_pace
 	# The shoulders absorb the forepaw strike first. The neck trails the chest,
 	# then the hindquarters take the load as the animal settles back on all fours.
@@ -202,19 +225,21 @@ func _animate(delta: float) -> void:
 	_brace = lerpf(_brace,_swipe,1.0-exp(-delta*12.0/weight_shift))
 	var twist := hand*(.18*_coil-.21*_swipe-.046*_brace)
 	var dip := .058*_pace+.11*_coil+.12*_collapse+.055*_stagger+.052*_landing+.069*_hind_load
+	dip += .14*_plant + .045*absf(limp) + .085*recoil*(1.0-_high_hit)
 	var bound := -cos(TAU*_phase-0.63)*sprint
 	var bounce := .045*bound + .021*sin(2.0*TAU*_phase)*_pace - .044*weight_shift*load
 	var rest := _skeleton.get_bone_rest(_pelvis).origin
-	_skeleton.set_bone_pose_position(_pelvis,rest + Vector3(.044*swing*_pace+hand*(.095*_coil-.052*_brace)+.055*_recoil,
-		.009*breathing-dip+bounce,.145*_coil-.16*_swipe-.061*_brace+.095*recoil))
+	_skeleton.set_bone_pose_position(_pelvis,rest + Vector3(.044*swing*_pace+hand*(.095*_coil-.052*_brace)+.11*_recoil+.065*limp,
+		.009*breathing-dip+bounce,.145*_coil-.16*_swipe-.061*_brace+.095*recoil+.18*_plant))
 	_rotate(_pelvis,.017*swing*_pace, .033*swing*_pace, .049*swing*_pace-.09*hand*_coil)
 	_rotate(_spine,.058*bound-.085*_coil-.055*_collapse+.125*(_hind_load-_chest_lag), -.05*swing*_pace+.49*twist)
-	_rotate(_chest,.066*bound+.12*_coil-.11*_swipe-.052*load-.06*_landing-.098*_chest_lag+.08*recoil, .77*twist+.12*_bank,.86*twist+.12*_bank+.065*swing*_pace*weight_shift-.13*_recoil)
+	_rotate(_chest,.066*bound+.12*_coil-.11*_swipe-.052*load-.06*_landing-.098*_chest_lag+.08*recoil-.1*_plant,
+		.77*twist+.12*_bank,.86*twist+.12*_bank+.065*swing*_pace*weight_shift-.2*_recoil-.1*limp)
 	_look_ahead = lerpf(_look_ahead, head_lead*(1.0-_collapse), 1.0-exp(-delta*10.0))
-	var tracking := .062*sin(_age*1.09)*(1.0-_pace)*(1.0-_collapse)+_look_ahead*0.54
+	var tracking := .062*sin(_age*1.09+breath_offset)*(1.0-_pace)*(1.0-_collapse)+_look_ahead*0.54
 	_rotate(_neck,-.116*_head_lag+.026*breathing+.054*swing*_pace-.34*_coil-.08*_swipe-.18*_rush+.18*_stagger,
 		tracking-.53*twist-.35*_recoil+.20*_bank-.47*_collapse*fall_side,.13*_recoil)
-	_rotate(_head,.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+.14*recoil+.10*_rush-.10*_collapse+.12*_coil,
+	_rotate(_head,.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+(.10+.26*_high_hit)*recoil+.10*_rush-.10*_collapse+.12*_coil,
 		tracking*.5-.32*twist,hand*.07*_coil-.047*swing*_pace-.22*_collapse*fall_side)
 	var pressure := Vector4.ZERO
 	# Both forelegs share the chest, both hind legs share the pelvis.
@@ -247,9 +272,17 @@ func _animate(delta: float) -> void:
 			target.x += anchor.z*across - anchor.x*inset - offset.x*angle*.5
 			target.z += offset.x*(1.0-along) - anchor.x*across - anchor.z*inset
 		if i == striking_paw:
-			var arc := sin(_swipe*PI)
-			target += Vector3(hand*(-.19*_coil-.22*arc+.16*_swipe),.43*_coil+.365*_swipe+.245*arc,-.08*_coil-.91*_swipe)
+			# Recover low over the snow instead of retracing the raised swing.
+			var arc := sin(_swipe*PI) * (0.12 if recovering else 1.0)
+			var lift := .43*_coil*(1.0-_swipe)+.365*_swipe+.19*arc
+			target += Vector3(hand*(-.19*_coil-.22*arc+.16*_swipe),lift,-.08*_coil-.91*_swipe)
 			paw_roll += .58*_coil-.4*_swipe+.26*arc
+		elif fore:
+			target.y = lerpf(target.y,anchor.y,smoothstep(.43,.88,_swipe))
+		if fore and _recoil * anchor.x < 0:
+			# The struck side briefly unloads while the opposite shoulder braces.
+			target.y += .18*recoil*(1.0-_swipe)
+			target.z += .14*recoil
 		var lower_side := (side-.5)*fall_side > 0
 		target.y += (.18 if lower_side else .31)*_collapse
 		target.z += ((-.24 if lower_side else .12) if fore else (-.11 if lower_side else -.32))*_collapse

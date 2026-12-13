@@ -17,6 +17,8 @@ var left:=0.
 var target:=""
 var committed:=Vector3.ZERO
 var charge_rest := 0.0
+var flank_until := 0.0
+var warning_time := 0.0
 var victim: Node3D
 var aim:=Vector3.FORWARD
 var crossed:=false
@@ -39,6 +41,8 @@ var _fall_velocity := Vector3.ZERO
 var _momentum := Vector3.ZERO
 var _impact_velocity := Vector3.ZERO
 var _floor_tick:=0.
+var _floor_y := INF
+var _probe := PhysicsRayQueryParameters3D.new()
 var _accel:=0.
 var _blocked:=0.
 var _detour:=Vector3.ZERO
@@ -47,6 +51,7 @@ var _detour_time:=0.
 func _ready() -> void:
 	motion_mode=MOTION_MODE_FLOATING
 	collision_mask=1|2|4|8
+	_probe.collision_mask = 1
 	_body.shape=_shape
 	_body.rotation.x=PI*.5
 	add_child(_body)
@@ -133,9 +138,13 @@ func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3
 	pelt.stride_scale = clampf(size,0.72,1.28)
 	pelt.weight_shift = 0.64 if kind=="cub" else (1.38 if kind=="old_red" else 1.0)
 	pelt.head_lead = 0.0
-	pelt._phase = fposmod(float(rank) * 0.37, 1.0)
+	pelt._phase = fposmod(float(rank) * 0.37 + index * 0.21, 1.0)
+	pelt.striking_paw = index % 2
+	pelt.breath_offset = fposmod(index * 2.4, TAU)
 	pelt.fallen_shadow(false)
 	_floor_tick=.025*rank
+	_floor_y = INF
+	_dust.position = Vector3.ZERO
 	collision_layer=8
 	global_position=at
 	rotation.y=atan2(-look.x,-look.z)
@@ -153,7 +162,11 @@ func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3
 	break_until = 0.0
 	ice_run = false
 	charge_rest = 0.0
+	flank_until = 0.0
+	warning_time = 0.0
 	victim = null
+	shove = Vector3.ZERO
+	committed = at
 	_impact_velocity = Vector3.ZERO
 	_momentum = Vector3.ZERO
 	_stain.hide()
@@ -215,18 +228,33 @@ func travel_to(goal:Vector3,speed:float,delta:float,use_avoidance:bool=true) -> 
 	else:_blocked=0
 	# Capsule separation can push a bear up a neighbour. Only terrain may change elevation.
 	global_position.y=before.y
-	_floor_tick-=delta
-	if _floor_tick<=0:
-		_floor_tick=.12
-		var at:=global_position
-		var ray:=PhysicsRayQueryParameters3D.create(at+Vector3.UP*.36,at-Vector3.UP*1.45,1)
-		var floor_hit:=get_world_3d().direct_space_state.intersect_ray(ray)
-		if not floor_hit.is_empty() and floor_hit.normal.y>.71 and float(floor_hit.position.y)-at.y<.28:
-			global_position.y=floor_hit.position.y+.018
 	var moved:=global_position-before
 	_momentum = Vector3(moved.x, 0, moved.z)/maxf(delta, .001)
+	_follow_ground(delta, _momentum)
 	pelt.travel(Vector2(moved.x,moved.z).length(),delta)
 	pelt.set_pose("charge" if state=="lunge" else ("rush" if state in ["drive","rush"] else "walk"),1.0)
+
+func _ground(at: Vector3) -> Dictionary:
+	_probe.from = at + Vector3.UP * .36
+	_probe.to = at - Vector3.UP * 1.45
+	return get_world_3d().direct_space_state.intersect_ray(_probe)
+
+func can_plant(at: Vector3) -> bool:
+	var floor_hit := _ground(at)
+	return not floor_hit.is_empty() and floor_hit.normal.y > .71 and absf(float(floor_hit.position.y) - at.y) < .32
+
+func _follow_ground(delta: float, movement: Vector3) -> void:
+	# Sample the next foothold at the usual cadence, then climb or descend
+	# over several ticks. The body must settle on the actual ramp after a fall.
+	_floor_tick -= delta
+	if _floor_tick <= 0.0:
+		_floor_tick = .12
+		var at := global_position
+		var floor_hit := _ground(at + (movement * .08).limit_length(.34))
+		if not floor_hit.is_empty() and floor_hit.normal.y > .71 and float(floor_hit.position.y) - at.y < .28:
+			_floor_y = floor_hit.position.y + .018
+	if is_finite(_floor_y) and absf(global_position.y - _floor_y) > .0001:
+		global_position.y = move_toward(global_position.y, _floor_y, 1.65*delta)
 
 func stop() -> void:
 	_momentum = Vector3.ZERO
@@ -234,10 +262,19 @@ func stop() -> void:
 	_accel=0
 	pelt.set_motion(0)
 
+func plant() -> void:
+	# Carry the last half-step into the brace, along the committed line only.
+	_impact_velocity = aim * clampf(_momentum.dot(aim) * 0.51, 0.0, 1.75)
+	stop()
+
 func hit(amount: int, origin: Vector3, contact: Vector3, stagger: bool) -> void:
 	hp = maxi(0, hp - amount)
 	var direction := (contact - origin).normalized()
-	pelt.startle_from_light(direction.dot(global_basis.x))
+	var local := to_local(contact) / size
+	var side := direction.dot(global_basis.x)
+	if absf(side) < 0.20:
+		side = -local.x if absf(local.x) > 0.05 else sway_side
+	pelt.recoil_from(side, local.y, 1.0 - float(hp) / initial_hp)
 	_blood.global_position = contact
 	_blood.direction = (Vector3.UP * 0.65 + direction * 0.82).normalized()
 	_blood.restart()
@@ -245,8 +282,9 @@ func hit(amount: int, origin: Vector3, contact: Vector3, stagger: bool) -> void:
 	if hp == 0:
 		state = "fallen"
 		left = 9.0
+		_floor_tick = 0.0
 		_fall_age = 0.0
-		_fall_side = -1.0 if direction.dot(global_basis.x) < 0.0 else 1.0
+		_fall_side = signf(side)
 		pelt.fall_side = _fall_side
 		_fall_velocity = (_momentum * .6 + _impact_velocity).limit_length(3.4)
 		_fall_velocity += Vector3(direction.x, 0.0, direction.z) * (0.58 / size)
@@ -256,7 +294,15 @@ func hit(amount: int, origin: Vector3, contact: Vector3, stagger: bool) -> void:
 	elif stagger and state not in ["lunge","drive"]:
 		state = "stagger"
 		left = 0.22 if kind == "old_red" else 0.34
-		_impact_velocity = Vector3(direction.x, 0.0, direction.z) * (1.55 / maxf(size * size, 0.5))
+		_impact_velocity = _momentum * 0.22 + Vector3(direction.x, 0.0, direction.z) * (1.55 / maxf(size * size, 0.5))
+		stop()
+	elif state in ["approach","flank"] and kind != "old_red" and amount * 3 >= initial_hp:
+		# A startled runner checks its stride and plants across the incoming
+		# impulse. Once the pounce starts it must still finish its line.
+		state = "stagger"
+		left = 0.19
+		_impact_velocity = _momentum * 0.52 + Vector3(direction.x,0,direction.z) / size
+		_impact_velocity += global_basis.x * signf(side) * 0.64
 		stop()
 
 func startle(away: Vector3) -> void:
@@ -270,6 +316,12 @@ func startle(away: Vector3) -> void:
 
 func settle_impact(delta: float) -> void:
 	if _impact_velocity.length_squared() <= 0.01:
+		if not _impact_velocity.is_zero_approx():
+			_impact_velocity = Vector3.ZERO
+			_floor_tick = 0.0
+		elif is_finite(_floor_y) and absf(global_position.y - _floor_y) < .0001:
+			return
+		_follow_ground(delta, Vector3.ZERO)
 		return
 	var ground := global_position.y
 	var hit := move_and_collide(_impact_velocity * delta)
@@ -277,7 +329,9 @@ func settle_impact(delta: float) -> void:
 	if hit:
 		_impact_velocity = _impact_velocity.slide(hit.get_normal()) * 0.32
 		_impact_velocity.y = 0.0
+	_follow_ground(delta, _impact_velocity)
 	_impact_velocity = _impact_velocity.move_toward(Vector3.ZERO, 7.8 * delta)
+	if left <= 0.0: _impact_velocity = Vector3.ZERO
 
 func settle(delta: float) -> void:
 	var before := _fall_age
@@ -292,6 +346,8 @@ func settle(delta: float) -> void:
 				_fall_velocity = _fall_velocity.slide(obstacle.get_normal()) * .25
 				_fall_velocity.y = 0.0
 			_fall_velocity = _fall_velocity.move_toward(Vector3.ZERO, delta * 7.5)
+		if before < .52:
+			_follow_ground(delta, _fall_velocity)
 		# Buckle at the knees, tip about the ribcage, then absorb the
 		# shoulder impact. Rotating about the feet buried the entire flank.
 		var fold := smoothstep(.02, .29, _fall_age)
@@ -308,9 +364,12 @@ func settle(delta: float) -> void:
 			_dust.emitting = true
 		if before < .52 and _fall_age >= .52:
 			collision_layer = 0
-			_stain.position = Vector3(.18 * _fall_side, .013, -.65) * size
-			_stain.scale = Vector3(0.64, 1.0, 1.05) * size
-			_stain.show()
+			var ground := _ground(to_global(Vector3(.18 * _fall_side, 0, -.65) * size))
+			if not ground.is_empty() and ground.normal.y > .71:
+				var frame := Basis(Quaternion(Vector3.UP, ground.normal)) * global_basis
+				_stain.global_transform = Transform3D(frame.scaled_local(Vector3(.64, 1., 1.05) * size),
+					ground.position + ground.normal * .008)
+				_stain.show()
 		pelt.tick_pose(delta, global_position, true, false)
 	if left <= 0.0:
 		reset()
