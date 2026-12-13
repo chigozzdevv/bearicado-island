@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://we72n5k5wusx"
-path="res://.godot/imported/soren.png-0f04beafa7d073e8eec87037e5d4dfe3.ctex"
+path.s3tc="res://.godot/imported/soren.png-0f04beafa7d073e8eec87037e5d4dfe3.s3tc.ctex"
+path.etc2="res://.godot/imported/soren.png-0f04beafa7d073e8eec87037e5d4dfe3.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://characters/faces/skin/soren.png"
-dest_files=["res://.godot/imported/soren.png-0f04beafa7d073e8eec87037e5d4dfe3.ctex"]
+dest_files=["res://.godot/imported/soren.png-0f04beafa7d073e8eec87037e5d4dfe3.s3tc.ctex", "res://.godot/imported/soren.png-0f04beafa7d073e8eec87037e5d4dfe3.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6wb4qitrc8co"
-path="res://.godot/imported/iven_relief.png-198e02d0eac3e92d9014732702b1390f.ctex"
+path.s3tc="res://.godot/imported/iven_relief.png-198e02d0eac3e92d9014732702b1390f.s3tc.ctex"
+path.etc2="res://.godot/imported/iven_relief.png-198e02d0eac3e92d9014732702b1390f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://characters/faces/skin/iven_relief.png"
-dest_files=["res://.godot/imported/iven_relief.png-198e02d0eac3e92d9014732702b1390f.ctex"]
+dest_files=["res://.godot/imported/iven_relief.png-198e02d0eac3e92d9014732702b1390f.s3tc.ctex", "res://.godot/imported/iven_relief.png-198e02d0eac3e92d9014732702b1390f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

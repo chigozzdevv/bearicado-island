@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://benaxe3fh72ui"
-path="res://.godot/imported/oskar_relief.png-2ee7a4097de6d713115f414b091c8ea7.ctex"
+path.s3tc="res://.godot/imported/oskar_relief.png-2ee7a4097de6d713115f414b091c8ea7.s3tc.ctex"
+path.etc2="res://.godot/imported/oskar_relief.png-2ee7a4097de6d713115f414b091c8ea7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://characters/faces/skin/oskar_relief.png"
-dest_files=["res://.godot/imported/oskar_relief.png-2ee7a4097de6d713115f414b091c8ea7.ctex"]
+dest_files=["res://.godot/imported/oskar_relief.png-2ee7a4097de6d713115f414b091c8ea7.s3tc.ctex", "res://.godot/imported/oskar_relief.png-2ee7a4097de6d713115f414b091c8ea7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

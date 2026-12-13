@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkry43ihvrnog"
-path="res://.godot/imported/runa_relief.png-c3eaf07ffdc44d93f7ac07ef850b72c9.ctex"
+path.s3tc="res://.godot/imported/runa_relief.png-c3eaf07ffdc44d93f7ac07ef850b72c9.s3tc.ctex"
+path.etc2="res://.godot/imported/runa_relief.png-c3eaf07ffdc44d93f7ac07ef850b72c9.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://characters/faces/skin/runa_relief.png"
-dest_files=["res://.godot/imported/runa_relief.png-c3eaf07ffdc44d93f7ac07ef850b72c9.ctex"]
+dest_files=["res://.godot/imported/runa_relief.png-c3eaf07ffdc44d93f7ac07ef850b72c9.s3tc.ctex", "res://.godot/imported/runa_relief.png-c3eaf07ffdc44d93f7ac07ef850b72c9.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
