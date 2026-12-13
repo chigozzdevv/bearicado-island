@@ -50,6 +50,15 @@ func run() -> void:
 	var mesh := animal.find_child("Grizzly",true,false) as MeshInstance3D
 	var hair := animal.find_child("GuardHair",true,false) as MeshInstance3D
 	check(mesh and hair and mesh.skin and hair.skin and animal._skeleton.get_bone_count()==17,"Textured grizzly imports with its coat, guard hairs and fitted rig")
+	var compact := mesh.get_meta("mobile_coat") as ArrayMesh
+	check(compact and compact.surface_get_array_len(0) < mesh.mesh.surface_get_array_len(0) * 0.7, "Mobile skinning uses fewer vertices")
+	if compact:
+		var buffers := compact.surface_get_arrays(0)
+		var box := compact.get_aabb()
+		var full := mesh.mesh.get_aabb()
+		check(box.position.distance_to(full.position)<.005 and box.end.distance_to(full.end)<.005, "The mobile coat retains its full silhouette bounds")
+		check(buffers[Mesh.ARRAY_BONES].size()==4*buffers[Mesh.ARRAY_VERTEX].size() and buffers[Mesh.ARRAY_WEIGHTS].size()==buffers[Mesh.ARRAY_BONES].size(), "Every compact vertex retains four bone weights")
+		mesh.mesh = compact
 	animal._phase = .27
 	animal._pace = 1.0
 	animal.travel(.02,1.0/60)

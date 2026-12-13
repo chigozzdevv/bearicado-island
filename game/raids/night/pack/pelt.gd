@@ -18,6 +18,7 @@ var _eyes: Node3D
 var _marks: Node3D
 var _eye_material:=ShaderMaterial.new()
 var _elapsed:=0.0
+var pose_slot := 0
 var _kind:=""
 var _scars:=0
 var eyeshine := true
@@ -44,8 +45,8 @@ func _ready() -> void:
 		_eye_mesh=SphereMesh.new()
 		_eye_mesh.radius=.018
 		_eye_mesh.height=.031
-		_eye_mesh.radial_segments=16
-		_eye_mesh.rings=7
+		_eye_mesh.radial_segments = 8 if OS.has_feature("mobile") else 16
+		_eye_mesh.rings = 3 if OS.has_feature("mobile") else 7
 	for side:float in [-1,1]:
 		var pupil:=MeshInstance3D.new()
 		pupil.mesh=_eye_mesh
@@ -120,17 +121,25 @@ func tick_pose(delta:float, viewer:Vector3, visible_here:bool, nearby:bool) -> v
 	var distance:=global_position.distance_squared_to(viewer)
 	var detailed := visible_here and (nearby or distance < 92.0)
 	var detail: int = get_viewport().get_meta(&"graphics_mode",2)
-	_tufts.visible=detailed and detail==2 and not OS.has_feature("mobile")
-	var frame := 1.0 / 60.0 if detailed and not OS.has_feature("mobile") else (1.0 / 30.0 if visible_here else 0.16)
-	if visible_here and not detailed and detail==0: frame = 0.05
-	if _elapsed<frame:return
+	var mobile := OS.has_feature("mobile")
+	_tufts.visible = detailed and detail == 2 and not mobile
+	if mobile and detail == 0:
+		# Spread the leg solves over consecutive physics ticks. Each rig still
+		# advances by the full time since its last pose.
+		var period := (2 if detailed else 3) if visible_here else 10
+		if (Engine.get_physics_frames()+pose_slot) % period != 0 and _elapsed < 0.16: return
+	else:
+		var frame := 1.0 / 60.0 if detailed and not mobile else (1.0 / 30.0 if visible_here else 0.16)
+		if visible_here and not detailed and detail==0: frame = 0.05
+		if _elapsed<frame: return
 	_animate(_elapsed)
 	_frost.advance(self,visible_here,distance)
 	_elapsed=0.0
 	var gaze:=viewer-global_position
 	gaze.y=0
 	var front:=(-global_basis.z).normalized().dot(gaze.normalized())
-	_eyes.visible=visible_here and front>-.15 and distance<450
+	_eyes.visible = visible_here and front > -.15 and distance < (90.0 if mobile and detail == 0 else 450.0)
+	if not _eyes.visible: return
 	var facing:=clampf((front-.37)*1.59,0,1)
 	var blink := smoothstep(.956, 1., cos(_age*1.73+float(get_instance_id()%19)))
 	var shut := maxf(_collapse, maxf(.65*absf(_recoil), blink*(1.0-_swipe)))

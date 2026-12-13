@@ -50,9 +50,13 @@ var _brace := 0.0
 
 func _ready() -> void:
 	var model := MODEL.instantiate() as Node3D
-	add_child(model)
 	var surface := model.find_child("Grizzly",true,false) as MeshInstance3D
 	var guard := model.find_child("GuardHair",true,false) as MeshInstance3D
+	# The mobile pack uses a single coat. Keep the rig, skip the second skinned surface.
+	if OS.has_feature("mobile"):
+		guard.mesh = null
+		surface.mesh = surface.get_meta("mobile_coat", surface.mesh)
+	add_child(model)
 	var undercoat := ShaderMaterial.new()
 	undercoat.shader = preload("res://characters/visuals/grizzly-coat.gdshader")
 	undercoat.set_shader_parameter("base",COAT)

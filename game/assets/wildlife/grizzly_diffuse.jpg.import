@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dlo6aaxwh5shd"
-path="res://.godot/imported/grizzly_diffuse.jpg-04eb12708cf9b8029f308cb3f86292cd.ctex"
+path.s3tc="res://.godot/imported/grizzly_diffuse.jpg-04eb12708cf9b8029f308cb3f86292cd.s3tc.ctex"
+path.etc2="res://.godot/imported/grizzly_diffuse.jpg-04eb12708cf9b8029f308cb3f86292cd.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "cc1c12c2612b819219fe351ad0563dc7"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/wildlife/grizzly_diffuse.jpg"
-dest_files=["res://.godot/imported/grizzly_diffuse.jpg-04eb12708cf9b8029f308cb3f86292cd.ctex"]
+dest_files=["res://.godot/imported/grizzly_diffuse.jpg-04eb12708cf9b8029f308cb3f86292cd.s3tc.ctex", "res://.godot/imported/grizzly_diffuse.jpg-04eb12708cf9b8029f308cb3f86292cd.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

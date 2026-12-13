@@ -128,6 +128,7 @@ func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3
 	pelt.scale=Vector3.ONE*size
 	pelt.position=Vector3.ZERO
 	pelt.rotation=Vector3.ZERO
+	pelt.pose_slot = index
 	pelt.dress(kind,scars)
 	pelt.stride_scale = clampf(size,0.72,1.28)
 	pelt.weight_shift = 0.64 if kind=="cub" else (1.38 if kind=="old_red" else 1.0)
