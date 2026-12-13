@@ -21,7 +21,6 @@ const POINTS := [
 	Vector2(-8.94,0.2), Vector2(-9.06,5.4), Vector2(-7.65,6.48), Vector2(-4.1,6.52)
 ]
 var _graph := AStar2D.new()
-var _known := false
 var _cooldown := 0.0
 var _route := PackedVector2Array()
 var _previous := Vector2(INF,INF)
@@ -37,7 +36,6 @@ func _init() -> void:
 func reset() -> void:
 	_graph.clear()
 	_route.clear()
-	_known = false
 	_cooldown = 0.0
 	_previous = Vector2(INF,INF)
 
@@ -55,13 +53,39 @@ func _clear(space: PhysicsDirectSpaceState3D, a: Vector2, b: Vector2) -> bool:
 	_clearance.motion = Vector3(b.x-a.x,0.0,b.y-a.y)
 	return space.cast_motion(_clearance)[0] >= 1.0
 
-func _build(space: PhysicsDirectSpaceState3D) -> void:
+func _build() -> void:
+	# Keep every possible shortcut until it actually lies on a candidate
+	# path. Most pairs never need a physics query.
 	for i in POINTS.size():
 		_graph.add_point(i,POINTS[i])
 		for j in i:
-			if POINTS[i].distance_squared_to(POINTS[j]) < 360 and _clear(space,POINTS[i],POINTS[j]):
+			if POINTS[i].distance_squared_to(POINTS[j]) < 360:
 				_graph.connect_points(i,j)
-	_known = true
+
+func _find_path(space: PhysicsDirectSpaceState3D, start: int, end: int) -> PackedVector2Array:
+	# Discard blocked edges and retry until the shortest path is clear.
+	# Recheck open segments on the next request in case cargo has moved.
+	var checked := PackedByteArray()
+	checked.resize((end + 1) * POINTS.size())
+	var ids := _graph.get_id_path(start,end)
+	while not ids.is_empty():
+		var clear := true
+		for i in range(1,ids.size()):
+			var high := maxi(ids[i-1],ids[i])
+			var low := mini(ids[i-1],ids[i])
+			var key := high * POINTS.size() + low
+			if checked[key]: continue
+			if _clear(space,_graph.get_point_position(high),_graph.get_point_position(low)):
+				checked[key] = 1
+			else:
+				_graph.disconnect_points(high,low)
+				clear = false
+		if clear:
+			var result := PackedVector2Array()
+			for id in ids: result.append(_graph.get_point_position(id))
+			return result
+		ids = _graph.get_id_path(start,end)
+	return PackedVector2Array()
 
 func _on_jetty(point: Vector2) -> bool:
 	return point.y >= JETTY_TOE.y - 0.4 and point.distance_to(Geometry2D.get_closest_point_to_segment(point,JETTY_TOE,JETTY_HEAD)) < 1.18
@@ -112,19 +136,19 @@ func advance(delta: float, space: PhysicsDirectSpaceState3D, at: Vector3, target
 	if _clear(space,pos,goal):
 		if goal != final_goal: _route.append(final_goal)
 		return
-	if not _known:
-		_build(space)
+	if _graph.get_point_count() == 0:
+		_build()
 	var start := POINTS.size()
 	var end := start+1
 	_graph.add_point(start,pos)
 	_graph.add_point(end,goal)
 	for i in POINTS.size():
 		var waypoint: Vector2 = POINTS[i]
-		if waypoint.distance_squared_to(pos) < 740 and _clear(space,pos,waypoint):
+		if waypoint.distance_squared_to(pos) < 740:
 			_graph.connect_points(start,i)
-		if waypoint.distance_squared_to(goal) < 740 and _clear(space,goal,waypoint):
+		if waypoint.distance_squared_to(goal) < 740:
 			_graph.connect_points(end,i)
-	var path := _graph.get_point_path(start,end)
+	var path := _find_path(space,start,end)
 	_graph.remove_point(start)
 	_graph.remove_point(end)
 	if path.size() > 1:
