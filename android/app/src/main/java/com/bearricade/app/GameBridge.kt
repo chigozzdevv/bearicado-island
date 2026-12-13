@@ -33,6 +33,11 @@ internal class GameBridge(engine: Godot, private val host: GameActivity) : Godot
     private var refreshing = false
 
     @UsedByGodot
+    fun backgroundGame() {
+        host.runOnUiThread { host.moveTaskToBack(true) }
+    }
+
+    @UsedByGodot
     fun islandOrigin(): String = BuildConfig.BACKEND_URL
 
     @UsedByGodot

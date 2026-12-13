@@ -4,9 +4,11 @@ import android.graphics.Color
 import android.content.Intent
 import com.bearricade.app.island.Watch
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.addCallback
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -75,7 +77,18 @@ class GameActivity : FragmentActivity(), GodotHost {
                 supportFragmentManager.beginTransaction().replace(R.id.game_container, it).commitNow()
             }
         }
+        onBackPressedDispatcher.addCallback(this) { fragment?.onBackPressed() }
         hideSystemBars()
+    }
+
+    // Send a hardware Back through the same path as a gesture. Otherwise
+    // the render view also receives it as Escape and navigates twice.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+            onBackPressedDispatcher.onBackPressed()
+        }
+        return true
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

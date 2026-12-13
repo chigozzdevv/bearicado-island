@@ -17,6 +17,7 @@ var _pan := 0.0
 
 
 func _ready() -> void:
+	get_tree().set_quit_on_go_back(false)
 	Profile.apply_audio()
 	_menu = Menu.new()
 	add_child(_menu)
@@ -39,6 +40,23 @@ func _ready() -> void:
 	_menu.territories_requested.connect(_refresh_territories)
 	_menu.market_receipt.connect(_sign_market_receipt)
 	_load_village.call_deferred()
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST or not is_inside_tree(): return
+	if _booting or (_menu.visible and _menu.page in ["home","error"]):
+		if Engine.has_singleton("Bearricade"):
+			Engine.get_singleton("Bearricade").call("backgroundGame")
+		else:
+			get_tree().quit()
+	elif _brief.visible:
+		_brief.cancel()
+	elif _menu.visible:
+		if _menu._live.get("waiting",false): return
+		if _menu.page=="pause": _resume()
+		else: _menu._back()
+	elif is_instance_valid(_village):
+		_village._request_menu()
 
 
 func _load_village() -> void:

@@ -15,6 +15,7 @@ func run() -> void:
 	var app := Island.instantiate()
 	app.briefings = true
 	root.add_child(app)
+	check(not is_quit_on_go_back(),"Back leaves navigation to the island")
 	while app._menu.page=="loading": await process_frame
 	var game=app._village
 	var paper=app._brief
@@ -24,8 +25,19 @@ func run() -> void:
 	check(paper.visible and game._map_open and not game._player.active and not game.preparation.active,"First Play pauses the island until Proceed")
 	check(paper._body.visible_characters>0 and paper._body.visible_characters<paper.message.length() and "SOL" in paper.message and "Mara" in paper.message,"The scroll writes the market rule and first rescue")
 	check(not Profile.data().has_section_key("briefing","route_river"),"Reading alone never consumes a briefing")
+	app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(app._menu.visible and app._menu.page=="home" and not paper.visible,"Android Back closes the scroll without losing progress")
+	app._menu._continue_story()
+	check(paper.visible,"The scroll returns after leaving without starting")
 	paper._go.pressed.emit()
 	check(not paper.visible and game._player.active and game.preparation.remaining==60 and game.preparation.active,"Proceed starts with a full minute")
+	app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(game._map_open and app._menu.page=="pause","Android Back pauses the active watch")
+	app._menu.show_page("settings")
+	app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(app._menu.page=="pause","Settings returns to the paused game menu")
+	app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not game._map_open and game._player.active,"Back resumes the paused watch")
 	check(not paper.present(first),"Returning does not repeat the introduction")
 	var ridge := {"island":true,"gather":true,"territory":"ridge","journey":"lamps"}
 	check(paper.present(ridge) and "Tova" in paper.message,"A newly unlocked route explains the next rescue")
