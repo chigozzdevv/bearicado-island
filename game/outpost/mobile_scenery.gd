@@ -2,6 +2,8 @@ extends RefCounted
 ## Repeated ironwork, boards and stones share geometry inside small culling cells.
 ## The original leaf nodes stay available to scene scripts. Physics belongs to their parents.
 
+const Architecture := preload("res://outpost/architecture.gd")
+const Geometry := preload("res://world/geometry.gd")
 const WATCH_SKY := "res://assets/textures/watch-sky.jpg"
 
 var _forest: Array[Dictionary] = []
@@ -78,6 +80,55 @@ func _spruce_crown(variant: int) -> ArrayMesh:
 			surface.set_normal((Vector3.UP + across * (corner.x - 0.5) * 1.28).normalized())
 			surface.add_vertex(across * ((corner.x - 0.5) * 0.8) + Vector3.UP * (1.035-corner.y*1.08))
 	return surface.commit()
+
+
+# A settlement switches on and off as a whole. Its stationary fittings can
+# share one indexed surface while their original collision shapes stay put.
+static func fittings(site: Node3D, palette: Dictionary, key: String) -> void:
+	var library := Geometry.library()
+	var finish := {}
+	for name: String in Architecture.PAINT:
+		finish[palette[name]] = name
+	var parts: Array[MeshInstance3D] = []
+	for mesh: MeshInstance3D in site.find_children("*","MeshInstance3D",true,false):
+		if mesh.visible and mesh.mesh is PrimitiveMesh and finish.has(mesh.material_override):
+			parts.append(mesh)
+	if parts.is_empty(): return
+	if not library.has(key):
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var inverse := site.global_transform.affine_inverse()
+		var base := 0
+		for part in parts:
+			var id: String = finish[part.material_override]
+			var pose := inverse*part.global_transform
+			var normal_matrix := pose.basis.inverse().transposed()
+			var arrays := part.mesh.surface_get_arrays(0)
+			var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var coords: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var kind := Architecture.MeshBatch.finish(id)
+			var scale_uv := Vector2(pose.basis.x.length(), pose.basis.y.length())
+			var offset := Vector2(pose.origin.x,pose.origin.z)*0.41
+			for i in positions.size():
+				var n := (normal_matrix*normals[i]).normalized()
+				surface.set_normal(n)
+				surface.set_color(Architecture.PAINT[id])
+				surface.set_uv(coords[i]*scale_uv+offset)
+				surface.set_uv2(Vector2(kind,n.y))
+				surface.add_vertex(pose*positions[i])
+			if arrays[Mesh.ARRAY_INDEX] == null:
+				for i in positions.size(): surface.add_index(base+i)
+			else:
+				for i: int in arrays[Mesh.ARRAY_INDEX]: surface.add_index(base+i)
+			base += positions.size()
+		library[key] = surface.commit()
+	var combined := MeshInstance3D.new()
+	combined.name = "Fittings"
+	combined.mesh = library[key]
+	combined.material_override = palette.facade
+	site.add_child(combined)
+	for part in parts: part.hide()
 
 
 static func batch(winter: Node3D, moving: Array[Node3D]) -> void:

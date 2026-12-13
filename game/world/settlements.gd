@@ -4,6 +4,8 @@ extends RefCounted
 
 const Architecture := preload("res://outpost/architecture.gd")
 const Trails := preload("res://outpost/settlement.gd")
+const Scenery := preload("res://outpost/mobile_scenery.gd")
+static var _trail_material: ShaderMaterial
 const Territories := preload("res://world/territories.gd")
 
 
@@ -23,6 +25,7 @@ static func show_sites(world, secured: Array[String], replay: String) -> void:
 			Territories.HARBOUR: _harbour(world, site)
 			Territories.PASS: _ironworks(world, site)
 			_: _frontier(world, site, id)
+		if world._mobile: Scenery.fittings(site,world._materials,"fittings/"+id)
 		for body: StaticBody3D in site.find_children("*", "StaticBody3D", true, false):
 			body.set_meta("settled_layer", body.collision_layer)
 	for site: Node3D in villages.get_children():
@@ -40,11 +43,12 @@ static func _trail(parent: Node3D, points: Array[Vector2]) -> void:
 	path._parent = parent
 	path._paths.begin(Mesh.PRIMITIVE_TRIANGLES)
 	path._path(points, 0.62, false)
-	var material := ShaderMaterial.new()
-	material.shader = Shader.new()
-	material.shader.code = Trails.TRACK_SHADER
-	material.set_shader_parameter("snow_scan", Trails.SNOW_SCAN)
-	path._finish(path._paths, "CartTrack", material, false)
+	if not _trail_material:
+		_trail_material = ShaderMaterial.new()
+		_trail_material.shader = Shader.new()
+		_trail_material.shader.code = Trails.TRACK_SHADER
+		_trail_material.set_shader_parameter("snow_scan", Trails.SNOW_SCAN)
+	path._finish(path._paths, "CartTrack", _trail_material, false)
 
 
 static func _cabin(world, site: Node3D, title: String, at: Vector3, yaw: float, red: bool) -> void:

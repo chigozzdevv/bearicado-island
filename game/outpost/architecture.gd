@@ -85,6 +85,13 @@ class MeshBatch:
 		materials = palette
 		mobile = compact
 
+	static func finish(key: String) -> float:
+		if key in WOOD: return 1.0
+		if key in STONE: return 2.0
+		if key == "slate": return 3.0
+		if key == "snow": return 4.0
+		return 0.0
+
 	func quad(key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3,
 			uv_scale := Vector2.ONE, uv_offset := Vector2.ZERO) -> void:
 		var joined := mobile and PAINT.has(key)
@@ -95,13 +102,8 @@ class MeshBatch:
 			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 			surfaces[slot] = surface
 		if joined:
-			var kind := 0.0
-			if key in WOOD: kind = 1.0
-			elif key in STONE: kind = 2.0
-			elif key == "slate": kind = 3.0
-			elif key == "snow": kind = 4.0
 			surface.set_color(PAINT[key])
-			surface.set_uv2(Vector2(kind,clampf(outward.normalized().y,-1.0,1.0)))
+			surface.set_uv2(Vector2(finish(key),clampf(outward.normalized().y,-1.0,1.0)))
 		var vertices := [a, b, c, d]
 		var uv := [uv_offset, uv_offset + Vector2(0.0, uv_scale.y), uv_offset + uv_scale,
 			uv_offset + Vector2(uv_scale.x, 0.0)]

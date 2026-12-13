@@ -52,7 +52,15 @@ func build() -> void:
 	island._mobile = true
 	root.add_child(island)
 	meshes.shade = island.shade_map()
+	var parcels: Array[String] = []
+	parcels.assign(preload("res://world/territories.gd").catalog().keys())
+	preload("res://world/settlements.gd").show_sites(island,parcels,"")
 	island.free()
+	for id in parcels:
+		if id != "river" and not meshes.has("fittings/"+id):
+			push_error("Missing settlement fittings for " + id)
+			quit(1)
+			return
 	var bundle := Resource.new()
 	bundle.set_meta("meshes", meshes)
 	var file := OS.get_cmdline_user_args()[0]
