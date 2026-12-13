@@ -12,7 +12,6 @@ const MASONRY_NORMAL = preload("res://assets/textures/masonry-normal.jpg")
 const SLATE = preload("res://assets/textures/slate.jpg")
 const SLATE_NORMAL = preload("res://assets/textures/slate-normal.jpg")
 const SNOW_SCAN = preload("res://assets/textures/snow.jpg")
-const SNOW_NORMAL = preload("res://assets/textures/snow-normal.jpg")
 const TIMBER_SCAN = preload("res://assets/textures/timber.jpg")
 const TIMBER_NORMAL = preload("res://assets/textures/timber-normal.jpg")
 const WINTER_SKY = preload("res://assets/textures/winter-sky.hdr")
@@ -21,6 +20,7 @@ const MobileScenery = preload("res://outpost/mobile_scenery.gd")
 const Graphics := preload("res://outpost/graphics.gd")
 var _graphics := Graphics.new()
 var _mode := -1
+var _wood: Array[ShaderMaterial] = []
 var _chimneys: Array[CPUParticles3D] = []
 var _mobile := OS.has_feature("mobile")
 var _phone_scenery := MobileScenery.new()
@@ -76,9 +76,16 @@ func apply_graphics() -> void:
 	if _mode == mode: return
 	_mode = mode
 	_graphics.apply(get_viewport(),_mobile,mode)
+	if _mobile:
+		for surface in _wood:
+			_finish_board(surface,mode==0)
+		for finish in ["stone","blue_stone","rock","slate"]:
+			var material: StandardMaterial3D = _materials[finish]
+			material.normal_enabled = mode!=0
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX if mode==0 else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	var snow := get_node("Snowfall") as CPUParticles3D
-	snow.amount = [58,104,160][mode] if _mobile else [96,242,510][mode]
-	snow.fixed_fps = [20,30,0][mode]
+	snow.amount = [36,104,160][mode] if _mobile else [96,242,510][mode]
+	snow.fixed_fps = [16,30,0][mode]
 	for smoke in _chimneys:
 		smoke.amount = [6,12,16][mode] if _mobile else [10,20,34][mode]
 		smoke.fixed_fps = [12,20,0][mode]
@@ -134,7 +141,7 @@ func _palette() -> void:
 	var snow := _shader(preload("res://assets/materials/mobile_snow.gdshader") if _mobile else SNOW)
 	snow.set_shader_parameter("snow_scan", SNOW_SCAN)
 	if not _mobile:
-		snow.set_shader_parameter("snow_normal", SNOW_NORMAL)
+		snow.set_shader_parameter("snow_normal", load("res://assets/textures/snow-normal.jpg"))
 	var ice := _shader(preload("res://assets/materials/mobile_ice.gdshader") if _mobile else ICE)
 	ice.set_shader_parameter("snow_scan", SNOW_SCAN)
 	_materials = {
@@ -815,6 +822,9 @@ func timber_bundle(at: Vector3) -> Node3D:
 		_sphere(bundle,Vector3(x,0.478,0),Vector3.ONE*0.058,"cloth")
 	_beam(bundle,Vector3(-0.321,0.482,0),Vector3(0.321,0.482,0),0.019,"dark")
 	_beam(bundle,Vector3(-0.265,0.482,0),Vector3(0.265,0.482,0),0.021,"cloth")
+	if _mobile:
+		MobileScenery.rigid(pile)
+		MobileScenery.rigid(bundle)
 	return bundle
 
 
@@ -1101,11 +1111,18 @@ func _scanned_surface(albedo: Texture2D, normal: Texture2D, tint: Color,
 
 
 func _timber(color: Color) -> ShaderMaterial:
-	var material := _shader(TIMBER)
-	material.set_shader_parameter("base_color", color)
-	material.set_shader_parameter("grain", TIMBER_SCAN)
-	material.set_shader_parameter("grain_normal", TIMBER_NORMAL)
+	var material := ShaderMaterial.new()
+	material.set_meta("stain",color)
+	_wood.append(material)
+	_finish_board(material,_mobile and _mode<=0)
 	return material
+
+
+func _finish_board(material: ShaderMaterial, compact: bool) -> void:
+	material.shader = preload("res://assets/materials/mobile_timber.gdshader") if compact else TIMBER
+	material.set_shader_parameter("base_color",material.get_meta("stain"))
+	material.set_shader_parameter("grain",TIMBER_SCAN)
+	if not compact: material.set_shader_parameter("grain_normal",TIMBER_NORMAL)
 
 
 func _shader(code: Shader) -> ShaderMaterial:

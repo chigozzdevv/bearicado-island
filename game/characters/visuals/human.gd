@@ -271,8 +271,8 @@ func _process(delta: float) -> void:
 		if camera:
 			_pose_time += delta
 			var far := camera.global_position.distance_squared_to(global_position) > 144.0
-			var behind := camera.is_position_behind(global_position + Vector3.UP)
-			var period := 0.125 if behind else (0.05 if far else 0.0)
+			var visible_here := camera.is_position_in_frustum(global_position + Vector3.UP)
+			var period := 0.125 if not visible_here else (0.065 if far else 0.0)
 			if _pose_time < period: return
 			delta = _pose_time
 			_pose_time = 0.0

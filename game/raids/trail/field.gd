@@ -35,7 +35,7 @@ func configure(key: String, winter, cue: Callable) -> void:
 	winter.get_node("Snowfall").position = Vector3(17.7,7.0,-9) if task == "winch" else Vector3(-7,7.0,18)
 	if task == "winch":
 		_surface = ShaderMaterial.new()
-		_surface.shader = preload("res://raids/night/thaw.gdshader")
+		_surface.shader = preload("res://assets/materials/mobile_river.gdshader") if winter._mobile else preload("res://raids/night/thaw.gdshader")
 		_surface.set_shader_parameter("snow", preload("res://assets/textures/snow.jpg"))
 		winter.get_node("FrozenRiver/Channel").material_override = _surface
 		cargo = Rescue.new()

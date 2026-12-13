@@ -2,6 +2,7 @@ extends Node3D
 ## The runner pulls independently. The timber moves only when the lines take up slack.
 const Hauler := preload("res://characters/visuals/hauler.gd")
 const Landing := preload("res://raids/night/landing.gd")
+const Scenery := preload("res://outpost/mobile_scenery.gd")
 const Prints := preload("res://outpost/bootprints.gd")
 const DEPARTURE := Vector3(12.98, 0.14, -4.48)
 const START := Vector3(27.85, 0.04, -6.2)
@@ -58,6 +59,7 @@ func _ramp() -> void:
 	_winter._sphere(_lever, Vector3(0.41,0.48,0), Vector3(0.19,0.19,0.19), "cloth")
 	_winter._solid(control,Vector3.UP*0.45, Vector3(0.4,0.9,0.22))
 	_winter._solid(ramp,Vector3(0.77,0,0),Vector3(1.52,0.05,1.68)).set_meta("footing","boards")
+	if _winter._mobile: Scenery.rigid(ramp)
 	_landing.rig(_winter, ramp, control)
 
 
@@ -90,9 +92,10 @@ func _log(parent: Node3D, start: Vector3, end: Vector3, radius: float) -> void:
 		material.set_shader_parameter("radius", radius)
 		material.set_shader_parameter("seed", variation / 7.0)
 		_lumber[key] = material
-	var trunk: MeshInstance3D = _winter._cylinder(parent, (start + end) / 2.0, radius, radius, start.distance_to(end), "log", 16 if OS.has_feature("mobile") else 26)
+	var trunk: MeshInstance3D = _winter._cylinder(parent, (start + end) / 2.0, radius, radius, start.distance_to(end), "log", 12 if _winter._mobile else 26)
 	trunk.quaternion = Quaternion(Vector3.UP, start.direction_to(end))
 	trunk.material_override = _lumber[key]
+	trunk.set_meta("bark",true)
 
 
 func build(winter: Node3D) -> void:
@@ -115,7 +118,7 @@ func build(winter: Node3D) -> void:
 	var runner_body: AnimatableBody3D = runner.get_node("VillagerBody")
 	runner_body.collision_layer = 16
 	runner_body.collision_mask = 0
-	_thaw.shader = preload("res://raids/night/thaw.gdshader")
+	_thaw.shader = preload("res://assets/materials/mobile_river.gdshader") if winter._mobile else preload("res://raids/night/thaw.gdshader")
 	_thaw.set_shader_parameter("snow", preload("res://assets/textures/snow.jpg"))
 	var lamp := OmniLight3D.new()
 	cargo.add_child(lamp)
@@ -190,6 +193,9 @@ func build(winter: Node3D) -> void:
 	winter._sphere(logs,Vector3(0,1.93,0),Vector3(4.75,0.18,0.51),"snow")
 	winter._solid(logs,Vector3(0,0.95,0),Vector3(4.57,1.9,0.32))
 	_mark_channel()
+	if winter._mobile:
+		Scenery.rigid(_landing,true)
+		for part: Node3D in [self,sled,cargo,rack,logs]: Scenery.rigid(part)
 	_draw_ropes()
 
 func _mark_channel() -> void:

@@ -2,7 +2,8 @@ extends RefCounted
 
 const Profile := preload("res://outpost/profile.gd")
 const MODES := ["Performance","Balanced","High"]
-const PHONE_WIDTHS := [1080,1440,1920]
+const PHONE_WIDTHS := [960,1440,1920]
+const MIN_WIDTH := 720
 
 var current := 2
 var _viewport: Viewport
@@ -23,6 +24,7 @@ func apply(view: Viewport, phone: bool, mode: int) -> void:
 	current = mode
 	view.set_meta(&"graphics_mode",mode)
 	_phone = phone
+	if OS.has_feature("mobile"): Engine.max_fps = 60
 	_viewport = view
 	_width = PHONE_WIDTHS[mode]
 	_span = 0.0
@@ -48,18 +50,18 @@ static func scale_for(width: int, screen: int) -> float:
 
 func sample(delta: float) -> void:
 	# Keep the interface native. Change only the scene after sustained slow frames.
-	if not _phone or current!=0 or delta>0.24: return
-	_span += delta
+	if not _phone or current!=0 or delta<=0.0: return
+	_span += minf(delta,0.1)
 	_frames += 1
-	if _span < 1.5: return
+	if _span < 1.0: return
 	var rate := _frames/_span
 	_span = 0
 	_frames = 0
-	_slow = _slow+1 if rate<28 else 0
-	_steady = _steady+1 if rate>44 else 0
+	_slow = _slow+1 if rate<37 else 0
+	_steady = _steady+1 if rate>54 else 0
 	var next := _width
-	if _slow >= 2: next = maxi(840,_width-120)
-	if _steady >= 5: next = mini(PHONE_WIDTHS[0],_width+120)
+	if _slow >= 2: next = maxi(MIN_WIDTH,_width-120)
+	if _steady >= 8: next = mini(PHONE_WIDTHS[0],_width+120)
 	if next != _width:
 		_width = next
 		_slow = 0

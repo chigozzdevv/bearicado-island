@@ -118,6 +118,9 @@ func configure(player: Node3D, hud: CanvasLayer, winter: Node3D, spec: Dictionar
 	var front_entry := Vector3(0, 0.06, 21.5 if _spec.get("quick_start", false) else 25.0)
 	pack.configure(anchors, {"gate": front_entry, "river": river_entry}, Storehouse.ENTRY)
 	pack.hunt = _hunt
+	if winter._mobile and not _benchmark:
+		var groups: Array = Array(_spec.get("wave_sizes", [5]))
+		if not groups.is_empty(): pack.warm_limit = clampi(int(groups.max())+1,3,pack.MAX_PACK+2)
 	if not district.is_empty():
 		if district == "pass":
 			field = Iron.new()

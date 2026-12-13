@@ -64,6 +64,7 @@ var _next_id:=0
 var _crowd_time:=0.0
 var _voice:Array[AudioStreamPlayer3D]=[]
 var _voice_index:=0
+var warm_limit := MAX_PACK + 2
 var _warm_time:=0.0
 
 func _ready() -> void:
@@ -93,7 +94,7 @@ func _new_bear() -> Bear:
 
 func _process(delta:float) -> void:
 	# Pay for one rig at a time while the bell counts in, before the rush needs eight in one frame.
-	if bears.size()>=MAX_PACK + 2:
+	if bears.size() >= warm_limit:
 		set_process(false)
 		return
 	_warm_time-=delta

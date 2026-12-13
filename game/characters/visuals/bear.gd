@@ -57,7 +57,8 @@ func _ready() -> void:
 	undercoat.shader = preload("res://characters/visuals/grizzly-coat.gdshader")
 	undercoat.set_shader_parameter("base",COAT)
 	undercoat.set_shader_parameter("normal_coat",preload("res://assets/wildlife/grizzly_normal.jpg"))
-	undercoat.set_shader_parameter("orm",preload("res://assets/wildlife/grizzly_orm.jpg"))
+	if not OS.has_feature("mobile"):
+		undercoat.set_shader_parameter("orm",load("res://assets/wildlife/grizzly_orm.jpg"))
 	undercoat.set_shader_parameter("strands",preload("res://assets/textures/bear/underfur.png"))
 	surface.material_override = undercoat
 	var fibers := ShaderMaterial.new()

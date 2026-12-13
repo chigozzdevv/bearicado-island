@@ -54,7 +54,8 @@ func offer(id: String, at: Vector3, prop: Node3D = null) -> void:
 		_prop = prop
 		_tint.set_shader_parameter("handle", id in ["stock","parcel"])
 		if prop:
-			for mesh in prop.find_children("*","MeshInstance3D",true,false):
+			for mesh in prop.find_children("*","GeometryInstance3D",true,false):
+				if not mesh.visible or not (mesh is MeshInstance3D or mesh is MultiMeshInstance3D): continue
 				_lit[mesh] = mesh.material_overlay
 				mesh.material_overlay = _tint
 	_glow.global_position = point
