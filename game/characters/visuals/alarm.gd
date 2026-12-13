@@ -18,6 +18,9 @@ var shelter := 0.0
 var focus := 0.0
 var turn := 0.0
 
+func recoil() -> void:
+	_age = 0.065
+
 func step(actor: Node3D,delta:float) -> void:
 	if close and not _on and _age>0.76: _age=0.0
 	_on=close

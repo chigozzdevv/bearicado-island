@@ -17,7 +17,7 @@ var left:=0.
 var target:=""
 var committed:=Vector3.ZERO
 var charge_rest := 0.0
-var pin_time := 0.0
+var victim: Node3D
 var aim:=Vector3.FORWARD
 var crossed:=false
 var snagged := false
@@ -148,7 +148,7 @@ func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3
 	assignment = ""
 	ice_run = false
 	charge_rest = 0.0
-	pin_time = 0.0
+	victim = null
 	_impact_velocity = Vector3.ZERO
 	_momentum = Vector3.ZERO
 	_stain.hide()

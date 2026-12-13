@@ -863,7 +863,10 @@ func _finish_chapter(spec: Dictionary, result) -> void:
 	var next := "Retry section"
 	if not result.held:
 		title = "Watchkeeper down"
-		if result.loss_reason in ["sled", "ice"]:
+		if result.loss_reason == "escort":
+			title = result.escort_name + " was lost"
+			detail = "Step between the bear and " + result.escort_name + " to block its attack."
+		elif result.loss_reason in ["sled", "ice"]:
 			title = "Sled lost"
 			detail = "The ice gave way." if result.loss_reason == "ice" else "The pack destroyed the timber."
 		elif result.loss_reason == "fire":
@@ -948,6 +951,8 @@ func _on_night_end(held: bool) -> void:
 			if held:
 				var bridge := "Bridge breached" if "river" in result.broken_posts else "Bridge held"
 				detail = "%s   ·   %d timber recovered\n%d bears stopped" % [bridge, result.cargo_reward, result.bears_stopped]
+			elif result.loss_reason == "escort":
+				detail = result.escort_name + " was lost."
 			elif result.loss_reason == "ice":
 				detail = "The sled went through the ice. Free it before the thaw."
 			elif result.loss_reason == "sled":
@@ -987,7 +992,11 @@ func _on_night_end(held: bool) -> void:
 				title = ("Dawn" if held else "Village breached") + "   ·   S%d / N%d" % [_winter_watch.season(),spec.winter_night]
 				if spec.has("relief"):
 					title = spec.label + ("   ·   Held" if held else "   ·   Lost")
-					if not held: report.insert(0,"Lost the "+_night.field.cargo_name if result.loss_reason == "cargo" else "Watchkeeper down")
+					if not held:
+						var failure := "Watchkeeper down"
+						if result.loss_reason == "cargo": failure = "Lost the " + _night.field.cargo_name
+						if result.loss_reason == "escort": failure = result.escort_name + " was lost"
+						report.insert(0, failure)
 				elif result.storehouse_health == 0: report.append("Supplies lost")
 			else:
 				report = PackedStringArray(["%d nights held" % _winter_watch.state.held, "%d survivors" % _winter_watch.villagers_alive()])

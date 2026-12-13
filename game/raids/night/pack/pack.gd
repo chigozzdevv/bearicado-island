@@ -6,6 +6,7 @@ signal struck_post(post:String,amount:int)
 signal defeated(id:int,kind:String)
 signal warned(at:Vector3)
 signal injured_crew(post:String)
+signal struck_person(person: Node3D, kind: String)
 signal hit(at:Vector3,kind:String,remaining_hp:int)
 signal confirmed(at: Vector3, remaining: float)
 signal landed(at: Vector3, mass: float)
@@ -34,6 +35,10 @@ const LANES := {
 }
 var convoy: Node3D
 var escort: Node3D
+var watch: Node3D
+var _chaser := -1
+var _time := 0.0
+var _safe_until := {}
 var delivery_safe := false
 var _rush := 0
 const Bear:=preload("res://raids/night/pack/ursid.gd")
@@ -113,6 +118,8 @@ func _post(side:String) -> Vector3:
 func clear() -> void:
 	for b in bears:b.reset()
 	_crew_cleared.clear()
+	_safe_until.clear()
+	_chaser = -1
 	_absent.clear()
 	for v in _voice:v.stop()
 
@@ -355,6 +362,7 @@ func _can_swipe(b:Bear,player:Node3D,reach:float) -> bool:
 	return b.global_position.distance_squared_to(at)<reach*reach and _visible_line(origin,at+Vector3.UP*.84)
 
 func _attack(b:Bear,what:String,at:Vector3) -> void:
+	if what != "person": b.victim = null
 	b.target=what
 	b.committed=at
 	var diff:=at-b.global_position
@@ -380,6 +388,7 @@ func _attack(b:Bear,what:String,at:Vector3) -> void:
 		voice.play()
 
 func _attack_warning(b: Bear) -> float:
+	if b.target == "person": return 1.05 if b.kind == "cub" else 1.24
 	if b.target in ["post", "store", "sled"]:
 		return float(BARRIER_ATTACKS[b.kind].windup)
 	if hunt:
@@ -434,31 +443,37 @@ func _raid(b: Bear, delta: float, player: Node3D) -> bool:
 		b.travel_to(paths.waypoint(b,point,delta) if paths else point,b.pace,delta)
 	return true
 
+func _blocks(b: Bear, player: Node3D, point: Vector3) -> bool:
+	var axis := point - b.global_position
+	axis.y = 0.0
+	var to_player := player.global_position - b.global_position
+	to_player.y = 0.0
+	if axis.length_squared() < 0.01: axis = b.aim * 0.12
+	var along := to_player.dot(axis.normalized())
+	return along >= -0.12 and along < axis.length() + 0.18 and absf(to_player.cross(axis.normalized()).y) < 0.78 and _can_swipe(b, player, 2.35)
+
+
+func _pursue_person(b: Bear, victim: Node3D, player: Node3D, delta: float) -> bool:
+	var point := victim.global_position
+	var here := b.global_position
+	if _blocks(b, player, point):
+		_attack(b, "player", player.global_position)
+	elif here.distance_to(point) < 2.22:
+		if not _visible_line(here+Vector3.UP*0.85,point+Vector3.UP,"",victim): return false
+		b.victim = victim
+		_attack(b, "person", point)
+	else:
+		b.travel_to(paths.waypoint(b,point,delta) if paths else point, b.pace, delta)
+	return true
+
+
 func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 	if _raid(b,delta,player): return
+	if b.id == _chaser and is_instance_valid(escort):
+		if _follow_route(b,delta) or _pursue_person(b,escort,player,delta): return
 	if convoy:
 		_crossing_approach(b, delta, player, opened)
 		return
-	if b.assignment=="intercept" and is_instance_valid(escort):
-		# Pin the rescue briefly, then turn on the keeper. An intervening
-		# keeper can draw the runner away before it reaches the survivor.
-		var survivor := escort.global_position
-		var offset := survivor-b.global_position
-		offset.y=0
-		if _can_swipe(b,player,2.85):
-			b.assignment="pursue"
-		elif offset.length()<2.36:
-			b.stop()
-			b.face(offset,delta*5.1)
-			b.pelt.set_pose("windup",.44)
-			b.pin_time+=delta
-			if b.pin_time>1.8: b.assignment="pursue"
-			return
-		elif _visible_line(b.global_position+Vector3.UP*.8,survivor+Vector3.UP,"",escort):
-			b.travel_to(survivor,b.pace,delta)
-			return
-		else:
-			b.assignment="pursue"
 	if (hunt or b.assignment=="ice") and _follow_route(b, delta):
 		return
 	var open:=_open(opened,b.post)
@@ -471,6 +486,9 @@ func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 		_impact(b, 30, at - normal, at + Vector3.UP * b.size * 0.55, true, false)
 		trapped.emit(at)
 		return
+	if b.crossed and is_instance_valid(watch):
+		var civilian: Node3D = watch.exposed(b.post, at)
+		if civilian and _pursue_person(b, civilian, player, delta): return
 	if hunt or (b.crossed and _open(opened, "storehouse")):
 		if b.kind == "old_red" and hunt and b.charge_rest <= 0.0 and at.distance_squared_to(player.global_position)>22.0 and _can_swipe(b,player,10.6):
 			# Pick one line in open ground. No retargeting when the player moves.
@@ -500,7 +518,7 @@ func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 		b.travel_to(_front_stance(b,-1.37),b.pace,delta)
 		return
 	var crew_at:Vector3=_crew.get(b.post,_post(b.post)-normal*2.5)
-	if not bool(_crew_cleared.get(b.post,false)):
+	if not is_instance_valid(watch) and not bool(_crew_cleared.get(b.post,false)):
 		if at.distance_squared_to(crew_at)<6.5:
 			_attack(b,"crew",crew_at)
 		else:b.travel_to(crew_at,b.pace,delta)
@@ -528,6 +546,20 @@ func _contact(b:Bear,player:Node3D,opened:Dictionary) -> void:
 	var amount:=b.damage
 	var force := int(BARRIER_ATTACKS[b.kind].force) + (_old_scars * 3 if b.kind == "old_red" else 0)
 	match b.target:
+		"person":
+			var victim := b.victim
+			if not is_instance_valid(victim): return
+			if victim != escort and (not b.crossed or not is_instance_valid(watch) or not watch.vulnerable(victim,b.post)): return
+			var point := victim.global_position
+			if _blocks(b, player, b.committed):
+				damaged_player.emit(amount)
+				return
+			if point.distance_to(b.committed) > 1.34 or feet.distance_to(point) > 1.58*b.size + 0.7: return
+			if not _visible_line(feet + Vector3.UP*0.85, point + Vector3.UP, "", victim): return
+			var key := victim.get_instance_id()
+			if _time < _safe_until.get(key, 0.0): return
+			_safe_until[key] = _time + 1.85
+			struck_person.emit(victim, b.kind)
 		"cargo":
 			# A lunge commits to its start point. A moving wagon can escape it.
 			if worksite and worksite.cargo.distance_to(b.committed)<1.2 and feet.distance_to(worksite.cargo)<2.22 and _exposed(b,worksite.cargo):
@@ -640,6 +672,16 @@ func _separate() -> void:
 				b.shove+=away/dist*(1.-dist/clearance)*1.62
 
 func advance(delta:float,player:Node3D,opened:Dictionary) -> void:
+	_time += delta
+	if is_instance_valid(escort):
+		var chaser: Bear
+		for bear in bears:
+			if bear.hp <= 0 or bear.assignment == "bridge" or bear.kind == "old_red": continue
+			if bear.id == _chaser:
+				chaser = bear
+				break
+			if chaser == null or bear.assignment == "intercept": chaser = bear
+		_chaser = chaser.id if chaser else -1
 	_voice_wait = maxf(0, _voice_wait-delta)
 	_step_wait = maxf(0,_step_wait-delta)
 	_crowd_time-=delta

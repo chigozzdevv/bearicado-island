@@ -16,7 +16,17 @@ func update(night,_delta:float) -> void:
 	warning=""
 	var field=night.field
 	var convoy=night.convoy
-	if not field and not convoy: return
+	if not field and not convoy:
+		for bear in night.pack.bears:
+			if bear.hp <= 0 or bear.target != "person" or bear.state not in ["warn", "lunge", "rest"]: continue
+			if not is_instance_valid(bear.victim): continue
+			var id: String = bear.victim.identity
+			if night.round.roster.get(id,2) == 2: continue
+			source = bear
+			warning = "Protect " + id
+			if id in night.round.wounded: warning += " · Wounded"
+			if bear.state != "rest": break
+		return
 	var feet:Vector3=night._player.global_position
 	var protects := Vector3.INF
 	var job := Vector3.INF
@@ -57,6 +67,8 @@ func update(night,_delta:float) -> void:
 		if attacking or regrouping:
 			var rank:=0
 			match bear.target:
+				"person":
+					if _actor and bear.victim == _actor: rank=3
 				"post":
 					if night.round.health.river>0: rank=1
 				"cargo","sled":
@@ -84,9 +96,12 @@ func update(night,_delta:float) -> void:
 	elif raider:
 		source=raider
 		match raider.target:
+			"person": warning="Protect "+_name
 			"post": warning="Protect the bridge"
 			"sled": warning="Protect the sled"
 			"cargo": warning="Protect the "+field.cargo_name
+	if _actor and warning == "Protect "+_name and night.round.escort_health < 100:
+		warning += " · %d%%" % night.round.escort_health
 	if _actor:
 		night.pack.escort=_actor
 		_actor.watch_pack(facing,interrupted)

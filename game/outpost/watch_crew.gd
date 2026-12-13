@@ -49,6 +49,7 @@ var _tracks := Prints.new()
 func begin(night: Node3D) -> void:
 	_round = night.round
 	_pack = night.pack
+	_pack.watch = self
 	_player = night._player
 	_floor.collision_mask = 1
 	_grain.shader = preload("res://story/crossing/surface.gdshader")
@@ -234,6 +235,24 @@ func advance(delta: float) -> void:
 			_pack.set_crew(post,lead.actor.global_position)
 		else:
 			_pack.clear_crew(post)
+
+
+func vulnerable(person: Node3D, post: String) -> bool:
+	var w: Worker = members.get(person.identity)
+	if not w or w.actor != person or w.lost or _round.health[post] > 0: return false
+	if w.role != post and w.role != "supply": return false
+	return not w.retreat or w.actor.position.distance_squared_to(w.shelter) > 0.36
+
+
+func exposed(post: String, at: Vector3) -> Node3D:
+	var nearest: Node3D
+	var best := 42.25
+	for w: Worker in members.values():
+		var d := at.distance_squared_to(w.actor.global_position)
+		if d < best and vulnerable(w.actor, post):
+			best = d
+			nearest = w.actor
+	return nearest
 
 
 func _hold(w: Worker, delta: float) -> void:

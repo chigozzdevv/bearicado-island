@@ -144,6 +144,7 @@ func configure(player: Node3D, hud: CanvasLayer, winter: Node3D, spec: Dictionar
 	pack.trapped.connect(func(at: Vector3): _cue("ice", at, -5))
 	pack.struck_post.connect(round.hit_post)
 	pack.injured_crew.connect(round.crew_breached)
+	pack.struck_person.connect(_struck_person)
 	pack.set_old_red_scars(int(_spec.get("old_red_scars", 0)))
 	pack.damaged_player.connect(_hurt)
 	pack.knockback.connect(_player.shove)
@@ -521,6 +522,7 @@ func _show() -> void:
 		_hud._condition.text = str(Territories.plot(_parcel).name).to_upper() + "   ·   Clear the den"
 	else:
 		_defense_guide(camera)
+		danger.draw(self,camera)
 
 func _defense_guide(camera: Camera3D) -> void:
 	# One goal at a time. Keep it stable while working, and remove it when
@@ -648,6 +650,20 @@ func _impact(post: String, damage: int) -> void:
 	if post == "storehouse" and round.storehouse_health == 0:
 		_cue("break", at, -4, 0.84)
 
+func _struck_person(person: Node3D, kind: String) -> void:
+	if round.phase not in ["rush","peak"]: return
+	_cue("hurt", person.global_position, -5.5)
+	person.alarm.recoil()
+	if person == pack.escort:
+		if person.has_method("jolt"): person.jolt()
+		round.hurt_escort(danger._name, 20 if kind=="cub" else 30)
+		if round.escort_health == 0:
+			person.set_motion(0.0)
+			person.set_pose("injured")
+	else:
+		round.hurt_worker(person.identity)
+
+
 func _hurt(amount: int) -> void:
 	if round.phase == "complete": return
 	_hud.hurt()
@@ -699,7 +715,12 @@ func _finish(held: bool) -> void:
 	repair_held = false
 	_player.set_powered(false)
 	_muffle.cutoff_hz = 20500
-	if round.loss_reason == "cargo":
+	if round.loss_reason == "escort":
+		_aftermath = 1.2
+		_hud.clear_guide()
+		_hud._condition.text = round.escort_name + " was lost"
+		_hud.context_action("")
+	elif round.loss_reason == "cargo":
 		_aftermath = 0.92
 		_hud.clear_guide()
 		_hud._condition.text = "Lost the "+field.cargo_name

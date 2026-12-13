@@ -114,9 +114,28 @@ func interference() -> void:
 		night.round.sled_health=18
 		night._show()
 		check("Protect Mara" in game._hud._condition.text and "Sled 18%" in game._hud._condition.text and game._hud._condition.get_theme_color("font_color")==game._hud.THREAT,"A wounded sled remains visible during an interruption")
+		raider.route.clear()
+		raider.state="approach"
+		night.pack._chaser=raider.id
+		night.pack._approach(raider,0.016,game._player,{})
+		check(raider.target=="person" and raider.victim==actor and raider.state=="warn","A bear winds up against the actual escort")
+		var away: Vector3 = game._player.global_position
+		game._player.global_position=actor.global_position+Vector3.FORWARD*0.9
+		var health: int = night.round.player_health
+		night.pack._contact(raider,game._player,{})
+		check(night.round.player_health<health and night.round.escort_health==100,"Stepping into the path takes the hit for Mara")
+		game._player.global_position=away
+		night.pack._contact(raider,game._player,{})
+		var injured: int = night.round.escort_health
+		night.pack._contact(raider,game._player,{})
+		night.danger.update(night,0.016)
+		night._show()
+		check(injured<100 and injured==night.round.escort_health and "%d%%"%injured in game._hud._condition.text,"Mara takes visible damage with protection against simultaneous hits")
 		raider.reset()
 		night.danger.update(night,1.0/60.0)
 		night._show()
 		check(not night.convoy.endangered and not actor.alarm.close and "Mara" in game._hud._condition.text,"The next task returns once the threat is gone")
+		night.round.hurt_escort("Mara",100)
+		check(night.round.loss_reason=="escort" and not night.round.held and night.round.escort_name=="Mara","Losing the escort fails the section even with the sled intact")
 	app.queue_free()
 	await process_frame

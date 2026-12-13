@@ -63,9 +63,17 @@ func run() -> void:
 	check(runner.retreat and builder.actor.visible and not builder.hurt,"Runners flee when the gate breaks without an arbitrary injury")
 	night.round.crew_breached("gate")
 	for i in 3: await physics_frame
-	check(builder.hurt and builder.actor._pose=="injured" and night.pack._absent.has("gate"),"The struck worker staggers and is no longer a target")
+	check(builder.hurt and builder.actor._pose=="injured" and night.pack._absent.has("gate"),"The struck worker staggers and leaves the front rank")
 	for i in 100: await physics_frame
 	check(builder.actor._pose=="limp" and builder.actor.position.z<8.7,"The injured worker leaves the breach under their own power")
+	check(crew.vulnerable(builder.actor,"gate"), "The retreating builder still needs protection")
+	night.round.hurt_worker(builder.actor.identity)
+	check(builder.lost and builder.actor.identity in night.round.lost and not crew.vulnerable(builder.actor,"gate"),"A second hit loses the named worker, never a replacement")
+	runner.actor.position=runner.shelter
+	check(not crew.vulnerable(runner.actor,"gate"), "The runner is safe inside shelter")
+	var roster: Dictionary = night.round.roster.duplicate()
+	night.round.hurt(999)
+	check(night.round.roster==roster,"Player defeat does not take an unrelated villager")
 	app._leave()
 	await process_frame
 	check(not is_instance_valid(crew) and not game._villagers.defense, "No worker bodies or props outlive the defense")

@@ -58,6 +58,8 @@ var old_red_escaped := false
 var bears_stopped := 0
 var held := false
 var loss_reason := ""
+var escort_health := 100
+var escort_name := ""
 var roster: Dictionary = {}
 var wounded: Array[String] = []
 var lost: Array[String] = []
@@ -172,6 +174,8 @@ func configure(spec: Dictionary, starting_timber: int) -> void:
 	timber = maxi(0, starting_timber)
 	held = false
 	loss_reason = ""
+	escort_health = 100
+	escort_name = ""
 	broken_posts.clear()
 	old_red_escaped = false
 	bears_stopped = 0
@@ -393,7 +397,6 @@ func hurt(amount: int) -> void:
 		frost_guard = false
 	player_health = maxi(0, player_health - amount)
 	if player_health == 0:
-		_hurt_crew(worst_post, true)
 		_end(false, "watchkeeper")
 
 func hit_post(post: String, amount: int) -> void:
@@ -428,31 +431,35 @@ func hit_post(post: String, amount: int) -> void:
 		broken_posts.append(post)
 	impact.emit(post, dealt)
 
+func hurt_escort(id: String, amount: int) -> void:
+	if phase not in ["rush","peak"] or amount <= 0 or delivered or (not crossing and objective_done): return
+	escort_name = id
+	escort_health = maxi(0, escort_health - amount)
+	if escort_health == 0: _end(false, "escort")
+
+
 func crew_breached(post: String) -> void:
-	if phase in ["rush", "peak"] and post not in _attacked_posts:
-		_attacked_posts.append(post)
-		_hurt_crew(post, false)
+	if post in _attacked_posts: return
+	for id: String in _crew_members.get(post, []):
+		if roster.get(id, 2) < 2:
+			hurt_worker(id)
+			return
 
 
-func _hurt_crew(post: String, fatal: bool) -> void:
-	var candidates: Array = _crew_members.get(post, [])
-	if fatal and candidates.is_empty():
-		candidates = roster.keys()
-	for member: String in candidates:
-		var previous := int(roster.get(member, 2))
-		if previous >= 2:
-			continue
-		var died := fatal or previous == 1
-		roster[member] = 2 if died else 1
-		if died:
-			lost.append(member)
-			wounded.erase(member)
-		else:
-			wounded.append(member)
-		crew_hurt.emit(member, died)
-		if not fatal and not roster.is_empty() and roster.values().count(2) == roster.size():
-			_end(false, "village")
-		return
+func hurt_worker(id: String) -> void:
+	if phase not in ["rush","peak"] or roster.get(id,2) >= 2: return
+	for post: String in _crew_members:
+		if id in _crew_members[post] and post not in _attacked_posts: _attacked_posts.append(post)
+	var died: bool = roster[id] == 1
+	roster[id] = 2 if died else 1
+	if died:
+		lost.append(id)
+		wounded.erase(id)
+	else:
+		wounded.append(id)
+	crew_hurt.emit(id, died)
+	if roster.values().count(2) == roster.size(): _end(false, "village")
+
 
 func repair(post: String) -> bool:
 	if phase in ["idle", "complete"] or not health.has(post) or timber == 0:
