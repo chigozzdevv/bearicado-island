@@ -268,7 +268,7 @@ func _about() -> void:
 	_column.add_child(_label_button("Data provided by CoinGecko",_data_source))
 
 func progress(value: float) -> void:
-	if is_instance_valid(_bar):
+	if is_instance_valid(_bar) and roundi(_bar.value) != roundi(value*100):
 		_bar.value = value * 100.0
 		_loading_label.text = "Loading island   %d%%" % roundi(value*100)
 
@@ -559,8 +559,16 @@ func _credits() -> void:
 func update_event(event: Dictionary) -> void:
 	if event == _live:
 		return
-	var changed: bool = str(event.get("detail","")).is_empty() != str(_live.get("detail","")).is_empty() or event.get("daily_menu", false) != _live.get("daily_menu", false) or event.get("price_text", "") != _live.get("price_text", "") or event.get("notice", "") != _live.get("notice", "")
+	var changed: bool = str(event.get("detail","")).is_empty() != str(_live.get("detail","")).is_empty() or event.get("daily_menu", false) != _live.get("daily_menu", false) or event.get("notice", "") != _live.get("notice", "")
 	changed = changed or event.get("blocked","")!=_live.get("blocked","") or event.get("dispatch","") != _live.get("dispatch","")
+	var price: String = event.get("price_text","")
+	if page=="home" and not changed and is_instance_valid(_ticker) and price!=_ticker.text:
+		if ("CoinGecko" in price)==("CoinGecko" in _ticker.text):
+			_ticker.text = price
+			_ticker.reset_size()
+			_layout()
+		else:
+			changed = true
 	var refresh_settings := false
 	for field in ["alerts","mobile_wallet","wallet_open","waiting","notice","linked","seeker","connected","abilities"]:
 		if event.get(field) != _live.get(field): refresh_settings = true

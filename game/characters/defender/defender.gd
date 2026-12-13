@@ -62,7 +62,7 @@ func _ready() -> void:
 	_head.name = "Head"
 	add_child(_head)
 	_camera.name = "DefenderCamera"
-	_camera.fov = 73.0
+	_camera.fov = 58.0
 	_camera.near = 0.045
 	_camera.far = 170.0
 	_camera.current = true

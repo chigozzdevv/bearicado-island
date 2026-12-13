@@ -3,10 +3,12 @@ extends Node3D
 const Hauler := preload("res://characters/visuals/hauler.gd")
 const Landing := preload("res://raids/night/landing.gd")
 const Scenery := preload("res://outpost/mobile_scenery.gd")
+const Fittings := preload("res://characters/visuals/mesh.gd")
 const Prints := preload("res://outpost/bootprints.gd")
-const DEPARTURE := Vector3(13.78, 0.14, -4.12)
+const DEPARTURE := Vector3(17.25, 0.14, -4.12)
 const START := Vector3(27.85, 0.04, -6.2)
 const BANK := Vector3(14.61, 0.04, -6.2)
+const RAMP_STOP := 19.12
 const ESCORT_RANGE := 5.25
 const RELEASE_SECONDS := 1.1
 const SPEED := 0.36
@@ -33,7 +35,11 @@ var _effort := 0.0
 var _tension := 0.0
 
 func needs_ramp() -> bool:
-	return story and not lowered and sled.position.x <= 19.12
+	return story and not lowered and sled.position.x <= RAMP_STOP
+
+
+func on_approach() -> bool:
+	return lowered and sled.position.x <= RAMP_STOP
 
 
 func beside(at: Vector3) -> bool:
@@ -73,9 +79,14 @@ func _ramp() -> void:
 	_winter._sphere(_lever, Vector3(0.41,0.48,0), Vector3(0.19,0.19,0.19), "cloth")
 	_winter._solid(control,Vector3.UP*0.45, Vector3(0.4,0.9,0.22))
 	_winter._solid(ramp,Vector3(0.77,0,0),Vector3(1.52,0.05,1.68)).set_meta("footing","boards")
-	if _winter._mobile: Scenery.rigid(ramp)
 	_landing.rig(_winter, ramp, control)
-	if _winter._mobile: Scenery.rigid(_landing._wheel)
+	if _winter._mobile:
+		if _winter._mode == 0:
+			_join_fittings([ramp, _lever, _landing._wheel, _landing])
+			Scenery.rigid(_landing)
+		else:
+			Scenery.rigid(_landing._wheel)
+		Scenery.rigid(ramp)
 
 
 var sled := Node3D.new()
@@ -219,9 +230,38 @@ func build(winter: Node3D) -> void:
 		ropes.multimesh = _lines
 		ropes.material_override = winter._materials.cut
 		_tow.add_child(ropes)
+		if winter._mode == 0:
+			_join_fittings([cargo, _landing, _landing.get_node("Hoist"), _landing.get_node("ReceivingBay")] + _loops + runner._elbows)
+			Scenery.rigid(_jam)
+			# The ice ridges straddle four scenery cells but form one short strip.
+			var ridges: Node3D = winter._branch(_landing,"Ridges",Vector3(20,0,START.z))
+			for piece in _landing.get_children():
+				if piece is MeshInstance3D and piece.material_override == winter._materials.ice:
+					piece.reparent(ridges)
+			Scenery.rigid(ridges)
 		Scenery.rigid(_landing,true)
 		for part: Node3D in [self,sled,cargo,rack,logs]: Scenery.rigid(part)
 	_draw_ropes()
+
+func _join_fittings(pivots: Array) -> void:
+	# Keep one surface per moving part. Handles can still glow, turn and
+	# disappear independently. The lift cable changes length as the ramp falls.
+	var fittings := Fittings.new()
+	var palette: Dictionary = _winter._materials
+	for pivot: Node3D in pivots:
+		for piece in pivot.get_children():
+			if not piece is MeshInstance3D or not piece.visible or piece == _landing._lift: continue
+			var material: Material = piece.material_override
+			var tint: Color
+			if material in [palette.iron, palette.cut, palette.cloth]:
+				tint = material.albedo_color
+			elif material == palette.pale and pivot in runner._elbows:
+				tint = material.get_meta("stain")
+			else:
+				continue
+			fittings._emit(pivot, piece.mesh, piece.transform, tint)
+			piece.free()
+	fittings.bake()
 
 func _mark_channel() -> void:
 	# Leave the gate end open for the turn from both banks. The player
@@ -390,8 +430,11 @@ func advance(delta: float, state, player: Node3D, holding: bool) -> void:
 			_turn = minf(1.0, _turn + delta * 1.25)
 			ramp.rotation.z = 1.32 * (1.0 - smoothstep(0.0, 1.0, _turn))
 			_landing.lower(_turn)
-		var ready := sled.position.x > 19.12 or not story or _turn >= 1.0
-		var moving := ready and beside(at) and not blocked and not endangered
+		# Once the ramp is down, the keeper can cover the bank while
+		# Mara finishes the approach. A close bear still makes her stop.
+		var ready := sled.position.x > RAMP_STOP or not story or _turn >= 1.0
+		var guarded := beside(at) or on_approach() or (lowered and near_latch(at))
+		var moving := ready and guarded and not blocked and not endangered
 		_pull(delta, moving, state.sled_health < 50)
 		if sled.position.x <= BANK.x:
 			state.delivered = true
@@ -400,6 +443,12 @@ func advance(delta: float, state, player: Node3D, holding: bool) -> void:
 	else:
 		_effort = move_toward(_effort, 0.0, delta * 2.0)
 		_tension = move_toward(_tension, 0.0, delta * 2.0)
+	if story and state.sled_freed:
+		var stage := 1
+		if state.delivered: stage = 4
+		elif on_approach(): stage = 3
+		elif sled.position.x <= (START.x + RAMP_STOP) * 0.5: stage = 2
+		state.work_changed(stage, state.delivered)
 	var foot := runner.swing
 	runner.advance_pull(delta, _runner_speed, _effort, _tension)
 	if foot >= 0 and runner.swing == -1:

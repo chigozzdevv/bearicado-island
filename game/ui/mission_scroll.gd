@@ -4,10 +4,11 @@ signal accepted
 signal closed
 
 const Profile := preload("res://outpost/profile.gd")
+const Cycle := preload("res://world/island_cycle.gd")
 const Land := preload("res://world/territories.gd")
 const INK := Color("#172d33")
 const MISSIONS := {
-	"river": "Mara is stranded on the ice. Protect her and bring the sled of timber back to the village.",
+	"river": "Bring Mara and her timber sled home.",
 	"ridge": "Tova’s patrol never came back. Light the three signal fires, find her and keep the pack off her trail.",
 	"harbour": "The medicine boat can’t see the shore. Fit the beacon lens, then help bring the cargo in.",
 	"pass": "The village needs iron for the gate. Raise the ore, fire up the forge and guard it while you cast the iron.",
@@ -20,6 +21,8 @@ var _key := ""
 var _title := Label.new()
 var _body := Label.new()
 var _task := Label.new()
+var _forecast := Label.new()
+var _plan := {}
 var _go := Button.new()
 
 func _ready() -> void:
@@ -32,14 +35,14 @@ func _ready() -> void:
 	var heading := SystemFont.new()
 	heading.font_names = PackedStringArray(["Georgia","Noto Serif","serif"])
 	heading.font_weight = 760
-	for line: Label in [_title,_body,_task]:
+	for line: Label in [_title,_body,_task,_forecast]:
 		add_child(line)
 		line.mouse_filter = MOUSE_FILTER_IGNORE
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		line.add_theme_font_override("font",heading if line==_title else face)
-		line.add_theme_font_size_override("font_size",42 if line==_title else (23 if line==_body else 21))
-		line.add_theme_color_override("font_color",Color("#73411b") if line==_task else INK)
+		line.add_theme_font_size_override("font_size",39 if line==_title else (22 if line==_body else 20))
+		line.add_theme_color_override("font_color",Color("#70411b") if line==_forecast else INK)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_body.add_theme_constant_override("line_spacing",4)
@@ -66,27 +69,46 @@ func _layout() -> void:
 	var c := size*0.5
 	_title.position = c-Vector2(345,174)
 	_title.size = Vector2(690,64)
-	_body.position = c-Vector2(334,91)
-	_body.size = Vector2(668,148)
-	_task.position = c+Vector2(-347,62)
+	_forecast.position = c-Vector2(354,108)
+	_forecast.size = Vector2(708,40)
+	_body.position = c-Vector2(334,61)
+	_body.size = Vector2(668,111)
+	_task.position = c+Vector2(-347,57)
 	_task.size = Vector2(694,45)
 	_go.position = c+Vector2(-121,124)
 	_go.size = Vector2(242,62)
 	queue_redraw()
 
-func present(spec: Dictionary) -> bool:
+func refresh(reading: Dictionary) -> void:
+	if _plan.is_empty(): return
+	var outlook := Cycle.Ice.plan(_plan,reading.kind)
+	var change := int(outlook.change)
+	var pack := "%d bears" % outlook.count
+	if change: pack += "  (%+d)" % change
+	var source := "SOL offline"
+	if reading.fresh:
+		source = "SOL  $%.2f" % reading.price
+		if reading.snapshot: source += "  Daily"
+		if reading.kind == "thaw": source += "  ▲ %.1f%% from 24h low" % reading.recovery
+		else: source += "  ▼ %.1f%% from 24h high" % reading.drop
+	_forecast.text = source + "     ·     " + pack if outlook.count > 0 else source
+
+
+func present(spec: Dictionary, reading: Dictionary = {}) -> bool:
 	if not spec.get("island",false) or not spec.get("gather",false) or spec.get("replay",false) or spec.has("sortie"): return false
 	var id: String = spec.get("territory","") if spec.has("journey") else spec.get("relief","")
 	var aid := spec.has("relief") and not spec.has("route")
 	_key = ("aid_" if aid else "route_") + id
 	if id not in MISSIONS or Profile.data().get_value("briefing",_key,false): return false
-	_title.text = Land.title(id)
+	_plan = spec
+	refresh(reading if not reading.is_empty() else Cycle.Weather.reading({}))
+	_title.text = "Bring Mara home" if id == "river" and not aid else Land.title(id)
 	message = MISSIONS[id]
 	if aid:
 		message = Land.relief_task(id) + ". Keep the route open so the village can collect supplies at dawn."
 	elif id == "river":
-		message = "When SOL falls, ice lets more bears cross the river. When SOL recovers, the ice thins.\n" + message
-	_task.text = "Tap glowing items to collect them. Ring the bell to leave." if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args() else "Press E near glowing items. Ring the bell to leave."
+		message = "When SOL falls, more bears cross the ice.\n" + message
+	_task.text = "Walk to the timber and tap it when it glows." if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args() else "Press E by the timber, then follow the gold marker."
 	_body.text = message
 	_body.visible_characters = 0
 	_elapsed = 0.0

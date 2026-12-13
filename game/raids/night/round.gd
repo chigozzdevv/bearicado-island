@@ -89,6 +89,9 @@ var _counterattack := false
 # Work can call an already budgeted group out of cover. The last group
 # waits for the cargo instead of leaving a cleared site full of errands.
 func work_changed(step: int, finished: bool) -> void:
+	if journey == "crossing":
+		_work_step = maxi(_work_step, step)
+		return
 	if not _on_site: return
 	if step>_work_step or (finished and not _counterattack):
 		_work_step = maxi(step,_work_step)
@@ -99,6 +102,9 @@ func work_changed(step: int, finished: bool) -> void:
 		if phase=="rush" and _arrived<_kinds.size(): remaining=minf(remaining,1.45)
 
 func _waiting_for_load() -> bool:
+	# Only the first group starts on a clock. The other four follow
+	# the release, the pack ice, the opening ramp and the safe landing.
+	if journey == "crossing": return wave_number > _work_step + 1
 	if not _island or not _on_site or objective_done or wave_count<2: return false
 	# On the pass, the second and third groups operate the forge sequence.
 	if wave_number==wave_count and _work_step<2: return true
@@ -257,8 +263,6 @@ func _next_wave() -> void:
 		_kinds.push_front("old_red")
 	phase = "build"
 	remaining = _opening_seconds if wave_number == 1 else (2.0 if crossing else BUILD_SECONDS)
-	if journey == "crossing" and wave_number > 1:
-		remaining = 4.5
 	if journey != "" and not crossing:
 		remaining = 6.0 if wave_number == 1 else 5.0
 	elif _winter and hunting:
@@ -271,6 +275,8 @@ func _next_wave() -> void:
 		elif _noise>0: remaining=1.1
 	elif _island and crossing and wave_number==1:
 		remaining=float({"storm":2.8,"red":3.15,"frost":3.65,"thaw":5.2}.get(_weather,4.1))
+	if journey == "crossing" and wave_number > 1:
+		remaining = 1.5
 	bell.emit(lanes)
 
 func advance(delta: float) -> void:
@@ -371,6 +377,7 @@ func bear_down(kind: String) -> void:
 	if bears_left == 0:
 		phase = "repair"
 		remaining = 4.0 if crossing else QUIET_SECONDS
+		if journey == "crossing": remaining = 2.5
 		if _on_site:
 			remaining = 1.25 if wave_number == wave_count else (2.6 if objective_done or _noise>0 else 4.0)
 		if _island and _night_number >= 3 and not hunting:

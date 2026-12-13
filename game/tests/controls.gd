@@ -173,6 +173,9 @@ func desktop_play() -> void:
 	check(hud._waypoint.visible and hud._waypoint._edge.is_zero_approx() and "Collect timber" in hud._condition.text and not "supplies" in hud._condition.text, "First view shows timber in the world and a single task")
 	check(hud._turn_at.is_equal_approx(hud._radar.goal),"A reachable workbench keeps its marker on the bundle")
 	check(not hud._direction.visible and game.preparation._pickups.timber.visible,"The old stage row stays hidden and logs sit on the bench")
+	var to_logs: Vector3 = game.preparation.STATIONS.timber - hero.global_position
+	check(absf(atan2(-to_logs.x,-to_logs.z)-hero._yaw_goal)<0.02 and game.preparation.remaining==60.0,"Opening view faces the timber and the clock waits for movement")
+	hero.set_view(0.1,0)
 	var before: float = hero._yaw_goal
 	click(compass,true)
 	click(compass,false)

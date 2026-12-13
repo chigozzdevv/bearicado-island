@@ -116,12 +116,16 @@ func update(night,_delta:float) -> void:
 		night._player.reach.reset()
 		night.repair_held=false
 
-func draw(night,_camera:Camera3D) -> void:
+func draw(night,camera:Camera3D) -> void:
 	if not is_instance_valid(source) or source.hp<=0 or warning.is_empty(): return
 	var hud=night._hud
 	if interrupted:
 		hud.context_action("")
 	elif hud._action.visible or (hud._waypoint.visible and source.target != "person"): return
+	if interrupted and _actor and warning.begins_with("Protect "+_name):
+		var at: Vector3 = _actor.global_position + Vector3.UP * 2.15
+		var close := camera.global_position.distance_squared_to(at)<10.0 and camera.is_position_in_frustum(at)
+		hud.guide(camera,at,close)
 	# Preserve cargo and bridge condition when the threat points at the same job.
 	if not hud._condition.text.begins_with(warning+" "):
 		hud._condition.text=warning

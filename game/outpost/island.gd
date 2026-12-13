@@ -1,5 +1,6 @@
 extends Node
 
+const Cycle := preload("res://world/island_cycle.gd")
 const Geometry := preload("res://world/geometry.gd")
 const Menu := preload("res://ui/menu.gd")
 const Profile := preload("res://outpost/profile.gd")
@@ -11,6 +12,7 @@ var briefings := DisplayServer.get_name() != "headless"
 var _village: Node3D
 var _pending_raid: Dictionary = {}
 var _poll := 0.0
+var _brief_poll := 0.0
 var _booting := true
 var _overlook: Camera3D
 var _loading_village := false
@@ -177,7 +179,13 @@ func _pan_camera() -> void:
 
 
 func _process(delta: float) -> void:
-	if _booting or not is_instance_valid(_village) or _brief.visible: return
+	if _booting or not is_instance_valid(_village): return
+	if _brief.visible:
+		_brief_poll -= delta
+		if _brief_poll <= 0.0:
+			_brief_poll = 0.5
+			_brief.refresh(Cycle.reading(_village._expansion))
+		return
 	if not _village.arrival.is_empty():
 		var kind: String = _village.arrival
 		_village.arrival = ""
@@ -204,7 +212,7 @@ func _start() -> void:
 	if _booting or not is_instance_valid(_village):
 		return
 	_menu.hide()
-	if briefings and _brief.present(_village.current_raid()):
+	if briefings and _brief.present(_village.current_raid(),Cycle.reading(_village._expansion)):
 		_village.set_map_open(true)
 		_village.show()
 		_village._player.hide()

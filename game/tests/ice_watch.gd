@@ -35,8 +35,8 @@ func run() -> void:
 	var totals:={}
 	for kind in ["offline","calm","frost","red","storm","thaw"]:
 		totals[kind]=count_waves(first,kind)
-	check(totals=={"offline":18,"calm":18,"frost":19,"red":21,"storm":23,"thaw":16},"Crossing packs "+str(totals))
-	check(first.wave_sizes==[3,4,3,4,4],"Previewing weather never mutates the next run")
+	check(totals=={"offline":14,"calm":14,"frost":15,"red":17,"storm":19,"thaw":12},"Crossing packs "+str(totals))
+	check(first.wave_sizes==[2,3,3,3,3],"Previewing weather never mutates the next run")
 	var almost_full:={"wave_sizes":[7,6,6],"pressure":1,"salt":true}
 	var capped:=Cycle.Ice.plan(almost_full,"storm")
 	check(capped.count==22 and capped.blocked==2,"Salt can only block bears that could have crossed")
@@ -109,6 +109,7 @@ func interference() -> void:
 		night.danger.update(night,1.0/60.0)
 		night._show()
 		check(night.convoy.endangered and not night.repair_held and game._hud._condition.text=="Protect Mara","The runner takes cover, the task stops and one prompt identifies the threat")
+		check(game._hud._radar.goal.is_equal_approx(Vector2(actor.global_position.x,actor.global_position.z)),"Mara’s alert and the single marker agree")
 		for frame in 11: actor.advance_pull(1.0/60.0,0,0,0)
 		check(actor.alarm.bend>.15 and actor.alarm.focus>.4,"The hauling rig leans and tracks the runner")
 		night.round.sled_health=18

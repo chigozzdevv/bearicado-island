@@ -35,7 +35,7 @@ static func prepare(base: Dictionary, replay: bool) -> Dictionary:
 		"trail_kills":int(progress.get("kills", 0)), "old_red":false}, true)
 	match leg:
 		"crossing":
-			base.wave_sizes = [3, 4, 3, 4, 4]
+			base.wave_sizes = [2, 3, 3, 3, 3]
 			base["river_brace"] = 30 if Profile.data().get_value("landing_practice", "river_brace", false) else 0
 		"winch":
 			base.wave_sizes = [2, 3, 3, 4]

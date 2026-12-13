@@ -8,6 +8,12 @@ class Escort extends CharacterBody3D:
 	func react() -> void:
 		pass
 
+class Route extends "res://outpost/navigation.gd":
+	var probes := 0
+	func _clear(space: PhysicsDirectSpaceState3D, a: Vector2, b: Vector2) -> bool:
+		probes += 1
+		return super._clear(space,a,b)
+
 var failures := 0
 var winter := Winter.new()
 var guard := Escort.new()
@@ -21,20 +27,82 @@ func check(ok: bool, message: String) -> void:
 	if not ok: failures += 1
 
 func run() -> void:
+	pacing()
 	root.add_child(winter)
 	winter.set_thaw(true)
 	root.add_child(guard)
+	await physics_frame
+	routing()
 	for rate in [30, 60, 120]:
 		exercise(rate)
 		interruptions(rate)
+	winter._mobile = true
+	winter._mode = 0
+	mobile_rig()
 	# The headless rendering driver cannot read instance transforms back.
 	if DisplayServer.get_name() != "headless":
-		winter._mobile = true
 		exercise(60)
 	winter.queue_free()
 	guard.queue_free()
 	await process_frame
 	quit(0 if failures == 0 else 1)
+
+func mobile_rig() -> void:
+	var cart := Convoy.new()
+	root.add_child(cart)
+	cart.story = true
+	cart.build(winter)
+	cart.launch(guard)
+	var state := Round.new()
+	guard.position = Convoy.START + Vector3.BACK * 1.7
+	var grip := cart.hand_position(guard.position,false)
+	var loop := cart._loops[cart._pulling]
+	var meshes := loop.find_children("*","MeshInstance3D",true,false)
+	check(meshes.size() == 1 and meshes[0].is_visible_in_tree() and meshes[0].mesh.get_surface_count() == 1, "The selected handle highlights as one surface")
+	for i in 36: cart.advance(1.0/60,state,guard,true)
+	check(grip.distance_to(cart.hand_position(guard.position,false)) > 0.05, "The compact handle still lifts under the hand")
+	for i in 36: cart.advance(1.0/60,state,guard,true)
+	check(state.sled_freed and not loop.visible and cart.cargo.visible, "Releasing the handles leaves the timber on the sled")
+	guard.position = Convoy.LATCH + Vector3.BACK
+	var cable := cart._landing._lift
+	var length := cable.scale.y
+	for i in 140: cart.advance(1.0/60,state,guard,true)
+	check(cart.lowered and cable.is_visible_in_tree() and not is_equal_approx(length,cable.scale.y), "The landing cable follows the moving ramp")
+	cart.hit(0)
+	check(cart.sled.visible and not cart.cargo.visible and not cart._tow.visible, "The damaged load detaches without hiding the runners")
+	cart.retire(guard)
+	cart.free()
+
+func routing() -> void:
+	var route := Route.new()
+	var space := winter.get_world_3d().direct_space_state
+	var bridge := Vector3(12.6,0.12,2.03)
+	route.advance(0.5,space,Convoy.DEPARTURE,Convoy.START)
+	check(route.path().size() == 2 and route.probes == 1, "Open ice needs a single clearance check")
+	route.probes = 0
+	route.advance(0.5,space,Convoy.LATCH,bridge)
+	check(route.next_point.is_equal_approx(Vector2(12.52,-2.6)) and route.probes < 20, "The first bridge detour avoids the rail without surveying the whole island")
+	route.reset()
+	route.advance(0.5,space,Vector3(-1.5,0,14),Convoy.DEPARTURE)
+	var path := route.path()
+	var open := true
+	for i in range(1,path.size()):
+		open = open and route._clear(space,path[i-1],path[i])
+	check(open and path.size() > 3 and path[-1] == Vector2(Convoy.DEPARTURE.x,Convoy.DEPARTURE.z), "Every segment from the yard to the crossing clears the palisade")
+
+func pacing() -> void:
+	var state := Round.new()
+	state.configure({"journey":"crossing","territory":"river","hunt":true,"island":true,"wave_sizes":[2,3,3,3,3]},0)
+	for step in range(1,5):
+		state.advance(15.0)
+		for kind in state._kinds: state.bear_down(kind)
+		state.advance(24.0)
+		check(state.phase == "build" and state.wave_number == step + 1 and state._arrived == 0, "Group %d waits for the sled" % (step + 1))
+		state.sled_freed = true
+		state.delivered = step == 4
+		state.work_changed(step, state.delivered)
+		state.advance(1.6)
+		check(state.phase == "rush" and state._arrived > 0, "Progress brings group %d into play" % (step + 1))
 
 func interruptions(rate: int) -> void:
 	var state := Round.new()
@@ -65,6 +133,7 @@ func exercise(rate: int) -> void:
 	print("Physics ticks per second ", rate)
 	var dt := 1.0 / rate
 	var state := Round.new()
+	state.journey = "crossing"
 	var cart := Convoy.new()
 	root.add_child(cart)
 	cart.story = true
@@ -74,7 +143,8 @@ func exercise(rate: int) -> void:
 	guard.position = Convoy.DEPARTURE
 	for i in rate*2:
 		cart.advance(dt,state,guard,true)
-	check(not state.sled_freed and guard.position.distance_to(cart.sled.position)>14.0, "The escort starts on the village bank and must cross the ice on foot")
+	var distance := guard.position.distance_to(cart.sled.position)
+	check(not state.sled_freed and distance > 10.0 and distance < 11.0, "The escort starts on the near ice, within sight of Mara and out of reach of the jam")
 	guard.position = cart.START + Vector3.BACK * 1.75
 	check(person.get_parent() != cart.sled, "Mara moves independently of the load")
 	for i in ceili(Convoy.RELEASE_SECONDS * rate) + 1:
@@ -115,13 +185,18 @@ func exercise(rate: int) -> void:
 		check(cut.position.y < -person.THIGH - .21 and cut.end.y > 0.0, "The same trouser leg runs from under the coat into the boot")
 	var max_reach := 0.0
 	var steps := 0
+	var milestones := [state._work_step]
 	var previous: Array[Vector3] = [person._boots[0].global_position, person._boots[1].global_position]
 	for i in rate * 54:
 		var latch := cart.needs_ramp()
-		guard.position = cart.LATCH + Vector3.BACK * 0.8 if latch else cart.sled.position + Vector3.BACK * 1.75
+		if cart.on_approach():
+			guard.position = Vector3(12.6,0.12,2.03)
+		else:
+			guard.position = cart.LATCH + Vector3.BACK * 0.8 if latch else cart.sled.position + Vector3.BACK * 1.75
 		var swing: int = person.swing
 		var prior := cart.sled.position.x
 		cart.advance(dt, state, guard, latch)
+		if state._work_step != milestones.back(): milestones.append(state._work_step)
 		if person.swing != -1 and swing == -1: steps += 1
 		for side in 2:
 			var boot: Vector3 = person._boots[side].global_position
@@ -169,6 +244,8 @@ func exercise(rate: int) -> void:
 	check(cart.START.x-cart.sled.position.x > 13.0 and cart._tracks.steps > 24, "Skids and separate boot tracks reach the receiving bay")
 	check(cart.runner.position.x > 12.14 and cart.sled.position.x < 15.0, "Mara stops on the dock clear of the palisade")
 	check(cart.lowered and state.delivered and is_zero_approx(cart.ramp.rotation.z), "The lever lowers the ramp and both reach the bank")
+	check(milestones == [1,2,3,4], "Sled release, mid-ice, ramp and delivery advance the remaining groups in order")
+	check(state.delivered and not cart.beside(guard.position), "Mara finishes the pull while the keeper covers the bridge")
 	for i in rate * 2:
 		cart.advance(dt, state, guard, false)
 	check(is_zero_approx(cart._speed) and person.swing == -1 and cart._tension < 0.01, "Load and gait settle at delivery")

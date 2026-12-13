@@ -39,7 +39,7 @@ func run():
 	deliver(feed,47,now-3)
 	prep.poll(.016)
 	check(scroll.visible and "$47.00" in scroll.message and "SOLdium" in scroll.message and "Ice" in scroll.message and not "RED NIGHT" in scroll.message,"A real drop explains ice and bears without a mode heading")
-	check("21 bears" in scroll.message and "Mara" in scroll.message and "+3 bears" in hud._change.text,"The warning names the threatened objective and counts the extra pack")
+	check("17 bears" in scroll.message and "Mara" in scroll.message and "+3 bears" in hud._change.text,"The warning names the threatened objective and counts the extra pack")
 	check(prep.remaining >= 30 and "6.0%" in hud._change.text,"The player has time to act and the high is used for the percentage")
 	prep.poll(.52)
 	check(scroll._typed > 0 and scroll._typed < scroll.message.length(),"The warning types gradually")

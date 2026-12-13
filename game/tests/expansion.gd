@@ -72,7 +72,7 @@ func _run() -> void:
 	outpost._next_session()
 	expedition = outpost._night
 	await _play(outpost, expedition, true)
-	check(expedition.round.held and expedition.round.delivered and expedition.round.bears_stopped == 18 and expedition.convoy.lowered,
+	check(expedition.round.held and expedition.round.delivered and expedition.round.bears_stopped == 14 and expedition.convoy.lowered,
 		"Moving with the sled and lowering the ramp clears all five rushes")
 	check(not Profile.data().has_section("landing"), "Practice creates no claim or market payout")
 	outpost._next_session()

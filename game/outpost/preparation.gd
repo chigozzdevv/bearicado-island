@@ -13,6 +13,7 @@ var active := false
 var stores := {}
 var remaining := 60.0
 var _pickups := {}
+var _waiting := false
 var _progress := 0.0
 var _held_item: Node3D
 var _origin := Transform3D.IDENTITY
@@ -61,7 +62,8 @@ func poll(delta: float) -> void:
 		var spec: Dictionary = _game._director.encounter
 		if active: _outlook = Cycle.Ice.plan(spec,_forecast.kind)
 		var shift := int(_outlook.change) if active else int(spec.get("weather_bears",0))
-		_hud.forecast(_forecast,shift,not active and spec.get("conditions",_forecast.kind)!=_forecast.kind)
+		var upcoming: bool = not active and spec.get("conditions",_forecast.kind)!=_forecast.kind
+		_hud.forecast(_forecast,shift,upcoming,int(_outlook.count) if active else 0)
 		_game._update_regalia()
 		if _kind != _forecast.kind:
 			var entering := _kind.is_empty()
@@ -117,8 +119,10 @@ func begin() -> void:
 	_game._villagers.begin_watch()
 	_game._night.posts.hide_markers()
 	var player = _game._player
-	player.global_position = Vector3(-0.35,0.08,6.68)
-	player.set_view(0.56,-0.10)
+	player.global_position = Vector3(-1.6,0.08,6.75)
+	var timber: Vector3 = STATIONS.timber - player.global_position
+	player.set_view(atan2(-timber.x,-timber.z),-0.11)
+	_waiting = _game._director.encounter.get("journey","") == "crossing" and not _game._director.encounter.get("replay",false)
 	player.night_weapon(false,false)
 	player.set_field_kit("lamp")
 	_hud.night_controls(true)
@@ -129,7 +133,11 @@ func begin() -> void:
 	_draw(0.0)
 
 func advance(delta: float) -> bool:
-	remaining = maxf(0,remaining-delta)
+	if _waiting:
+		var player = _game._player
+		_waiting = remaining >= 60 and player._movement_target().is_zero_approx() and not _game._night.repair_held
+	if not _waiting:
+		remaining = maxf(0,remaining-delta)
 	_game._villagers.advance(delta, true, false, _game._player.global_position)
 	_draw(delta)
 	return remaining == 0
@@ -249,6 +257,7 @@ func _draw(delta: float) -> void:
 		_near = closest
 	_game._night.action.tick(delta,player)
 	_offer(at)
+	var follow := false
 	var holding: bool = (_near != "" or _service != "") and _game._night.repair_held
 	if not holding:
 		_progress = 0
@@ -283,6 +292,7 @@ func _draw(delta: float) -> void:
 			delivery.collect()
 			player.set_field_kit("case")
 		else:
+			follow = player.reach._manual <= 0.0 and player._movement_target().is_zero_approx()
 			stores[_near] = true
 			_pickups[_near].hide()
 		optional = not delivery.parcel.is_empty() and stores.has("timber") and stores.has("stock")
@@ -307,6 +317,7 @@ func _draw(delta: float) -> void:
 		pos = delivery.guide(at,pos)
 	_hud.situate(at,-camera.global_basis.z,pos,false,PackedVector2Array())
 	_hud.guide(camera, pos + Vector3.UP * (1.75 if running else HEIGHTS.get(target,1.45)), not _near.is_empty())
+	if follow: _game._face_objective()
 	var task: String = delivery.prompt() if running else TASKS.get(target,"")
 	if target=="timber" and _game._night.pack.worksite:
 		task = "Collect timber to protect cargo"
@@ -329,9 +340,9 @@ func _draw(delta: float) -> void:
 		task = _hud.hold_prompt("collect " + goods, _progress)
 	else:
 		task = _hud.hold_prompt(task.to_lower(), _progress)
-	var clock := "%d:%02d" % [ceili(remaining)/60, ceili(remaining)%60]
-	_hud._condition.text = "%s   ·   Dusk in %s" % [task,clock]
-	_hud._condition.add_theme_color_override("font_color", _hud.WHITE)
+	if not _waiting:
+		task += "   ·   Dusk in %d:%02d" % [ceili(remaining)/60, ceili(remaining)%60]
+	_hud.objective(task)
 
 func depart() -> void:
 	_game._night.action.clear()
@@ -356,4 +367,3 @@ func depart() -> void:
 	Cycle.equip(spec, stores, _forecast.kind)
 	_game._night._spec = _game.current_raid()
 	clear()
-

@@ -109,8 +109,8 @@ func _ready() -> void:
 	_aim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_vitals()
 	_build_radio()
-	_market = _readout(16, WHITE, Vector2(1,0), Rect2(-316,12,234,28), HORIZONTAL_ALIGNMENT_RIGHT)
-	_change = _readout(14, MIST, Vector2(1,0), Rect2(-316,39,234,22), HORIZONTAL_ALIGNMENT_RIGHT)
+	_market = _readout(19, WHITE, Vector2(1,0), Rect2(-337,10,255,29), HORIZONTAL_ALIGNMENT_RIGHT)
+	_change = _readout(16, MIST, Vector2(1,0), Rect2(-337,38,255,25), HORIZONTAL_ALIGNMENT_RIGHT)
 	_strip.bind(_health,_enemy,_market)
 	_play.add_child(_waypoint)
 	_pause = _button("pause", "", WHITE, Vector2(1,0), Rect2(-66,15,48,48), menu_pressed)
@@ -160,7 +160,7 @@ func market(value: String, detail := "", rising := false) -> void:
 		_change.add_theme_color_override("font_color", FROST if rising else Color("#ffda9f"))
 	_change.visible = _market.visible and not detail.is_empty()
 
-func forecast(reading: Dictionary, shift := 0, upcoming := false) -> void:
+func forecast(reading: Dictionary, shift := 0, upcoming := false, count := 0) -> void:
 	if not reading.fresh:
 		market("SOL  $%.2f   ·   CoinGecko" % reading.price if reading.price > 0 else "SOL", "Last seen" if reading.price > 0 else "Offline")
 		return
@@ -172,7 +172,14 @@ func forecast(reading: Dictionary, shift := 0, upcoming := false) -> void:
 		elif shift!=0:
 			delta = ("▲ %.1f%% 24h low" % reading.recovery if thaw else "▼ %.1f%% 24h high" % reading.drop)
 			delta += "   ·   %+d %s" % [shift,"bear" if absi(shift)==1 else "bears"]
-	market("SOL  $%.2f   ·   CoinGecko" % reading.price, ("Daily   " if reading.snapshot else "") + delta, thaw)
+	var source := "SOL  $%.2f" % reading.price
+	if not upcoming and count > 0:
+		source += "   ·   %d bears" % count
+	else:
+		source += "   ·   CoinGecko"
+	if not upcoming and shift == 0 and reading.kind == "calm":
+		delta = "Calm  ·  %.1f%% off high" % reading.drop
+	market(source, ("Daily   " if reading.snapshot else "") + delta, thaw)
 
 func guide(camera: Camera3D, world: Vector3, reached := false) -> void:
 	var goal := Vector2(world.x,world.z)
@@ -217,6 +224,11 @@ func hold_prompt(verb: String, progress: float, kind := "use") -> String:
 	_verb.hide()
 	return prompt
 
+func objective(task: String, tint := WHITE) -> void:
+	if _condition.text != task: _condition.text = task
+	if _condition.get_theme_color("font_color") != tint:
+		_condition.add_theme_color_override("font_color", tint)
+
 func crossing(state, convoy, camera: Camera3D, feet: Vector3) -> void:
 	if state.delivered:
 		var bridge := Vector3(12.6,2.95,2.03)
@@ -232,15 +244,20 @@ func crossing(state, convoy, camera: Camera3D, feet: Vector3) -> void:
 		else:
 			_condition.text = "Lower the ramp"
 			context_action("")
+	elif convoy.on_approach():
+		var bank := Vector3(12.6,0,2.03)
+		guide(camera,bank + Vector3.UP*2.35,feet.distance_to(bank)<3.0)
+		_condition.text = "Cover Mara at the bridge"
 	elif state.sled_freed:
 		var walking: bool = convoy.beside(feet) and not convoy.blocked
 		guide(camera,convoy.escort_point(feet) + Vector3.UP*1.2,walking)
-		_condition.text = "Escort Mara home" if convoy.beside(feet) else "Return to Mara"
+		_condition.text = "Walk beside Mara" if convoy.blocked else ("Escort Mara home" if walking else "Return to Mara")
 	else:
 		var near: bool = convoy.near_sled(feet)
 		# Point at the frozen front runner, clear of the nearby log rack.
-		guide(camera,convoy.escort_point(feet) + Vector3.UP*1.5,near)
-		var task := hold_prompt("free Mara’s sled",convoy.progress()) if near else "Cross the ice to Mara"
+		var runner: Vector3 = convoy.hand_position(feet,false)
+		guide(camera,runner + Vector3.UP*1.1,near)
+		var task := hold_prompt("free Mara’s sled",convoy.progress()) if near else "Reach Mara’s sled"
 		_condition.text = "%s   ·   %ds" % [task,ceili(state.rescue_time)]
 
 # Apply after the danger prompt so an attack or a lever never hides a
@@ -556,14 +573,16 @@ func night_controls(on: bool) -> void:
 		_sword.accessibility_name = "Strike"
 		_sword.shortcut_key = "" if is_touch else "F"
 
-func update_night(round, rifle:bool, rounds:int, reserve:int, reload_left:float, lockout:float, aurora:int, power_left:float, aim:bool) -> void:
+func update_night(round, rifle:bool, rounds:int, reserve:int, reload_left:float, lockout:float, aurora:int, power_left:float, aim:bool, basic_task:=true) -> void:
 	_player_meter.value = round.player_health
 	_player_number.text = str(round.player_health)
-	match round.phase:
-		"build": _condition.text = "Bears arrive in %ds" % ceili(round.remaining)
-		"repair": _condition.text = "Village clear" if round.wave_number == round.wave_count else "Repair defenses   ·   %ds" % ceili(round.remaining)
-		_: _condition.text = "Defend the village"
-	_condition.add_theme_color_override("font_color",WHITE)
+	if basic_task:
+		match round.phase:
+			"build": objective("Bears arrive in %ds" % ceili(round.remaining))
+			"repair": objective("Village clear" if round.wave_number == round.wave_count else "Repair defenses   ·   %ds" % ceili(round.remaining))
+			_: objective("Defend the village")
+	elif _condition.get_theme_color("font_color")!=WHITE:
+		_condition.add_theme_color_override("font_color",WHITE)
 	_ammo_status(rifle, rounds, reserve, reload_left, aurora, power_left)
 	_reload.disabled = not rifle or rounds>=5 or reserve<=0 or reload_left>0
 	_reload.fill = 1.0-reload_left/1.5
@@ -691,7 +710,7 @@ func context_action(kind: String, caption: String = "") -> void:
 	_verb.visible = (_exploring or _night) and _action.visible and not caption.is_empty() and not _choices.visible
 	if _night and kind == "post" and not is_touch and caption == "Repair": _verb.text = "E · Repair"
 	_action.accessibility_name = caption.capitalize()
-	if _action.visible: _action.queue_redraw()
+	if _action.visible and _action.legend!="": _action.queue_redraw()
 
 func contact(remaining := -1.0) -> void:
 	_aim.remaining = remaining

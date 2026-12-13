@@ -270,6 +270,18 @@ func _crossing_route(b: Bear) -> void:
 		b.ice_run=true
 		b.global_position=Vector3(20.3,0.06,-14.3)
 		b.route.assign([Vector3(21.4,0.04,-9.65)])
+	elif not delivery_safe and b.kind == "grizzly":
+		# The fight travels with the timber. Keep the bridge clear until
+		# the player and the delivery are back on the village side.
+		var lane := clampf(convoy.global_position.x - 2.8, 16.0, 25.0)
+		if b.id == 1 or b.id % 2 == 0:
+			b.assignment = "sled"
+			b.global_position = Vector3(lane, 0.05, -13.1)
+			b.route.assign([Vector3(lane, 0.04, -9.35)])
+		else:
+			b.assignment = "pursue"
+			b.global_position = Vector3(30.8, 0.05, -0.15)
+			b.route.assign([Vector3(28.4, 0.04, -4.12)])
 	elif b.kind == "cub" and not delivery_safe:
 		b.assignment = "sled"
 		if (b.id + _rush) % 3 == 0:

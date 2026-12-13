@@ -675,7 +675,7 @@ func _tap_target(screen: Vector2) -> bool:
 	if _hud._waypoint.is_visible_in_tree() and _hud.is_touch:
 		var radar := _hud._radar.get_global_rect()
 		var pin := _hud._waypoint
-		if screen.distance_to(radar.get_center()) < radar.size.x*0.5 or (pin._edge != Vector2.ZERO and pin.get_global_rect().grow(9).has_point(screen)):
+		if screen.distance_to(radar.get_center()) < radar.size.x*0.5 or pin.get_global_rect().grow(13).has_point(screen):
 			_face_objective()
 			return true
 	if not _hud._action.visible or _hud._action.disabled: return false
@@ -902,7 +902,7 @@ func _finish_chapter(spec: Dictionary, result) -> void:
 			detail = "Step between the bear and " + result.escort_name + " to block its attack."
 		elif result.loss_reason in ["sled", "ice"]:
 			title = "Sled lost"
-			detail = "The ice gave way." if result.loss_reason == "ice" else "The pack destroyed the timber."
+			detail = "Free the sled before the ice breaks." if result.loss_reason == "ice" else "Stay beside Mara and protect the timber."
 		elif result.loss_reason == "fire":
 			title = "The fire went out"
 			detail = "Carry timber to the fire before it burns out."
@@ -918,7 +918,7 @@ func _finish_chapter(spec: Dictionary, result) -> void:
 			detail = "Could not save this section. Check available storage."
 			result.held = false
 		elif spec.get("island",false):
-			var destination := {"crossing":"Bears cut off Iven upstream", "winch":"%d logs for the gate. The pack is coming." % spec.cargo, "lamps":"Tova is trapped beyond the fires", "guide":"Tova’s home. Old Red followed."}
+			var destination := {"crossing":"Mara’s safe. Rescue Iven upstream.", "winch":"Iven’s safe. Defend the gates with %d logs." % spec.cargo, "lamps":"Tova is trapped beyond the fires", "guide":"Tova’s home. Old Red followed."}
 			_transition(destination[spec.journey])
 			return
 		else:
