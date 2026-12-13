@@ -47,6 +47,16 @@ func run():
 	check(field.stage==0 and field.work==0 and far.distance_to(field.objective)>field.RANGE,"Holding the action from afar does nothing")
 	# Focus the second wheel, then exercise the latch and timeout directly.
 	var valve: Vector3=field.Works.VALVES[1]
+	var axle: Node3D = field._drums[0]
+	var approach: Vector3 = (field.START - field.objective).normalized()
+	check(axle.global_basis.z.dot(approach) > 0.9, "The first handle faces the approach from the village")
+	var back: Vector3 = field.objective + Vector3.BACK*0.68
+	var side: Vector3 = field.stance(back)
+	check(side.x > field.objective.x + 0.6 and side.z > field.objective.z,
+		"A rear approach steps into the aisle before rounding the support")
+	var front: Vector3 = field.stance(side)
+	check(front.x > field.objective.x + 0.6 and front.z < field.objective.z,
+		"The second step clears the axle on the working side")
 	field.tick(0.05,state,valve,false)
 	field.tick(2.8,state,valve,true)
 	check(field.stage==1 and field.active==0,"Either sluice can open first")

@@ -124,6 +124,18 @@ static func _gantry(w,site,batch) -> void:
 			batch.box(Transform3D.IDENTITY,plank+Vector3(0,0.057,z),Vector3(0.046,0.009,0.044),"iron")
 	var deck: StaticBody3D = w._solid(site,center-Vector3.UP*0.092,Vector3(9,0.18,5.16))
 	deck.set_meta("footing","boards")
+	# The shelving bank falls away around the hoist. Bridge the deck lip so
+	# a slow approach reaches the controls without snagging on the planks.
+	for edge in [-1,1]:
+		var basis := Basis(Vector3.RIGHT, 0.18*edge)
+		var frame := Transform3D(basis,center+Vector3(0,-0.149,3.083*edge))
+		var apron: StaticBody3D = w._solid(site,frame.origin,Vector3(8.99,0.10,1.10))
+		apron.basis = basis
+		apron.set_meta("footing","boards")
+		for i in 30:
+			var slat := Vector3((i-14.5)*0.3,0,0)
+			batch.box(frame,slat,Vector3(0.294,0.1,1.10),"wood" if i%4 else "pale")
+			batch.box(frame,slat+Vector3(0,0.05,0.38*edge),Vector3(0.043,0.013,0.04),"iron")
 	for x in [-3.66,3.66]:
 		for z in [-1.48,1.48]:
 			var foot: Vector3 = center+Vector3(x,-0.26,z)

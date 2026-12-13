@@ -169,8 +169,9 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 	if alert or (complete and cargo.is_finite() and strength<capacity):
 		hud._condition.text = "Protect the %s  ·  %d%%" % [cargo_name,ceili(strength*100.0/capacity)]
 
-func wheel(at: Vector3, color := "red_boards") -> Node3D:
+func wheel(at: Vector3, color := "red_boards", reverse := false) -> Node3D:
 	var stand: Node3D = world._branch(self,"Handwheel",at)
+	if reverse: stand.rotation.y = PI
 	world._box(stand,Vector3.UP*0.5,Vector3(0.23,1.05,0.24),"dark")
 	world._solid(stand,Vector3.UP*0.49,Vector3(0.25,1.0,0.26))
 	var drum: Node3D = world._branch(stand,"Axle",Vector3(0,0.98,0.17))
@@ -186,6 +187,18 @@ func wheel(at: Vector3, color := "red_boards") -> Node3D:
 	world._show_mesh(drum,Vector3.BACK*0.10,ring,color).rotation.x=PI*0.5
 	world._beam(drum,Vector3(0.285,0,0.1),Vector3(0.285,0,0.33),0.046,"cut")
 	return drum
+
+# Approach from either side without walking through the axle support.
+func wheel_stance(drum: Node3D, at: Vector3, lane := 0.0) -> Vector3:
+	var stand := drum.get_parent_node_3d()
+	var pos := stand.to_local(at)
+	if pos.z < 0.34:
+		var side := signf(pos.x) if lane == 0.0 else lane
+		if side == 0.0: side = 1.0
+		if pos.x * side < 0.63:
+			return stand.to_global(Vector3(side * 0.79, 0, minf(-0.54, pos.z * 0.8)))
+		return stand.to_global(Vector3(side * 0.79, 0, 0.62))
+	return stand.to_global(Vector3(0,0,0.98))
 
 func wheel_grip(drum: Node3D) -> Vector3:
 	return drum.to_global(Vector3(0.285,0,0.235))

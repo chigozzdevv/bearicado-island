@@ -25,7 +25,7 @@ func build() -> void:
 		var inlet := pan+Vector3(0,0.73,-2.13)
 		world._beam(self,control+Vector3.UP*0.73,inlet,0.09,"iron")
 		world._beam(self,inlet,inlet+Vector3.BACK*0.49,0.097,"iron")
-		_drums.append(wheel(control,"blue_boards"))
+		_drums.append(wheel(control,"blue_boards",true))
 		_stream.append(world._cylinder(self,inlet+Vector3(0,-0.30,0.47),0.068,0.075,0.59,"rime",9))
 		_stream[i].hide()
 		var pool: MeshInstance3D = world._box(self,pan,Vector3(2.13,0.09,4.52),"ice")
@@ -103,8 +103,9 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 func hand_position(at:Vector3) -> Vector3:
 	return wheel_grip(_drums[active]) if stage<2 else _heat.rim(at)
 
-func stance(_at:Vector3) -> Vector3:
-	return objective+Vector3.BACK*1.04 if stage<2 else Works.KILN+Vector3.FORWARD*0.92
+func stance(at:Vector3) -> Vector3:
+	if stage < 2: return wheel_stance(_drums[active], at, -1.0 if active == 0 else 1.0)
+	return Works.KILN + Vector3.FORWARD * 0.92
 
 func draw_status(hud,camera:Camera3D,feet:Vector3) -> void:
 	super.draw_status(hud,camera,feet)

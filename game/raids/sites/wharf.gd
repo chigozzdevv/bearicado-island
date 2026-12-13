@@ -2,8 +2,8 @@ extends "res://raids/sites/site.gd"
 ## Each winch has a ratchet. The load hangs from a moving trolley and
 ## swings under acceleration. The keeper can leave the controls at any time.
 const START := Vector3(-23.92,0.14,11.85)
-const OUTBOARD := Works.LOAD+Vector3(0.21,0,1.54)
-const INBOARD := Works.DROP+Vector3(-0.20,0,1.54)
+const OUTBOARD := Works.LOAD+Vector3(0.21,0,1.38)
+const INBOARD := Works.DROP+Vector3(-0.20,0,1.38)
 var _lift: Node3D
 var _lower: Node3D
 var _cart: Node3D
@@ -106,5 +106,5 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 func hand_position(_at:Vector3) -> Vector3:
 	return wheel_grip(_lift if stage==0 else _lower)
 
-func stance(_at:Vector3) -> Vector3:
-	return objective+Vector3.BACK*0.95
+func stance(at: Vector3) -> Vector3:
+	return wheel_stance(_lift if stage==0 else _lower, at)
