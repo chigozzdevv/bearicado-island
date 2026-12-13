@@ -11,8 +11,9 @@ A first-person winter survival game for **Solana Seeker and Mac**. When SOL fall
 ## Your first night
 
 1. Choose **Play** and read the mission scroll. **Proceed** puts you facing the timber. Your first minute starts when you move or interact. Follow the gold marker and tap a glowing item or handle. You can also tap the hand button or press **E** once.
-2. Ring the bell or wait for dusk. Free the sled, walk beside Mara, then lower the ramp. Cover the bridge while she finishes crossing. If a bear lunges at her, step between them to take the hit.
-3. Rescue Iven. Use the recovered timber to reinforce the village. Hold off the bears to unlock the East Bank claim.
+2. Take the timber and supply tin to the bell. The timber adds two breakaway rails to Mara’s sled. The tin gives you 12 extra rounds. Ring the bell or wait for dusk.
+3. Free the sled, walk beside Mara, then lower the ramp. Cover the bridge while she finishes crossing.
+4. Rescue Iven. Use the recovered timber to reinforce the village. Hold off the bears to unlock the East Bank claim.
 
 You can start without a wallet. Claim East Bank to continue to Pine Ridge. Each winter lasts 14 nights, and your territory carries into the next season.
 
@@ -20,7 +21,7 @@ You can start without a wallet. Claim East Bank to continue to Pine Ridge. Each 
 
 The server streams SOL/USD and tracks its 24-hour range. A 3% drop from the high brings more bears. During village defenses, a 5% drop sends bears to the river first. At 7%, both entrances are at risk from the start. A 3% recovery from the low opens expeditions once the drop is below 3%.
 
-Conditions lock at departure. If the price is over 15 minutes old, the game uses normal pack sizes.
+The price keeps moving during play. Green marks a rise and amber marks a fall. The danger level stays fixed from departure until the mission ends. Quotes older than 45 seconds show as cached. After 15 minutes the game uses normal pack sizes.
 
 ## How Solana Mobile is used
 

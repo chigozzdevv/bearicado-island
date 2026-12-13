@@ -16,10 +16,12 @@ The river contains **SOLdium**, a fictional salt that keeps the water from freez
 
 ## A night on watch
 
-1. **Prepare.** A scroll introduces each new route. Tap **Proceed** to enter the yard. On your first crossing, the minute starts when you move or interact. Follow the gold marker and tap a glowing item or handle to collect supplies. Return to the crates to assign up to six villagers to the south gate, the river or supply runs. Ring the bell early if you’re ready.
+1. **Prepare.** The first minute starts when you move or interact. Carry the timber and supply tin to the bell. The timber adds two rails to the sled. Each can break away under attack. The tin adds twelve rounds to your reserve. Ring the bell when you’re ready.
 2. **Leave the village or hold the gates.** Your route determines the job. At a work site, you need to finish the job and survive the attack. In the village, one bell points to the gate and two to the river.
 3. **Choose what to save.** The pack can split between Mara, the sled, the bridge and you. Step between a bear and Mara to take the hit. Stay near her to keep the convoy moving. Losing an escort sends you back to the start of that section.
 4. **Live with the damage.** After a breach, a bear can wound a worker. Protect them until they reach shelter. A second hit can kill them. Losing the storehouse costs your repair timber. Defending the damaged entrance through a later successful watch reopens that road.
+
+Once you claim East Bank, its crew sends timber ahead on open routes. Pine Ridge sends the supply tin. If the river road or south gate closes, you have to collect the missing delivery yourself. On village watches you can still assign up to six villagers to the gate, river or supply runs.
 
 ## How SOL changes the night
 
@@ -38,9 +40,9 @@ A successful settlement supply run stores one reserve of SOLdium. It can keep up
 
 ## The winter campaign
 
-**East Bank** takes you from the village dock to the timber mill. After getting Mara across, use the winch to rescue Iven, the lookout. Fit the recovered timber at the gate, the river or both. Hold the village to earn the first claim.
+**East Bank** takes you from the village dock to the timber mill. After getting Mara across, use the winch to rescue Iven, the lookout. They run for cover behind the lodge and can join the village watch. Fit the recovered timber at the gate, the river or both. Hold the village to earn the first claim.
 
-**Pine Ridge** begins with a search for a missing patrol. Light three signal fires, help Tova to her feet and escort her back. At the last fire, Old Red charges in a straight line. While you draw him away, the fire burns down. You have to find time to bring it more wood.
+**Pine Ridge** begins with a search for a missing patrol. Each signal fire scatters nearby bears and draws another group. Find Tova by the third fire, help her up and escort her through the gate. At the last fire, Old Red charges in a straight line. While you draw him away, the fire burns down. You have to find time to bring it more wood.
 
 The opening journeys save between sections. After that, new routes compete for your attention with village defenses and return trips. A cleared route stays ready to claim if you close your wallet.
 
