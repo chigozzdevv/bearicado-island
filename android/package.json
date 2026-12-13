@@ -16,7 +16,7 @@
   ],
   "private": true,
   "usecase": "Mobile",
-  "version": "0.26.0",
+  "version": "0.26.1",
   "template": {
     "id": "kotlin-compose-minimal",
     "cli": "solana-mobile@0.7.0",
