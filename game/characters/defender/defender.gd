@@ -27,6 +27,7 @@ var _impact_strength := 0.0
 var touch_input := Vector2.ZERO
 var _yaw := PI
 var _pitch := 0.0
+var _turning := false
 var _yaw_goal := PI
 var _pitch_goal := 0.0
 var _sensitivity := 1.0
@@ -182,9 +183,13 @@ func _process(delta: float) -> void:
 	_impact_left = maxf(0.0,_impact_left-delta)
 	var turn := wrapf(_yaw_goal - _yaw, -PI, PI)
 	var ease := 1.0 - exp(-30.0 * delta)
-	_yaw = wrapf(_yaw + turn * ease, -PI, PI)
+	var swivel := turn * ease
+	if _turning:
+		swivel = clampf(swivel,-delta*5.4,delta*5.4)
+		if absf(turn) < 0.03: _turning = false
+	_yaw = wrapf(_yaw + swivel, -PI, PI)
 	_pitch = lerpf(_pitch, _pitch_goal, ease)
-	_last_turn = lerpf(_last_turn, turn * ease / maxf(delta, 0.001), 1.0 - exp(-12.0 * delta))
+	_last_turn = lerpf(_last_turn, swivel / maxf(delta, 0.001), 1.0 - exp(-12.0 * delta))
 	_hands.set_motion(gait, _last_turn)
 	var ground := global_position.y
 	if absf(_eye_height - ground) > 0.38:
@@ -221,6 +226,10 @@ func look_delta(amount: Vector2, touch: bool = false) -> void:
 	if not active:
 		return
 	var scale_by := (0.0046 * aim_scale if touch else 0.0025) * _sensitivity
+	if _turning:
+		_yaw_goal = _yaw
+		_pitch_goal = _pitch
+		_turning = false
 	reach.look_input(amount.length()*scale_by)
 	_yaw_goal = wrapf(_yaw_goal - amount.x * scale_by, -PI, PI)
 	_pitch_goal = clampf(_pitch_goal - amount.y * scale_by, -1.36, 1.31)
@@ -232,7 +241,13 @@ func look_delta(amount: Vector2, touch: bool = false) -> void:
 		_apply_view()
 
 
+func turn_toward(yaw_radians: float, pitch_radians: float) -> void:
+	set_view(yaw_radians,pitch_radians,false)
+	_turning = true
+
+
 func set_view(yaw_radians: float, pitch_radians: float = 0.0, snap: bool = true) -> void:
+	_turning = false
 	_yaw_goal = wrapf(yaw_radians, -PI, PI)
 	_pitch_goal = clampf(pitch_radians, -1.36, 1.31)
 	if snap:

@@ -171,6 +171,7 @@ func desktop_play() -> void:
 	var compass: Vector2 = hud._compass.get_global_rect().get_center()
 	check(hud._compass.is_visible_in_tree() and not game._mouse_look, "Desktop starts with direct access to both controls")
 	check(hud._waypoint.visible and hud._waypoint._edge.is_zero_approx() and "Collect timber" in hud._condition.text and not "supplies" in hud._condition.text, "First view shows timber in the world and a single task")
+	check(hud._turn_at.is_equal_approx(hud._radar.goal),"A reachable workbench keeps its marker on the bundle")
 	check(not hud._direction.visible and game.preparation._pickups.timber.visible,"The old stage row stays hidden and logs sit on the bench")
 	var before: float = hero._yaw_goal
 	click(compass,true)
@@ -211,6 +212,12 @@ func desktop_play() -> void:
 	for i in 110: await physics_frame
 	check(not hud._direction.visible and not "WAVE" in hud._condition.text and "Mara" in hud._condition.text and hud._waypoint.visible, "Only the rescue and its deadline appear at the crossing")
 	check(not game.preparation._pickups.stock.visible and game._night.round.wave_count == 5,"Departure hides remaining items and keeps the five groups intact")
+	var turn_start: float = hero._yaw
+	hud.is_touch = true
+	check(game._tap_target(hud._radar.get_global_rect().get_center()) and hero._turning, "Tapping the map starts a turn")
+	hero.look_delta(Vector2(2,0),true)
+	check(not hero._turning and absf(angle_difference(turn_start,hero._yaw_goal))<0.05,"A drag takes control from the current heading")
+	hud.is_touch = false
 	var stock: int=game._night.mag
 	click(point,true)
 	click(point,false)

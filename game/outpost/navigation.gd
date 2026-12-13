@@ -36,6 +36,7 @@ func _init() -> void:
 
 func reset() -> void:
 	_graph.clear()
+	_route.clear()
 	_known = false
 	_cooldown = 0.0
 	_previous = Vector2(INF,INF)
@@ -100,6 +101,9 @@ func advance(delta: float, space: PhysicsDirectSpaceState3D, at: Vector3, target
 		goal = JETTY_TOE
 	_cooldown -= delta
 	if _cooldown > 0 and goal.distance_squared_to(_previous) < 0.5 and (_route.size() < 3 or pos.distance_squared_to(next_point) > 0.36):
+		return
+	# Recheck a stationary route occasionally in case a barrier fell.
+	if not _route.is_empty() and pos.distance_squared_to(_route[0]) < 0.01 and goal.distance_squared_to(_previous) < 0.01 and _cooldown > -0.65:
 		return
 	_cooldown = 0.28
 	_previous = goal

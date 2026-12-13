@@ -53,6 +53,9 @@ var _change: Label
 var _strip := preload("res://ui/watch_strip.gd").new()
 var _health := Control.new()
 var _waypoint := preload("res://ui/waypoint.gd").new()
+var _route := preload("res://outpost/navigation.gd").new()
+var _turn_at := Vector2.INF
+var _route_tick := -1
 var _enemy_label: Label
 var _wound := ColorRect.new()
 var _wound_material := ShaderMaterial.new()
@@ -172,13 +175,34 @@ func forecast(reading: Dictionary, shift := 0, upcoming := false) -> void:
 	market("SOL  $%.2f   ·   CoinGecko" % reading.price, ("Daily   " if reading.snapshot else "") + delta, thaw)
 
 func guide(camera: Camera3D, world: Vector3, reached := false) -> void:
-	_radar.goal = Vector2(world.x,world.z)
+	var goal := Vector2(world.x,world.z)
+	_radar.goal = goal
+	_turn_at = goal
 	if reached:
+		_radar.path = PackedVector2Array()
 		_waypoint.hide()
+		return
+	var at := camera.global_position
+	var here := Vector2(at.x,at.z)
+	var marker := world
+	# Stop short of solid props. Plan to a place the player can actually stand.
+	if here.distance_squared_to(goal) > 12.25 and camera.is_inside_tree():
+		var target := goal.move_toward(here,1.65)
+		var tick := Engine.get_physics_frames()
+		var elapsed := float(maxi(1,tick - _route_tick)) / Engine.physics_ticks_per_second
+		_route_tick = tick
+		_route.advance(elapsed,camera.get_world_3d().direct_space_state,at,Vector3(target.x,0,target.y))
+		_radar.path = _route.path()
+		if _radar.path.size() > 2 and _route.next_point.distance_squared_to(target)>0.36:
+			_turn_at = _route.next_point
+			marker = Vector3(_turn_at.x,1.10,_turn_at.y)
 	else:
-		_waypoint.point_to(camera,world,_play.size,note)
+		_radar.path = PackedVector2Array()
+	_waypoint.point_to(camera,marker,_play.size,note)
 
 func clear_guide() -> void:
+	_turn_at = Vector2.INF
+	_radar.path.clear()
 	_radar.goal = Vector2.INF
 	_radar.point = Vector2.INF
 	_waypoint.hide()
@@ -473,6 +497,7 @@ func story_objective(task: String, bearing: float, distance: float, seconds: flo
 	_condition.add_theme_color_override("font_color", THREAT if left <= 25 else WHITE)
 
 func night_controls(on: bool) -> void:
+	_route.reset()
 	_night = on
 	if on:
 		dialogue.stop()
@@ -652,13 +677,13 @@ func situate(feet: Vector3, forward: Vector3, target: Vector3, threat: bool, pat
 	_radar.point = Vector2(target.x,target.z)
 	_radar.threat = threat
 	_radar.path = path
-	_radar.queue_redraw()
+	_refresh_radar()
 
 func context_action(kind: String, caption: String = "") -> void:
 	_action.visible = not kind.is_empty()
 	_compass.visible = _night and _exploring and kind.is_empty() and _radar.goal.is_finite()
 	if _compass.visible:
-		var to_station := _radar.goal - _radar.feet
+		var to_station := (_turn_at if _turn_at.is_finite() else _radar.goal) - _radar.feet
 		_compass.bearing = atan2(to_station.x, -to_station.y) - _radar.heading
 	_action.glyph = kind
 	_action.legend = ("REPAIR" if kind == "post" else "USE") if _night else ("USE" if _exploring else caption)

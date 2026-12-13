@@ -672,16 +672,22 @@ func _interact() -> void:
 
 func _tap_target(screen: Vector2) -> bool:
 	if _map_open or _finished or not is_instance_valid(_night) or not _player.active: return false
+	if _hud._waypoint.is_visible_in_tree() and _hud.is_touch:
+		var radar := _hud._radar.get_global_rect()
+		var pin := _hud._waypoint
+		if screen.distance_to(radar.get_center()) < radar.size.x*0.5 or (pin._edge != Vector2.ZERO and pin.get_global_rect().grow(9).has_point(screen)):
+			_face_objective()
+			return true
 	if not _hud._action.visible or _hud._action.disabled: return false
 	if not _night.action.hit(_player.view_camera(),screen): return false
 	_interact()
 	return true
 
 func _face_objective() -> void:
-	if not _player.active or not _hud._compass.visible: return
-	var offset := _hud._radar.goal - _hud._radar.feet
+	if not _player.active or not (_hud._compass.visible or _hud._waypoint.visible): return
+	var offset := _hud._turn_at - _hud._radar.feet
 	if not offset.is_finite() or offset.is_zero_approx(): return
-	_player.set_view(atan2(-offset.x,-offset.y),-0.11,false)
+	_player.turn_toward(atan2(-offset.x,-offset.y),-0.11)
 
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(_director) or _map_open or _director.phase == "prep":

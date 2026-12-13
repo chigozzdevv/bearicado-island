@@ -80,7 +80,7 @@ func _draw() -> void:
 		if spot.length() < radius - 6:
 			draw_arc(center + spot,3,0,TAU,14,Color("#83c9c8"),1.3,true)
 	for i in range(1,path.size()):
-		_segment(path[i-1],path[i],Color("#ddba7566"),1.2)
+		_segment(feet if i == 1 else path[i-1],path[i],Color("#ffd48ec7"),2.0)
 	if goal.is_finite():
 		var ray := _local(goal)
 		var at := center + ray.normalized() * clampf(ray.length(),10.0,radius-6)
