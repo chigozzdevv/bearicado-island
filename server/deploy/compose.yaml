@@ -1,0 +1,56 @@
+name: bearicado
+x-service: &base
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: { max-size: "6m", max-file: "3" }
+
+services:
+  db:
+    <<: *base
+    image: mongo:8.0
+    command: [mongod, --replSet, island, --bind_ip_all, --wiredTigerCacheSizeGB, "0.25", --oplogSize, "128"]
+    cpus: 0.50
+    mem_limit: 768m
+    networks: [private]
+    volumes: [records:/data/db]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'try {quit(db.hello().isWritablePrimary ? 0 : 1)} catch(e) {quit(1)}'"]
+      interval: 90s
+      timeout: 15s
+      start_period: 30s
+  api:
+    <<: *base
+    image: bearicado-api:${RELEASE:-local}
+    build:
+      context: .
+      dockerfile: server/deploy/Dockerfile
+    env_file: [island.env]
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8080
+      MONGODB_URI: mongodb://db:27017/bearicado?replicaSet=island
+      MONGODB_DB: bearicado
+      BEARICADO_ORIGIN: https://bearicado.termbook.xyz
+    volumes: ["./keys:/run/keys:ro"]
+    networks:
+      private:
+      edge:
+        aliases: [bearicado-api]
+    cpus: 0.50
+    mem_limit: 384m
+    read_only: true
+    depends_on: [db]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok ? 0 : 1))"]
+      interval: 60s
+      timeout: 8s
+      start_period: 8s
+networks:
+  private:
+    internal: true
+  edge:
+    name: bearicado-edge
+volumes:
+  records:
