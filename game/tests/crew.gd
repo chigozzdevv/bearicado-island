@@ -29,7 +29,11 @@ func run() -> void:
 	game.adjust_crew("gateCrew",-1)
 	game.adjust_crew("runners",1)
 	game.preparation.remaining = 0.01
-	for i in 100: await physics_frame
+	for i in 120:
+		await physics_frame
+		if not game.preparation.active and game._passage <= 0: break
+	check(not game.preparation.active and game._passage <= 0,"The watch starts after the yard clears")
+	for i in 5: await physics_frame
 	var night = game._night
 	var crew = game._villagers.defense
 	if not crew:
