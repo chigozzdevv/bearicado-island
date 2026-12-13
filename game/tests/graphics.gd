@@ -29,6 +29,32 @@ func _breakable_scenery() -> void:
 	winter.free()
 
 
+func _clothing_distance() -> void:
+	var actor := preload("res://characters/visuals/crew.gd").new()
+	actor.role = "runner"
+	actor.identity = "Mara"
+	root.add_child(actor)
+	var outline := actor._distance
+	if not outline:
+		outline = preload("res://characters/visuals/distance.gd").new()
+		outline.dress(actor,Color("315957"),Color("1a3136"),Color("d7a955"),Color("693926"),"hood")
+	outline.select(18*18,0)
+	outline.follow(actor)
+	check(outline.active and not actor._face.visible, "Distant clothing replaces the detailed face")
+	var before := outline.pose(actor.global_transform.affine_inverse(),0)
+	actor._body.position.y += .08
+	outline.follow(actor)
+	var after := outline.pose(actor.global_transform.affine_inverse(),0)
+	check(after.origin.y > before.origin.y+.075, "Distant clothing follows the chest")
+	if DisplayServer.get_name() != "headless":
+		check(outline._buffer.get_instance_transform(0).is_equal_approx(after), "Rendered clothing receives the animated pose")
+	outline.select(15*15,0)
+	check(outline.active, "Small camera movements do not switch outfits")
+	outline.select(13*13,0)
+	check(not outline.active and actor._face.visible, "Facial animation returns at close range")
+	actor.free()
+
+
 func _initialize() -> void:
 	OS.set_environment("BEARRICADE_NO_SAVE","1")
 	run.call_deferred()
@@ -39,6 +65,7 @@ func check(ok: bool, label: String) -> void:
 
 func run() -> void:
 	_breakable_scenery()
+	_clothing_distance()
 	var profile := Profile.data()
 	check(Graphics.selected(true)==0 and Graphics.selected(false)==2,"Fresh phones start on Performance and desktops on High")
 	profile.set_value("graphics","mode",19)

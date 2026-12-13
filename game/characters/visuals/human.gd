@@ -37,6 +37,8 @@ func watch_pack(at:Vector3, close:bool) -> void:
 	alarm.close=close
 
 var _look: Array = []
+const Distance := preload("res://characters/visuals/distance.gd")
+var _distance: Distance
 var _face_key := ""
 var _portrait: Array = []
 var _tempo := 2.2
@@ -194,6 +196,12 @@ func _ready() -> void:
 		_thigh_fabric.append(cover)
 	_make_boot_contact()
 	_previous_heading = global_rotation.y
+	if OS.has_feature("mobile") and role in ["runner","wall","traps"]:
+		var style: String = _look[8] if not _look.is_empty() else {"wall":"beard","runner":"hood","traps":"plaits"}[role]
+		var skin := Color(Cast.REFERENCE[_face_key])
+		if not _portrait.is_empty(): skin *= Color(_portrait[1])
+		_distance = Distance.new()
+		_distance.dress(self,coat,patch,cloth,skin,style)
 	if role in ["runner","wall","traps"] and DisplayServer.get_name() != "headless":
 		_mist = FacialMotion.breath(_head)
 		_exhale = 0.55 + _gaze_phase * 0.24
@@ -297,17 +305,21 @@ func _ground_stride(hip: float, sway: float, stride: float, stance: float, run: 
 var _pose_time := 0.0
 
 func _process(delta: float) -> void:
-	if role != "defender" and get_viewport().get_meta(&"graphics_mode",2) < 2:
+	if role != "defender":
 		if not is_visible_in_tree(): return
+		var mode: int = get_viewport().get_meta(&"graphics_mode",2)
 		var camera := get_viewport().get_camera_3d()
-		if camera:
+		if mode >= 2 and _distance and _distance.active: _distance.select(0,mode)
+		if camera and mode < 2:
 			_pose_time += delta
-			var far := camera.global_position.distance_squared_to(global_position) > 144.0
+			var distance := camera.global_position.distance_squared_to(global_position)
+			var far := distance > 144.0
 			var visible_here := camera.is_position_in_frustum(global_position + Vector3.UP)
 			var period := 0.125 if not visible_here else (0.065 if far else 0.0)
 			if _pose_time < period: return
 			delta = _pose_time
 			_pose_time = 0.0
+			if _distance: _distance.select(distance,mode)
 	_clock += delta
 	alarm.step(self,delta)
 	_duty.advance(_pose,_weight,delta)
@@ -437,6 +449,7 @@ func _process(delta: float) -> void:
 	if _tin and _tin.visible:
 		_steady_tin(run)
 	_clear_knees(run)
+	if _distance: _distance.follow(self)
 	if _lantern:
 		_lantern.rotation.x = -0.18 * sin(_cycle * TAU - 0.46) * _pace - 0.23 * run + 0.038 * sin(_clock * 3.2)
 		_lantern.rotation.z = -0.16 * _turn + mass_shift * 3.0
@@ -476,7 +489,7 @@ func _drape(delta: float) -> void:
 		fabric.set_shader_parameter("hem_pitch",_hem_pitch)
 
 func _update_breath(delta: float) -> void:
-	if _mist:
+	if _mist and not (_distance and _distance.active):
 		_exhale -= delta
 		if _exhale <= 0.0:
 			_mist.restart()
@@ -717,7 +730,8 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 		yaw += (0.16 + 0.09*sin(_clock*1.5)) * (1.0 if rotation.y < 0 else -1.0)
 		pitch += _talking * (0.074*sin(_clock*3.7)+0.025*syllable) + 0.052*sin(_clock*1.37)
 		if _brows: _brows.position.y = _talking*(0.0015+0.0015*sin(_clock*4.6))
-	if _skin:
+	var near := not (_distance and _distance.active)
+	if _skin and near:
 		var effort := maxf(_load,maxf(_duty.escape,maxf(_kneel,_limp)))
 		effort = maxf(effort, maxf(_duty.warn,.73*run))
 		effort = maxf(effort,alarm.flinch)
@@ -748,7 +762,7 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 		var twist := _head.basis.orthonormalized().transposed()
 		var sway := .052*_pace*sin(TAU*_cycle-.58) + .09*_turn
 		_hair.set_shader_parameter("drape",twist*Basis(Vector3.UP,sway))
-	if _blink_index >= 0:
+	if _blink_index >= 0 and near:
 		_blink_in -= delta
 		var closed := 0.0
 		if _blink_in < 0.0:
