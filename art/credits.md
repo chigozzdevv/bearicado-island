@@ -1,15 +1,29 @@
-# Asset credits
+# Bearicado Island · Asset credits
 
-- The [character lineup](concepts/characters.png) is Bearicado Island concept art generated during development. It sets the look for the defender, wall crew, runner, and Bear.
-- The defender’s snow goggles, clothing, body meshes and poses are original Bearicado Island assets. The outpost, pine forest, and coastline are authored in `game/outpost/`.
-- The [snowy spruce texture](../game/assets/textures/spruce.png) is an original AI-generated, four-variant foliage atlas. It is wrapped over curved spruce branches in the 3D world.
-- The winter materials are authored under `game/assets/materials/`. The CC0 surface maps are [Rough Wood](https://polyhaven.com/a/rough_wood) and [Roof Slates 03](https://polyhaven.com/a/roof_slates_03) by Rob Tuytel, [Stacked Stone Wall](https://polyhaven.com/a/stacked_stone_wall) by Dimitrios Savva, and [Snow Floor](https://polyhaven.com/a/snow_floor) by eye-candy.xyz, from Poly Haven.
-- The winter sky uses Poly Haven’s [Lago d’Isola](https://polyhaven.com/a/lago_disola), a CC0 alpine panorama by Andreas Mischok.
-- The ferry horn, lens latch, mooring rope, radio key, wind, gate impact, ice crack, snow footsteps and bear sounds are original synthesized audio. The stereo winter ambience, surface sounds, animal calls, impacts and action variations are synthesized offline. Run `python3 art/tools/audio.py` with NumPy and SciPy to rebuild the WAVs.
+## Characters and wildlife
 
-- The original full-body defender model uses the *Infinite, 3D Head Scan* by Lee Perry-Smith / Infinite-Realities under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The keeper, scout and runner use fitted MakeHuman CC0 heads and skin maps. The crew portraits were rendered from those same 3D characters. [Source assets, licenses and adaptations](licenses/portraits.txt).
+| Asset | Source and adaptations |
+| --- | --- |
+| Villagers | Twelve faces built from three [MakeHuman](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) bases. Each has fitted features, eyelids and individual skin maps. See the [portrait credits](licenses/portraits.txt) for authors and sources. |
+| Defender | [*Infinite, 3D Head Scan*](https://github.com/mrdoob/three.js/tree/r178/examples/models/gltf/LeePerrySmith) by Lee Perry-Smith, Infinite-Realities, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Adapted with a cropped neckline, moving eyes, eyelids and a roughness map. |
+| Gloves | MakeHuman hand geometry reshaped for leather gloves and object grips. [Source and attribution](../game/characters/defender/gloves.txt) |
+| Grizzly | Mint’s [Grizzly Bear](https://mint.gg/free-3d-models/grizzly-bear) with a fitted skeleton, skin weights and custom animations. [Rigging tool](tools/grizzly.py) |
 
-- The watch sword, sleeve meshes, sword finishes, swing trail, impact sound and Aurora chime are original Bearicado Island assets. The title and loading artwork use the game’s own island and bear.
-- The grizzly's textured 3D surface is adapted from Mint's [Grizzly Bear](https://mint.gg/free-3d-models/grizzly-bear), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Bearicado Island adds the fitted skeleton, skin weights, planted gait and combat poses. The reproducible rig fitter is in [art/tools/grizzly.py](tools/grizzly.py).
+The MakeHuman assets and grizzly model use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-- The twelve individual head meshes are fitted from three CC0 MakeHuman sources. Run `python3 art/tools/faces.py` to regenerate the meshes. Each villager has unique procedural pigmentation, skin relief and roughness layers over the corresponding MakeHuman base. Run `godot --headless --path game --script ../art/tools/complexion.gd` to regenerate the 24 maps, then import them in Godot.
+## Winter landscape
+
+[Poly Haven](https://polyhaven.com/) supplied the following CC0 textures and panorama.
+
+- Rob Tuytel — [Rough Wood](https://polyhaven.com/a/rough_wood) and [Roof Slates 03](https://polyhaven.com/a/roof_slates_03)
+- Dimitrios Savva — [Stacked Stone Wall](https://polyhaven.com/a/stacked_stone_wall)
+- eye-candy.xyz — [Snow Floor](https://polyhaven.com/a/snow_floor)
+- Andreas Mischok — [Lago d’Isola](https://polyhaven.com/a/lago_disola)
+
+## Island art and sound
+
+The village, coastline, winter clothing, equipment and [materials](../game/assets/materials/) were made for Bearicado Island. The [character lineup](concepts/characters.png) and [spruce texture](../game/assets/textures/spruce.png) use AI-generated artwork. The title and loading screens use the game’s own scenery.
+
+The [audio tools](tools/audio.py) synthesize the wind, footsteps, cracking ice, bear calls and other sounds. [Foley and ambience](tools/foley.py) use NumPy and SciPy.
+
+[Back to Bearicado Island](../README.md)
