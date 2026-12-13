@@ -1,0 +1,38 @@
+extends Control
+
+var target := false
+var flash := 0.0
+var remaining := -1.0
+var ring := 0.0
+var danger := 0.0
+var flanked := false
+var threat_angle := 0.0
+
+func _process(delta: float) -> void:
+	if flash > 0 or danger > 0 or ring > 0:
+		ring = maxf(0, ring - delta * 1.42)
+		flash = maxf(0, flash-delta*3.3)
+		danger = maxf(0, danger-delta*1.5)
+		queue_redraw()
+
+func _draw() -> void:
+	var c := size * 0.5
+	draw_circle(c,3,Color(0.03,0.04,0.04,0.65),true,-1,true)
+	draw_circle(c,2,Color("#eeb373") if target else Color("#e8ebde"),true,-1,true)
+	if ring > 0:
+		var fade := smoothstep(0.0, 0.55, ring)
+		draw_arc(c,19,PI*0.23,PI*0.77,24,Color(0.04,0.06,0.08,fade*0.8),4,true)
+		draw_arc(c,19,PI*0.23,PI*(0.23+0.54*remaining),24,Color(1.0,0.76,0.39,fade),2.5,true)
+	if target or flash > 0:
+		var finish := remaining == 0.0 and flash > 0.0
+		var tone := Color("#ea784d") if finish else Color("#ffd187")
+		tone.a = maxf(flash, 0.58 if target else 0.0)
+		for i in 4:
+			var v := Vector2.RIGHT.rotated((i+0.5)*PI/2)
+			draw_line(c+v*(6+flash*4),c+v*(11+flash*8),tone,3.1 if finish else 2.1,true)
+	if danger > 0:
+		draw_arc(c,48,threat_angle-PI*0.72,threat_angle-PI*0.28,30,Color(0.89,0.32,0.19,danger),4,true)
+	elif flanked:
+		var radial := Vector2.UP.rotated(threat_angle)
+		var mark := c + radial * 73
+		draw_colored_polygon(PackedVector2Array([mark+radial*6,mark-radial*3+radial.orthogonal()*4,mark-radial*3-radial.orthogonal()*4]),Color("#e49b70"))
