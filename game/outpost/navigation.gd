@@ -18,7 +18,8 @@ const POINTS := [
 	Vector2(-14.2,-3.75), Vector2(-10.6,-3.75), Vector2(-9.15,-3.15),
 	Vector2(12.52,-8.8), Vector2(12.52,-2.6), Vector2(12.52,2.0),
 	Vector2(12.52,4.1), Vector2(12.52,8.15),
-	Vector2(-8.94,0.2), Vector2(-9.06,5.4), Vector2(-7.65,6.48), Vector2(-4.1,6.52)
+	Vector2(-8.94,0.2), Vector2(-9.06,5.4), Vector2(-7.65,6.48), Vector2(-4.1,6.52),
+	Vector2(-3.1,5.93), Vector2(1.05,3.8)
 ]
 var _graph := AStar2D.new()
 var _cooldown := 0.0

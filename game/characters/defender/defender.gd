@@ -28,6 +28,7 @@ var touch_input := Vector2.ZERO
 var _yaw := PI
 var _pitch := 0.0
 var _turning := false
+var look_revision := 0
 var _yaw_goal := PI
 var _pitch_goal := 0.0
 var _sensitivity := 1.0
@@ -230,6 +231,7 @@ func look_delta(amount: Vector2, touch: bool = false) -> void:
 		_yaw_goal = _yaw
 		_pitch_goal = _pitch
 		_turning = false
+	if amount.length_squared() > 0.25: look_revision += 1
 	reach.look_input(amount.length()*scale_by)
 	_yaw_goal = wrapf(_yaw_goal - amount.x * scale_by, -PI, PI)
 	_pitch_goal = clampf(_pitch_goal - amount.y * scale_by, -1.36, 1.31)

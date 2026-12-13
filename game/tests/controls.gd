@@ -153,8 +153,38 @@ func run() -> void:
 			check(hud._power.visible and not hud._reload.visible and not hud._power.disabled, "Touch actions share one secondary location")
 		hud.queue_free()
 		await process_frame
+	await yard_route()
 	await desktop_play()
 	quit(1 if failures else 0)
+
+func yard_route() -> void:
+	var game = load("res://outpost/outpost.tscn").instantiate()
+	root.add_child(game)
+	game.choose_watch("play")
+	game.begin_session()
+	await physics_frame
+	var hero = game._player
+	for station: String in ["timber","stock","bell"]:
+		for tick in 230:
+			await physics_frame
+			if game.preparation._near == station: break
+			hero.touch_input = Vector2.UP
+		hero.touch_input = Vector2.ZERO
+		check(game.preparation._near == station, "Forward stick follows the yard bends to " + station)
+		if game.preparation._near != station: break
+		for i in 15: await physics_frame
+		game._interact()
+		for i in 135: await physics_frame
+		if station == "timber":
+			hero.look_delta(Vector2(24,0),true)
+			var direction: float = hero._yaw_goal
+			for i in 4: await physics_frame
+			check(not game.preparation._guided and is_equal_approx(direction,hero._yaw_goal),"Manual look cancels steering")
+			game._face_objective()
+			for i in 23: await physics_frame
+	check(not game.preparation.active and game._night.reserve == 40 and game._night.round.sled_capacity == 135, "Both supplies reach Mara without a steering script")
+	game.queue_free()
+	await process_frame
 
 func desktop_play() -> void:
 	var game = load("res://outpost/outpost.tscn").instantiate()

@@ -693,6 +693,7 @@ func _face_objective() -> void:
 	if not _player.active or not (_hud._compass.visible or _hud._waypoint.visible): return
 	var offset := _hud._turn_at - _hud._radar.feet
 	if not offset.is_finite() or offset.is_zero_approx(): return
+	if preparation.active: preparation.face_route()
 	_player.turn_toward(atan2(-offset.x,-offset.y),-0.11)
 
 func _input(event: InputEvent) -> void:

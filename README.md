@@ -15,6 +15,8 @@ A first-person winter survival game for **Solana Seeker and Mac**. When SOL fall
 3. Free the sled, walk beside Mara, then lower the ramp. Cover the bridge while she finishes crossing.
 4. Rescue Iven. Use the recovered timber to reinforce the village. Hold off the bears to unlock the East Bank claim.
 
+In the yard, tap the compass and hold the stick forward to follow the bends between stations. Look around or steer sideways to take over. Face a station again to open the Trading Post or assign crew.
+
 You can start without a wallet. Claim East Bank to continue to Pine Ridge. Each winter lasts 14 nights, and your territory carries into the next season.
 
 ## How the CoinGecko API is used
