@@ -4,6 +4,7 @@ signal completed(id: String, receipt: Dictionary, error: String)
 const Territories := preload("res://world/territories.gd")
 const RPC := "https://api.devnet.solana.com"
 const TOKEN_PROGRAM := "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+const ISSUER_HEX := "483062e35010ea4f577cbb19f6b9aad20a89271ab0243c19b398fc3b6d80252d"
 const ALPHABET := "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 const MAX_REQUEST := 8192
 var _server := TCPServer.new()
@@ -18,10 +19,12 @@ var _http: HTTPRequest
 func _ready() -> void:
 	set_process(false)
 
-func begin(id: String, owner: String, partner := "", receipt := "") -> Error:
+func begin(id: String, owner: String, partner := "", receipt := "", plan := {}) -> Error:
 	var message := id in ["link","reward"]
 	if (not message and not Territories.catalog().has(id)) or _server.is_listening() or _http:
 		return ERR_UNAVAILABLE
+	if not message and (owner.is_empty() or plan.get("owner") != owner or plan.get("parcel") != id):
+		return ERR_INVALID_DATA
 	var error := _server.listen(0, "127.0.0.1")
 	if error != OK:
 		return error
@@ -30,6 +33,11 @@ func begin(id: String, owner: String, partner := "", receipt := "") -> Error:
 	_parcel = {"id":id, "owner":owner, "partner":partner, "receipt":receipt}
 	if not message:
 		_parcel.merge({"area":Territories.area(id),"name":Territories.plot(id).name})
+		# Only the fixed claim fields belong in the short-lived browser page.
+		var approval := {}
+		for field in ["parcel","owner","rent","account","block","lastValidBlockHeight","signature"]:
+			approval[field] = plan.get(field)
+		_parcel["plan"] = approval
 	_deadline = Time.get_ticks_msec() + 300000
 	set_process(true)
 	error = OS.shell_open("http://" + _host + _path)
@@ -117,7 +125,7 @@ func _serve(peer: StreamPeerTCP, line: String, headers: Dictionary, body: String
 			var title := "Link wallet" if _parcel.id=="link" else ("Trading Post" if message else Territories.title(_parcel.id))
 			var caption := str(_parcel.get("area",0))+" m²"
 			if message: caption = "Restore deeds" if _parcel.id=="link" else str(_parcel.partner).capitalize()+" receipt"
-			var details := "Sign one message. No funds move." if message else "One non-transferable deed. Choose Devnet in Phantom or Solflare. Rent and fees use test SOL."
+			var details := "Sign one message. No funds move." if message else "The island co-signs your non-transferable deed. Choose Devnet in Phantom or Solflare. Rent and fees use test SOL."
 			content = content.replace("{{title}}",title).replace("{{net}}","SIGN MESSAGE" if message else "SOLANA DEVNET")
 			content = content.replace("{{caption}}",caption.xml_escape()).replace("{{details}}",details)
 			content = content.replace("{{parcel}}", JSON.stringify(_parcel).replace("<","\\u003c")).replace("{{path}}", _path)
@@ -169,13 +177,18 @@ func _accept(record: Dictionary) -> bool:
 		return false
 	var digest := HashingContext.new()
 	digest.start(HashingContext.HASH_SHA256)
+	digest.update(("bearicado-v2-" + str(_parcel.id) + ":").to_utf8_buffer())
 	digest.update(key.hex_decode())
-	digest.update(("bearicado-v1-" + str(_parcel.id)).to_utf8_buffer())
+	var seed := digest.finish().hex_encode().left(32)
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(ISSUER_HEX.hex_decode())
+	digest.update(seed.to_ascii_buffer())
 	# Raw Token-2022 program bytes in the system program’s create-with-seed hash.
 	digest.update("06ddf6e1ee758fde18425dbce46ccddab61afc4d83b90d27febdf928d8a18bfc".hex_decode())
 	var mint := _base58(digest.finish())
 	var account := str(record.get("account", ""))
-	if record.get("mint") != mint or account.length() < 32 or account.length() > 44:
+	var expected := Marshalls.base64_to_raw(str(_parcel.plan.account))
+	if record.get("mint") != mint or expected.size() != 32 or account != _base58(expected):
 		return false
 	_receipt = {"owner": owner, "mint": mint, "account": account}
 	return true

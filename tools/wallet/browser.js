@@ -1,5 +1,6 @@
 import { Connection, PublicKey, clusterApiUrl } from '@solana/web3.js'
-import { identify, prepare, verify } from './parcel.js'
+import { identify, verify } from './parcel.js'
+import { quoteDeed } from './wire.js'
 
 const parcel = JSON.parse(document.querySelector('#parcel').textContent)
 const connection = new Connection(clusterApiUrl('devnet'), 'confirmed')
@@ -66,7 +67,7 @@ async function connect() {
     await finish()
     return
   }
-  quote = await prepare(connection, deed)
+  quote = await quoteDeed(connection, deed, parcel.id, parcel.plan)
   const estimate = (quote.cost / 1e9).toFixed(6) + ' Devnet SOL'
   if (await connection.getBalance(owner) < quote.cost) {
     throw new Error('This wallet needs ' + estimate + ' for account rent and the network fee. Use the Solana Devnet faucet.')
@@ -78,9 +79,13 @@ async function connect() {
 async function claim() {
   if (provider.publicKey?.toString() !== deed.owner.toBase58()) throw new Error('Wallet changed. Reconnect to continue.')
   if (await connection.getBlockHeight('confirmed') >= quote.block.lastValidBlockHeight - 5) {
-    throw new Error('The approval expired. Reconnect to refresh the fee.')
+    throw new Error('Approval expired. Reopen the claim in the game.')
   }
+  const message = quote.transaction.serializeMessage()
   const signed = await provider.signTransaction(quote.transaction)
+  if (!message.equals(signed.serializeMessage()) || !signed.verifySignatures()) {
+    throw new Error('The wallet returned a different or incomplete deed. Reopen the claim.')
+  }
   const signature = await connection.sendRawTransaction(signed.serialize(), { preflightCommitment: 'confirmed' })
   status.textContent = 'Waiting for Solana to finalize your claim…'
   const confirmation = await connection.confirmTransaction({ ...quote.block, signature }, 'finalized')

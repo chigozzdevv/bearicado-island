@@ -32,6 +32,7 @@ services:
       PORT: 8080
       MONGODB_URI: mongodb://db:27017/bearicado?replicaSet=island
       MONGODB_DB: bearicado
+      ISLAND_ISSUER: /run/keys/devnet.pem
       BEARICADO_ORIGIN: https://bearicado.termbook.xyz
     volumes: ["./keys:/run/keys:ro"]
     networks:

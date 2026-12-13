@@ -9,12 +9,16 @@ import {
 } from '@solana/spl-token'
 import { createInitializeInstruction, createUpdateAuthorityInstruction, pack } from '@solana/spl-token-metadata'
 
-export async function identify(owner, parcel) {
-  const seed = 'bearicado-v1-' + parcel.id
-  const mint = await PublicKey.createWithSeed(owner, seed, programId)
+export const ISSUER = '5ro9YZ9gdA2c1NLuth1SzD3hTXiVB3Fxn1g4mPpon9hv'
+
+export async function identify(owner, parcel, issuer = ISSUER) {
+  const base = new PublicKey(issuer)
+  const source = Buffer.concat([Buffer.from('bearicado-v2-' + parcel.id + ':'),owner.toBuffer()])
+  const seed = Buffer.from(await crypto.subtle.digest('SHA-256',source)).toString('hex').slice(0,32)
+  const mint = await PublicKey.createWithSeed(base, seed, programId)
   const account = getAssociatedTokenAddressSync(mint, owner, false, programId)
   const name = 'Bearicado · ' + parcel.name + ' · ' + parcel.area + ' m²'
-  return { owner, seed, mint, account, name }
+  return { owner, base, seed, mint, account, name }
 }
 
 export async function prepare(connection, deed) {
@@ -32,7 +36,7 @@ export async function prepare(connection, deed) {
   ])
   const transaction = new Transaction({ feePayer: owner, ...block }).add(
     SystemProgram.createAccountWithSeed({
-      fromPubkey: owner, basePubkey: owner, seed, newAccountPubkey: mint, lamports, space, programId,
+      fromPubkey: owner, basePubkey: deed.base, seed, newAccountPubkey: mint, lamports, space, programId,
     }),
     createInitializeNonTransferableMintInstruction(mint, programId),
     createInitializeMetadataPointerInstruction(mint, null, mint, programId),

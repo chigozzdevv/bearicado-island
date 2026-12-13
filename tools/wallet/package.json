@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node templates.js && esbuild browser.js --bundle --platform=browser --inject:./buffer.js --define:process.env.NODE_ENV=\\\"production\\\" --minify --legal-comments=inline --outfile=../../game/platform/claim.js"
+    "build": "node templates.js && esbuild browser.js --bundle --platform=browser --inject:./buffer.js --define:process.env.NODE_ENV=\\\"production\\\" --supported:template-literal=false --minify --legal-comments=inline --outfile=../../game/platform/claim.js"
   },
   "dependencies": {
     "@solana/spl-token": "0.4.14",

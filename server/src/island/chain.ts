@@ -1,18 +1,18 @@
 import { setTimeout as wait } from 'node:timers/promises';
-import { readFileSync } from 'node:fs';
+import { endorse, seedFor, signingKey, templates } from './issuer.ts';
 import { address, createAddressWithSeed, getAddressEncoder, getProgramDerivedAddress } from '@solana/kit';
 import { areaOf, plots } from '../territory/catalog.ts';
 import { HttpError } from '../errors.ts';
 
 const token = address('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
 const associated = address('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
-const layouts = JSON.parse(readFileSync(new URL('../../../game/world/deeds.json',import.meta.url),'utf8'));
+const DEVNET = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const encode = getAddressEncoder();
 export type Land = {parcel:string; area:number; mint:string; account:string};
 
-export async function addresses(owner:string, parcel:string):Promise<Land> {
+export async function addresses(owner:string, parcel:string, issuer=templates[parcel].issuer):Promise<Land> {
   const baseAddress = address(owner);
-  const mint = await createAddressWithSeed({baseAddress,programAddress:token,seed:'bearicado-v1-'+parcel});
+  const mint = await createAddressWithSeed({baseAddress:address(issuer),programAddress:token,seed:seedFor(owner,parcel)});
   const [account] = await getProgramDerivedAddress({programAddress:associated,
     seeds:[encode.encode(baseAddress),encode.encode(token),encode.encode(mint)]});
   return {parcel,area:areaOf(parcel),mint,account};
@@ -36,7 +36,7 @@ export function valid(owner:string, land:Land, mint:Account|null, account:Accoun
 
 // The two clients use the same seeds and immutable Token-2022 metadata. Only
 // finalized accounts count. Neither an HTTP receipt nor a client-reported area does.
-export function ledger(url = process.env.SOLANA_DEVNET_RPC || 'https://api.devnet.solana.com') {
+export function ledger(url = process.env.SOLANA_DEVNET_RPC || 'https://api.devnet.solana.com', layouts=templates, key=signingKey) {
   if (new URL(url).protocol !== 'https:' && !url.startsWith('http://127.0.0.1:')) throw new Error('Bad Devnet endpoint');
   // Space public-node reads so a phone opening the signing sheet never starts
   // four new connections at once. Never use cached deeds for authentication.
@@ -84,7 +84,7 @@ export function ledger(url = process.env.SOLANA_DEVNET_RPC || 'https://api.devne
   }
   return {
     async read(owner:string, withBalance=false) {
-      const all = await Promise.all([...plots.keys()].map(id=>addresses(owner,id)));
+      const all = await Promise.all([...plots.keys()].map(id=>addresses(owner,id,layouts[id].issuer)));
       const keys=all.flatMap(x=>[x.mint,x.account]);
       if(withBalance) keys.push(owner);
       const {value,context} = await rpc<{context:{slot:number};value:(Account|null)[]}>('getMultipleAccounts',
@@ -100,16 +100,22 @@ export function ledger(url = process.env.SOLANA_DEVNET_RPC || 'https://api.devne
     },
     async plan(owner:string, parcel:string, balance?:number) {
       if (!plots.has(parcel)) throw new HttpError(400,'Unknown land.');
-      const land = await addresses(owner,parcel);
+      const layout = layouts[parcel];
+      const land = await addresses(owner,parcel,layout.issuer);
       const sizes:number[] = layouts[parcel].sizes;
       const funds=balance ?? (await rpc<{value:number}>('getBalance',[owner,{commitment:'confirmed'}])).value;
-      if (!Number.isSafeInteger(funds) || funds<5000) throw new HttpError(409,'Add Devnet test SOL and retry.');
+      if (!Number.isSafeInteger(funds) || funds<10000) throw new HttpError(409,'Add Devnet test SOL and retry.');
       const rent=await rentFor(sizes[0]);
       const ataRent=await rentFor(sizes[1]);
-      if (funds < rent+ataRent+5000) throw new HttpError(409,'Add Devnet test SOL and retry.');
-      const block=await rpc<{value:{blockhash:string}}>('getLatestBlockhash',[{commitment:'confirmed'}]);
+      if (funds < rent+ataRent+10000) throw new HttpError(409,'Add Devnet test SOL and retry.');
+      if (!url.startsWith('http://127.0.0.1:') && await rpc<string>('getGenesisHash',[])!==DEVNET) {
+        throw new HttpError(503,'Devnet unavailable.');
+      }
+      const block=await rpc<{value:{blockhash:string;lastValidBlockHeight:number}}>('getLatestBlockhash',[{commitment:'confirmed'}]);
       const bytes = (key:string)=>Buffer.from(encode.encode(address(key))).toString('base64');
-      return {parcel,owner,rent,account:bytes(land.account),block:bytes(block.value.blockhash)};
+      const {blockhash,lastValidBlockHeight}=block.value;
+      const signature=endorse(layout,key(),owner,parcel,land.mint,land.account,blockhash,rent);
+      return {parcel,owner,rent,account:bytes(land.account),block:bytes(blockhash),lastValidBlockHeight,signature};
     },
   };
 }

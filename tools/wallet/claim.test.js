@@ -2,8 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { generateKeyPairSync } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
 import { PublicKey } from '@solana/web3.js'
-import { identify } from './parcel.js'
+import { identify, ISSUER } from './parcel.js'
+import { layouts } from './templates.js'
+import { endorse } from '../../server/src/island/issuer.ts'
 
 const resource = name => readFileSync(new URL('../../game/' + name, import.meta.url), 'utf8')
 const catalog = {
@@ -12,17 +17,55 @@ const catalog = {
 }
 const bundle = resource('platform/claim.js')
 const template = resource('platform/claim.html')
-const owner = new PublicKey('11111111111111111111111111111111')
+const owner = new PublicKey(Buffer.alloc(32,1))
 
-// Run the exact browser asset shipped by the Mac export. Keep the test offline,
-// including balance, fee, rent and blockhash lookups. No private key or signature.
-test('the Mac browser bundle quotes each of the distinct Devnet parcels', async () => {
+test('the shipped Mac bundle rejects unsigned and untrusted island approvals', async () => {
+  const parcel = {id:'river',owner:owner.toString(),name:catalog.river.name,area:120}
+  const deed = await identify(owner,parcel)
+  for (const signature of [Buffer.alloc(64),Buffer.alloc(64,7)]) {
+    parcel.plan = {owner:parcel.owner,parcel:parcel.id,account:deed.account.toBuffer().toString('base64'),
+      rent:1000000,block:Buffer.alloc(32,3).toString('base64'),signature:signature.toString('base64'),lastValidBlockHeight:80}
+    const elements = {'#parcel':{textContent:JSON.stringify(parcel)}, button:{}, '#wallet':{}, '#status':{}, a:{}}
+    runInNewContext(bundle,{
+      window:{solflare:{publicKey:owner,connect:async()=>{}}},document:{querySelector:key=>elements[key]},
+      TextEncoder,TextDecoder,setTimeout,clearTimeout,URL,crypto:globalThis.crypto,
+      fetch:async(_url,{body})=>{
+        const request=JSON.parse(body)
+        assert.equal(request.method,'getAccountInfo')
+        return {ok:true,status:200,text:async()=>JSON.stringify({id:request.id,jsonrpc:'2.0',result:{context:{slot:1},value:null}})}
+      }
+    })
+    await elements.button.onclick()
+    assert.equal(elements.button.textContent,'Reconnect wallet')
+    assert.match(elements['#status'].textContent,/approval|signature/i)
+  }
+})
+
+test('the Mac browser quotes each co-signed parcel with both signature fees', async () => {
   assert.match(template, /id="parcel" type="application\/json">{{parcel}}/)
   assert.match(template, /src="{{path}}\/claim\.js"/)
+  assert.deepEqual(await layouts(),JSON.parse(resource('world/deeds.json')))
+  // Use an ephemeral issuer and in-memory bundle so no test key enters an export.
+  const keys = generateKeyPairSync('ed25519')
+  const issuer = new PublicKey(keys.publicKey.export({format:'der',type:'spki'}).subarray(-32)).toBase58()
+  const packets = await layouts(issuer)
+  const {outputFiles} = await build({
+    absWorkingDir:fileURLToPath(new URL('.',import.meta.url)),
+    entryPoints:['browser.js'],bundle:true,platform:'browser',write:false,inject:['./buffer.js'],
+    define:{'process.env.NODE_ENV':'"production"'},
+    plugins:[{name:'fixture',setup(ctx){
+      ctx.onLoad({filter:/\/parcel\.js$/},args=>({contents:readFileSync(args.path,'utf8').replace(ISSUER,issuer)}))
+      ctx.onLoad({filter:/\/deeds\.json$/},()=>({contents:JSON.stringify(packets),loader:'json'}))
+    }}]
+  })
   const seen = new Set()
   for (const [id, plot] of Object.entries(catalog)) {
-    const parcel = { id, name: plot.name, area: plot.bounds[2] * plot.bounds[3], owner: plot.parent ? owner.toBase58() : '' }
-    const expected = await identify(owner, parcel)
+    const parcel = { id, name: plot.name, area: plot.bounds[2] * plot.bounds[3], owner: owner.toBase58() }
+    const expected = await identify(owner, parcel, issuer)
+    const block = new PublicKey(Buffer.alloc(32,3))
+    parcel.plan = {parcel:id,owner:parcel.owner,account:expected.account.toBuffer().toString('base64'),
+      block:block.toBuffer().toString('base64'),lastValidBlockHeight:80,rent:1000000,
+      signature:endorse(packets[id],keys.privateKey,parcel.owner,id,expected.mint.toString(),expected.account.toString(),block.toString(),1000000)}
     const elements = { '#parcel': { textContent: JSON.stringify(parcel) }, button: {}, '#wallet': {}, '#status': {}, a: {} }
     const context = { slot: 17 }
     const fetch = async (url, {body}) => {
@@ -36,23 +79,23 @@ test('the Mac browser bundle quotes each of the distinct Devnet parcels', async 
           result = {context, value: null}
           break
         case 'getMinimumBalanceForRentExemption': result = 1000000; break
-        case 'getLatestBlockhash':
-          result = {context, value: {blockhash: owner.toBase58(), lastValidBlockHeight: 80}}
+        case 'getFeeForMessage':
+          assert.equal(Buffer.from(request.params[0],'base64')[0],2)
+          result = {context,value:10000}
           break
-        case 'getFeeForMessage': result = {context, value: 5000}; break
         case 'getBalance': result = {context, value: 100000000}; break
         default: throw new Error('Unexpected network method ' + request.method)
       }
       return {ok: true, status: 200, text: async () => JSON.stringify({id: request.id, jsonrpc: '2.0', result})}
     }
-    runInNewContext(bundle, {
+    runInNewContext(outputFiles[0].text, {
       document: {querySelector: key => elements[key]},
       window: {phantom: {solana: {publicKey: owner, connect: async () => {}}}},
       fetch, TextEncoder, TextDecoder, setTimeout, clearTimeout, URL, crypto: globalThis.crypto,
     })
     await elements.button.onclick()
     assert.equal(elements.button.textContent, 'Approve claim in wallet', id + ' — ' + elements['#status'].textContent)
-    assert.match(elements['#status'].textContent, /0\.002005 Devnet SOL/)
+    assert.match(elements['#status'].textContent, /0\.002010 Devnet SOL/)
   }
   assert.equal(seen.size, Object.keys(catalog).length)
 })

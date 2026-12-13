@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ledger } from '../../server/src/island/chain.ts'
-import { fillTemplate } from './wire.js'
-import { Connection, Keypair, sendAndConfirmTransaction } from '@solana/web3.js'
+import { fillTemplate, quoteDeed } from './wire.js'
+import { layouts } from './templates.js'
+import { Connection, Keypair, PublicKey } from '@solana/web3.js'
+import { generateKeyPairSync } from 'node:crypto'
 import { identify, prepare, verify } from './parcel.js'
 import { readFileSync } from 'node:fs'
 
@@ -10,7 +12,9 @@ const catalog = {
   ...JSON.parse(readFileSync(new URL('../../game/world/territories.json', import.meta.url))),
   ...JSON.parse(readFileSync(new URL('../../game/world/winter_routes.json', import.meta.url))),
 }
-const connection = new Connection('http://127.0.0.1:19899', 'confirmed')
+const port = Number(process.env.BEARICADO_VALIDATOR_PORT ?? 19899)
+const url = 'http://127.0.0.1:' + port
+const connection = new Connection(url, 'confirmed')
 
 test('one permanent, non-transferable deed per wallet and parcel on a local validator', async () => {
   // At genesis a local validator may still accept a zero-fee blockhash
@@ -23,10 +27,13 @@ test('one permanent, non-transferable deed per wallet and parcel on a local vali
   const funding = await connection.requestAirdrop(player.publicKey, 100_000_000)
   await connection.confirmTransaction(funding, 'finalized')
   const deeds = []
-  const registry = ledger('http://127.0.0.1:19899')
+  const keys = generateKeyPairSync('ed25519')
+  const issuer = new PublicKey(keys.publicKey.export({format:'der',type:'spki'}).subarray(-32)).toBase58()
+  const layoutsById = await layouts(issuer)
+  const registry = ledger(url,layoutsById,()=>keys.privateKey)
   for (const [id, plot] of Object.entries(catalog)) {
     const parcel = { id, name: plot.name, area: plot.bounds[2] * plot.bounds[3] }
-    const deed = await identify(player.publicKey, parcel)
+    const deed = await identify(player.publicKey, parcel, issuer)
     const before = await connection.getBalance(player.publicKey)
     const { transaction, cost } = await prepare(connection, deed)
     const {balance} = await registry.read(player.publicKey.toString(),true)
@@ -35,9 +42,12 @@ test('one permanent, non-transferable deed per wallet and parcel on a local vali
     const plan = await registry.plan(player.publicKey.toString(),id,balance)
     assert.equal(plan.owner,player.publicKey.toString())
     assert.equal(plan.parcel,id)
-    const packet = fillTemplate(plan, deed, id)
-    // Exercise the native APK layout on alternate plots. Compare program,
-    // account order and data on every instruction on both platforms.
+    const {transaction:packet,cost:quoted,block} = await quoteDeed(connection,deed,id,plan,layoutsById)
+    assert.equal(quoted,cost)
+    assert.equal(packet.signatures.length,2)
+    assert.equal(packet.signatures[0].signature,null)
+    assert.ok(packet.verifySignatures(false))
+    // Both clients use the same packet. Check it against independent SPL instructions.
     assert.equal(packet.instructions.length,transaction.instructions.length)
     for (let i=0; i<packet.instructions.length;i++) {
       const a=packet.instructions[i], b=transaction.instructions[i]
@@ -45,7 +55,17 @@ test('one permanent, non-transferable deed per wallet and parcel on a local vali
       assert.deepEqual(a.keys.map(k=>k.pubkey.toString()),b.keys.map(k=>k.pubkey.toString()))
       assert.ok(a.data.equals(b.data))
     }
-    await sendAndConfirmTransaction(connection, deeds.length%2?packet:transaction, [player], { commitment: 'confirmed' })
+    packet.partialSign(player)
+    assert.ok(packet.verifySignatures())
+    const bytes = packet.serialize()
+    if (!deeds.length) {
+      const missing = Buffer.from(bytes)
+      missing.fill(0,65,129)
+      await assert.rejects(connection.sendRawTransaction(missing), /signature verification/i)
+      assert.equal(await connection.getAccountInfo(deed.mint,'confirmed'),null)
+    }
+    const signature = await connection.sendRawTransaction(bytes,{preflightCommitment:'confirmed'})
+    assert.equal((await connection.confirmTransaction({...block,signature},'confirmed')).value.err,null)
     assert.equal(before - await connection.getBalance(player.publicKey), cost)
     deeds.push(deed)
   }
@@ -55,11 +75,13 @@ test('one permanent, non-transferable deed per wallet and parcel on a local vali
       await new Promise(resolve => setTimeout(resolve, 500))
     }
     await verify(connection, deed)
-    const retry = await prepare(connection, deed)
-    await assert.rejects(sendAndConfirmTransaction(connection, retry.transaction, [player]), /already in use|custom program error: 0x0/)
+    const id = Object.keys(catalog)[deeds.indexOf(deed)]
+    const retry = fillTemplate(await registry.plan(player.publicKey.toString(),id),deed,id,layoutsById)
+    retry.partialSign(player)
+    await assert.rejects(connection.sendRawTransaction(retry.serialize()), /already in use|custom program error: 0x0/)
     console.log('Verified', deed.name, deed.mint.toBase58(), deed.account.toBase58(), player.publicKey.toBase58())
   }
-  const index = await ledger('http://127.0.0.1:19899').read(player.publicKey.toString())
+  const index = await registry.read(player.publicKey.toString())
   assert.deepEqual(index.claims.map(x=>x.mint),deeds.map(d=>d.mint.toString()))
-  assert.equal((await ledger('http://127.0.0.1:19899').read(Keypair.generate().publicKey.toString())).claims.length,0)
+  assert.equal((await registry.read(Keypair.generate().publicKey.toString())).claims.length,0)
 })
