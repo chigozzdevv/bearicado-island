@@ -1,0 +1,114 @@
+{
+  "harbour": {
+    "name": "Frozen Harbour",
+    "bounds": [
+      -25,
+      13,
+      10,
+      14
+    ],
+    "entry": [
+      -21.3,
+      0.12,
+      18.8
+    ],
+    "parent": "river",
+    "night": 3,
+    "side": "river",
+    "objective": "Guide the boat to the jetty"
+  },
+  "pass": {
+    "name": "Mountain Pass",
+    "bounds": [
+      -13,
+      -23,
+      15,
+      11
+    ],
+    "entry": [
+      -6.6,
+      0.12,
+      -17.2
+    ],
+    "parent": "river",
+    "night": 5,
+    "side": "gate",
+    "objective": "Cast the first iron"
+  },
+  "pine": {
+    "name": "North Woods",
+    "bounds": [
+      -22,
+      -13,
+      8,
+      9
+    ],
+    "entry": [
+      -18,
+      0.12,
+      -8.5
+    ],
+    "parent": "ridge",
+    "season": 2,
+    "night": 4,
+    "side": "gate",
+    "objective": "Bring the logs to the mill"
+  },
+  "cove": {
+    "name": "East Cove",
+    "bounds": [
+      23,
+      -13,
+      8,
+      9
+    ],
+    "entry": [
+      27,
+      0.12,
+      -8.5
+    ],
+    "parent": "river",
+    "season": 3,
+    "night": 4,
+    "side": "river",
+    "objective": "Recover the catch from the ice"
+  },
+  "flats": {
+    "name": "Salt Flats",
+    "bounds": [
+      1,
+      19,
+      8,
+      9
+    ],
+    "entry": [
+      5,
+      0.12,
+      23.5
+    ],
+    "parent": "pass",
+    "season": 4,
+    "night": 4,
+    "side": "gate",
+    "objective": "Flood both salt pans"
+  },
+  "wharf": {
+    "name": "West Wharf",
+    "bounds": [
+      -28,
+      2,
+      8,
+      9
+    ],
+    "entry": [
+      -24,
+      0.12,
+      6.5
+    ],
+    "parent": "harbour",
+    "season": 5,
+    "night": 4,
+    "side": "river",
+    "objective": "Land the cargo on the wharf"
+  }
+}
