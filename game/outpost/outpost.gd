@@ -128,7 +128,8 @@ func _ready() -> void:
 	_fade.add_child(_arrival)
 	_arrival.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fade.hide()
-	_hud.attack_pressed.connect(_attack)
+	_hud.attack_pressed.connect(_attack.bind(&"button"))
+	_hud.attack_released.connect(_release_attack.bind(&"button"))
 	_hud.reload_pressed.connect(func():
 		if _night and not _map_open: _night.reload())
 	_hud.switch_pressed.connect(func():
@@ -636,9 +637,12 @@ func _update_chapter_hud() -> void:
 	var verb: String = chapter.action(at) if options.is_empty() else ""
 	_hud.context_action("use" if not verb.is_empty() else "",verb)
 
-func _attack() -> void:
+func _release_attack(source: StringName) -> void:
+	if is_instance_valid(_night): _night.release_action(source)
+
+func _attack(source: StringName = &"") -> void:
 	if is_instance_valid(_night):
-		if not _map_open and not _finished: _night.press_action()
+		if not _map_open and not _finished: _night.press_action(source)
 		return
 	if _map_open or _finished or _director.phase in ["prep","story"] or _recovery > 0:
 		return
@@ -729,7 +733,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_request_menu()
 		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_release_attack(&"mouse")
 	if event is InputEventKey and not event.echo:
+		if event.physical_keycode == KEY_F and not event.pressed: _release_attack(&"key")
 		_hud.reflect_key(event.physical_keycode,event.pressed)
 	if event is InputEventKey and is_instance_valid(_night):
 		if event.pressed and not event.echo:
@@ -744,7 +751,7 @@ func _input(event: InputEvent) -> void:
 			return
 		match event.physical_keycode:
 			KEY_ESCAPE, KEY_M: _request_menu()
-			KEY_F: _attack()
+			KEY_F: _attack(&"key")
 			KEY_Q: _power()
 			KEY_E: _interact()
 			KEY_C: _face_objective()
@@ -756,7 +763,9 @@ func _input(event: InputEvent) -> void:
 				if not _hud.is_touch and _hud._options.is_empty():
 					_mouse_look = not _mouse_look
 					_hud.reset_navigation()
-					if is_instance_valid(_night): _night.repair_held = false
+					if is_instance_valid(_night):
+						_night.repair_held = false
+						_night.cancel_action()
 					_set_capture(_mouse_look)
 			_: return
 		get_viewport().set_input_as_handled()
@@ -781,7 +790,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _director.phase == "story" and not is_instance_valid(_night):
 		_interact()
 	else:
-		_attack()
+		_attack(&"mouse")
 	get_viewport().set_input_as_handled()
 
 func _request_menu() -> void:
@@ -816,7 +825,7 @@ func set_map_open(opened: bool) -> void:
 	_bear.process_mode = Node.PROCESS_MODE_DISABLED if opened else Node.PROCESS_MODE_INHERIT
 	if is_instance_valid(_night):
 		_night.repair_held = false
-		_night._buffered = false
+		_night.cancel_action()
 		_night.process_mode = Node.PROCESS_MODE_DISABLED if opened else Node.PROCESS_MODE_INHERIT
 	_player.process_mode = Node.PROCESS_MODE_DISABLED if opened else Node.PROCESS_MODE_INHERIT
 	if is_instance_valid(_campaign):

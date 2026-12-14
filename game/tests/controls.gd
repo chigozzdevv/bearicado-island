@@ -192,8 +192,44 @@ func yard_route() -> void:
 			game._face_objective()
 			for i in 23: await physics_frame
 	check(not game.preparation.active and game._night.reserve == 40 and game._night.round.sled_capacity == 135, "Both supplies reach Mara without a steering script")
+	await held_primary(game)
 	game.queue_free()
 	await process_frame
+
+func held_primary(game) -> void:
+	var night = game._night
+	var hud = game._hud
+	var pad = hud._touch_pad
+	var at: Vector2 = hud._sword.get_global_rect().get_center()
+	var yaw: float = game._player._yaw
+	finger(pad,6,at,true)
+	drag(pad,6,Vector2(12,0))
+	check(night.mag == 4 and absf(angle_difference(yaw,game._player._yaw)) > .02,"A single thumb can begin an action and turn in the same frame")
+	for tick in 39: await physics_frame
+	finger(pad,6,at,false)
+	for tick in 29: await physics_frame
+	check(night.mag == 2, "Sustained touch repeats at the recovery rate and stops on release")
+	finger(pad,6,at,true)
+	game.set_map_open(true)
+	game.set_map_open(false)
+	for tick in 22: await physics_frame
+	check(night.mag == 1 and not hud._sword._held, "A held action never resumes on return from the map")
+	finger(pad,6,at,true)
+	for tick in 23: await physics_frame
+	check(night.mag == 0 and night._cooldown == 0.0, "Holding past the last shot stops without repeating the empty click")
+	var fill: Vector2 = hud._reload.get_global_rect().get_center()
+	finger(pad,7,fill,true)
+	finger(pad,7,fill,false)
+	for tick in 119: await physics_frame
+	finger(pad,6,at,false)
+	check(night.mag == 5 and night.reserve == 35, "A thumb still resting on the button after a refill cannot trigger a new action")
+	finger(pad,6,at,true)
+	var other: Vector2 = hud._switch.get_global_rect().get_center()
+	finger(pad,7,other,true)
+	finger(pad,7,other,false)
+	for tick in 24: await physics_frame
+	finger(pad,6,at,false)
+	check(not night.rifle and night._swing == 0.0 and night._cooldown == 0.0, "Changing equipment cancels the existing hold")
 
 func desktop_play() -> void:
 	var game = load("res://outpost/outpost.tscn").instantiate()

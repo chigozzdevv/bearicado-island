@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 signal attack_pressed
+signal attack_released
 signal power_pressed
 signal reload_pressed
 signal switch_pressed
@@ -120,6 +121,7 @@ func _ready() -> void:
 	_play.add_child(_waypoint)
 	_pause = _button("pause", "", WHITE, Vector2(1,0), Rect2(-66,15,48,48), menu_pressed)
 	_sword = _button("sword","STRIKE",GOLD,Vector2.ONE,Rect2(-131,-160,102,102),attack_pressed)
+	_sword.button_up.connect(func(): attack_released.emit())
 	_touch_pad.aim_action = _sword
 	_power = _button("power","AURORA",FROST,Vector2.ONE,Rect2(-217,-110,72,72),power_pressed)
 	_action = _button("post","BRACE",WHITE,Vector2.ONE,Rect2(-116,-240,68,68),action_pressed)

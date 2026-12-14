@@ -55,6 +55,7 @@ var _spec: Dictionary
 var _reload := 0.0
 var _cooldown := 0.0
 var _buffered := false
+var _primary: StringName
 var _switch := 0.0
 var _swing := 0.0
 var _timber_hold := 0.0
@@ -317,7 +318,7 @@ func advance(delta: float) -> void:
 			var next := mini(MAGAZINE-mag,reserve)
 			mag += next
 			reserve -= next
-	if _buffered and _cooldown <= 0.0 and _reload <= 0.0 and _switch <= 0.0:
+	if (_buffered or _primary != &"") and _cooldown <= 0.0 and _reload <= 0.0 and _switch <= 0.0:
 		_buffered = false
 		fire()
 	if _swing > 0.0:
@@ -457,6 +458,7 @@ func interact() -> void:
 		if _player.global_position.distance_to(_trade_point()) < 2.15:
 			trade_opened.emit()
 	elif _hud._action.visible and not _hud._action.disabled and (not _started or not danger.interrupted):
+		cancel_action()
 		action.start()
 
 
@@ -479,9 +481,19 @@ func release_work() -> void:
 	if _player._turning:
 		_player.set_view(_player._yaw,_player._pitch)
 
-func press_action() -> void:
+func release_action(source: StringName) -> void:
+	if _primary == source: _primary = &""
+
+
+func cancel_action() -> void:
+	_primary = &""
+	_buffered = false
+
+
+func press_action(source: StringName = &"") -> void:
 	if not _started or visiting or braces.active or round.phase=="complete": return
 	release_work()
+	_primary = source
 	# Let a slightly early tap survive the last frames of an animation.
 	# Holding or repeating it never builds a backlog across the next action.
 	var recovery := maxf(maxf(_switch,_cooldown),_reload)
@@ -503,11 +515,13 @@ func fire() -> void:
 	if _reload > 0.0:
 		return
 	if mag <= 0:
+		_primary = &""
 		_cooldown = .17
 		_cue("empty",_player.global_position,-9)
 		return
 	_cooldown = RIFLE_COOLDOWN
 	mag -= 1
+	if mag == 0: _primary = &""
 	var camera: Camera3D = _player.view_camera()
 	_player._hands.rifle_discharge()
 	_player.impact(.042)
@@ -521,7 +535,7 @@ func reload() -> void:
 	if not _started or round.phase == "complete" or not rifle or mag>=MAGAZINE or reserve<=0 or maxf(_reload,_switch)>0.0:
 		return
 	release_work()
-	_buffered = false
+	cancel_action()
 	_reload = LOAD_SECONDS
 	_player._hands.rifle_reload()
 	_loading_audio = preload("res://outpost/soundscape.gd").play(self,"reload",_player.global_position,-9,1.0,MUFFLED_BUS)
@@ -532,7 +546,7 @@ func switch_weapon() -> void:
 	if not _started or round.phase == "complete" or _switch>0.0:
 		return
 	release_work()
-	_buffered = false
+	cancel_action()
 	rifle = not rifle
 	if is_instance_valid(_loading_audio): _loading_audio.queue_free()
 	_reload = 0.0
@@ -848,7 +862,7 @@ func _trace() -> void:
 func _finish(held: bool) -> void:
 	_started = false
 	action.clear()
-	_buffered = false
+	cancel_action()
 	repair_held = false
 	_player.set_powered(false)
 	_muffle.cutoff_hz = 20500
