@@ -550,7 +550,7 @@ func _update_breath(delta: float) -> void:
 
 func _make_boot_contact() -> void:
 	var decal := PlaneMesh.new()
-	decal.size = Vector2(0.32, 0.44)
+	decal.size = Vector2(.44, .54)
 	var soft := ShaderMaterial.new()
 	soft.shader = BOOT_SHADOW
 	decal.material = soft
@@ -558,7 +558,7 @@ func _make_boot_contact() -> void:
 	_contacts.transform_format = MultiMesh.TRANSFORM_3D
 	_contacts.use_colors = true
 	_contacts.mesh = decal
-	_contacts.instance_count = _boots.size()+1
+	_contacts.instance_count = _boots.size()+2
 	_contacts.visible_instance_count = _boots.size()
 	var shadows := MultiMeshInstance3D.new()
 	shadows.name = "BootContact"
@@ -584,14 +584,20 @@ func _update_boot_contact(index: int, surface := 0.0) -> void:
 	var forward := boot.basis.z
 	_contacts.set_instance_transform(index, Transform3D(Basis(Vector3.UP, atan2(forward.x,forward.z)), ground))
 	_contacts.set_instance_color(index, Color(1.0, 1.0, 1.0, alpha))
-	if index==1 and (_kneel>.65 or _contacts.visible_instance_count>2):
+	if index==1:
+		var under := Vector3(_body.position.x,surface+.008,_body.position.z+.10)
+		_contacts.set_instance_transform(2,Transform3D(Basis.IDENTITY.scaled(Vector3(2.84,1.,2.81)),under))
+		_contacts.set_instance_color(2,Color(1.,1.,1.,.34+.20*_kneel if actor==null or actor.is_on_floor() else 0.))
+		if _kneel<.65:
+			_contacts.visible_instance_count = 3
+			return
 		var knee := shin.origin
 		var pressure := 1.-smoothstep(.088,.201,knee.y-surface)
-		_contacts.visible_instance_count = 3 if pressure>0. else 2
+		_contacts.visible_instance_count = 4 if pressure>0. else 3
 		if pressure>0.:
 			knee.y = surface+.012
-			_contacts.set_instance_transform(2,Transform3D(Basis.IDENTITY.scaled(Vector3(.89,1.,.79)),knee))
-			_contacts.set_instance_color(2,Color(1.,1.,1.,pressure))
+			_contacts.set_instance_transform(3,Transform3D(Basis.IDENTITY.scaled(Vector3(.89,1.,.79)),knee))
+			_contacts.set_instance_color(3,Color(1.,1.,1.,pressure))
 
 
 func footfall(index: int) -> Vector3:

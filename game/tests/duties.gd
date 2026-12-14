@@ -129,7 +129,7 @@ func scout(winter) -> void:
 		if f<56: continue
 		if f==58:
 			var front := tova._boots[0].to_global(Vector3(0,-Crew.SOLE_HEIGHT,-.05))
-			check(absf(front.y)<.015 and tova._contacts.visible_instance_count==3,
+			check(absf(front.y)<.015 and tova._contacts.visible_instance_count==4,
 				"Tova plants her boot and knee in the snow at the rescue site (%.3f m)" % front.y)
 		lift = maxf(lift,lamp.global_position.y-tova._head.global_position.y)
 		low = minf(low,lamp.to_global(Vector3.DOWN*.36).y)
