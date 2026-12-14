@@ -7,9 +7,11 @@ uniform sampler2D base : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D normal_coat : hint_normal, filter_linear_mipmap, repeat_disable;
 uniform sampler2D strands : filter_linear_mipmap, repeat_enable;
 
+#include "res://characters/visuals/nap.gdshaderinc"
 varying float light_catch;
 
 void vertex() {
+	coat_position = VERTEX;
 	light_catch = smoothstep(-0.2,0.87,(mat3(MODEL_MATRIX)*NORMAL).y);
 }
 
@@ -32,5 +34,7 @@ void fragment() {
 	ALBEDO = mix(COLOR.rgb,fur,COLOR.a);
 	NORMAL_MAP = mix(vec3(0.5,0.5,1.0),n,COLOR.a);
 	NORMAL_MAP_DEPTH = 0.83;
-	ROUGHNESS = 0.88;
+	float wet = clumping(nap) * COLOR.a;
+	ALBEDO = damp(ALBEDO, wet);
+	ROUGHNESS = .88 - wet*.46;
 }

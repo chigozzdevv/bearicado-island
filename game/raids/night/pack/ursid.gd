@@ -272,8 +272,10 @@ func hit(amount: int, origin: Vector3, contact: Vector3, stagger: bool) -> void:
 	if absf(side) < 0.20:
 		side = -local.x if absf(local.x) > 0.05 else sway_side
 	pelt.recoil_from(side, local.y, 1.0 - float(hp) / initial_hp)
+	pelt.rumple(local,amount)
 	_blood.global_position = contact
-	_blood.direction = (Vector3.UP * 0.65 + direction * 0.82).normalized()
+	_blood.global_basis = Basis.IDENTITY
+	_blood.direction = (Vector3.UP * 0.65 - direction * 0.82 + global_basis.x * side * .25).normalized()
 	_blood.restart()
 	_blood.emitting = true
 	if hp == 0:

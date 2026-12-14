@@ -3,6 +3,7 @@ extends "res://characters/visuals/bear.gd"
 const Sculpt:=preload("res://characters/visuals/mesh.gd")
 const Frost:=preload("res://raids/night/pack/frost.gd")
 var _frost: Frost
+var shape := preload("res://raids/night/pack/shape.gd").new()
 const SCAR_CURVE:=[Vector2(.090,1.342),Vector2(.128,1.372),Vector2(.163,1.402),Vector2(.189,1.432),Vector2(.212,1.437)]
 # Surface depths measured on the brow; the parallel knife-edge ridges stay on the skin as it deforms.
 const BROW_DEPTHS:=[
@@ -22,14 +23,19 @@ var pose_slot := 0
 var _kind:=""
 var _scars:=0
 var eyeshine := true
-static var _coats:Dictionary={}
+var _coat: ShaderMaterial
+var _mark_joint := -1
+var _mark := Vector3.ZERO
+var _spread := 0.0
 static var _eye_mesh:SphereMesh
 
 func _ready() -> void:
 	super._ready()
+	shape.fit(_skeleton)
 	set_process(false)
 	_tufts=find_child("GuardHair",true,false) as MeshInstance3D
 	_hide_mesh=find_child("Grizzly",true,false) as MeshInstance3D
+	_coat = _hide_mesh.material_override
 	_tufts.hide()
 	_hide_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_hide_mesh.lod_bias = 0.32 if OS.has_feature("mobile") else 1.25
@@ -67,11 +73,7 @@ func _skin(kind:String, scars:int) -> void:
 	_scars=scars
 	var tint := Color("#ffd3ad") if kind == "old_red" else (Color("#d5b79b") if kind == "cub" else Color.WHITE)
 	_tufts.material_override.set_shader_parameter("tint", tint)
-	if not _coats.has(kind):
-		var fur: ShaderMaterial = _hide_mesh.material_override.duplicate()
-		fur.set_shader_parameter("tint", tint)
-		_coats[kind] = fur
-	_hide_mesh.material_override=_coats[kind]
+	_coat.set_shader_parameter("tint",tint)
 	for child in _marks.get_children():
 		_marks.remove_child(child)
 		child.queue_free()
@@ -87,19 +89,30 @@ func _skin(kind:String, scars:int) -> void:
 
 func exposure(weather:String) -> void:
 	var snow:float={"storm":1.0,"red":.76,"frost":.44,"thaw":0.0}.get(weather,.2)
-	var coat_key := _kind+"_"+weather
-	if not _coats.has(coat_key):
-		var material:ShaderMaterial=_coats[_kind].duplicate()
-		material.set_shader_parameter("rime",snow)
-		_coats[coat_key]=material
-	_hide_mesh.material_override=_coats[coat_key]
+	_coat.set_shader_parameter("rime",snow)
+
+
+func rumple(at: Vector3, amount: int) -> void:
+	_mark_joint = shape.nearest_joint(at)
+	_mark = _skeleton.get_bone_global_pose(_mark_joint).inverse()*at
+	_spread = clampf(.13+amount*.0016,.14,.245)
+	_follow_mark()
+
+
+func _follow_mark() -> void:
+	var spot := _skeleton.get_bone_global_pose(_mark_joint)*_mark
+	_coat.set_shader_parameter("mark",Vector4(spot.x,spot.y,spot.z,_spread))
+
 
 func dress(kind:String,scars:int) -> void:
 	_elapsed=0.0
 	_frost.clear()
+	_mark_joint = -1
+	_coat.set_shader_parameter("mark",Vector4.ZERO)
 	_skin(kind,scars)
 	weight_shift = 1.5 if kind == "old_red" else (0.62 if kind == "cub" else 1.0)
 	reset_pose()
+	shape.dirty=true
 
 func fallen_shadow(_fallen: bool) -> void:
 	_hide_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if not OS.has_feature("mobile") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -121,6 +134,8 @@ func tick_pose(delta:float, viewer:Vector3, visible_here:bool, nearby:bool) -> v
 		if visible_here and not detailed and detail==0: frame = 0.05
 		if _elapsed<frame: return
 	_animate(_elapsed)
+	shape.dirty=true
+	if _mark_joint>=0: _follow_mark()
 	_frost.advance(self,visible_here,distance)
 	_elapsed=0.0
 	var gaze:=viewer-global_position

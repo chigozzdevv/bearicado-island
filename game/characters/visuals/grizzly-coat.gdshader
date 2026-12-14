@@ -7,6 +7,12 @@ uniform sampler2D normal_coat : hint_normal, filter_linear_mipmap_anisotropic, r
 uniform sampler2D orm : filter_linear_mipmap, repeat_disable;
 uniform sampler2D strands : filter_linear_mipmap_anisotropic, repeat_enable;
 
+#include "res://characters/visuals/nap.gdshaderinc"
+
+void vertex() {
+	coat_position = VERTEX;
+}
+
 void fragment() {
 	vec3 source = texture(base,UV).rgb;
 	vec3 nap = texture(strands,UV2*vec2(0.77,0.53)).rgb;
@@ -35,5 +41,7 @@ void fragment() {
 	RIM_TINT = 0.62;
 	ALBEDO = mix(COLOR.rgb,ALBEDO,COLOR.a);
 	NORMAL_MAP = mix(vec3(0.5,0.5,1.0),NORMAL_MAP,COLOR.a);
-	ROUGHNESS = mix(0.54,ROUGHNESS,COLOR.a);
+	float wet = clumping(grain) * COLOR.a;
+	ALBEDO = damp(ALBEDO, wet);
+	ROUGHNESS = mix(0.54,ROUGHNESS,COLOR.a) - wet*.39;
 }

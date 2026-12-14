@@ -889,17 +889,6 @@ func advance(delta:float,player:Node3D,opened:Dictionary) -> void:
 			paw_step.emit(b.global_position,b.size,b.ice_run or b.assignment=="ice")
 			break
 
-func _ellipsoid(local_from:Vector3,local_ray:Vector3,center:Vector3,radii:Vector3) -> float:
-	var o:=(local_from-center)/radii
-	var d:=local_ray/radii
-	var aa:=d.dot(d)
-	var bb:=o.dot(d)
-	var disc:=bb*bb-aa*(o.dot(o)-1.)
-	if disc<0 or aa<.000001:return INF
-	var root:=sqrt(disc)
-	var t:=(-bb-root)/aa
-	return t if t>=0 else (0. if (-bb+root)/aa>=0 else INF)
-
 func _impact(b: Bear, amount: int, origin: Vector3, contact: Vector3, stagger := false, direct := true) -> void:
 	b.hit(amount, origin, contact, stagger)
 	hit.emit(contact, b.kind, b.hp)
@@ -918,9 +907,7 @@ func shoot(from:Vector3,dir:Vector3,reach:float,amount:int) -> bool:
 		if b.hp<=0:continue
 		var origin:=b.to_local(from)/b.size
 		var ray:Vector3=b.global_basis.inverse()*forward/b.size
-		var fur:=_ellipsoid(origin,ray,Vector3(0,1.05,.14),Vector3(.585,.79,1.17))
-		var muzzle:=_ellipsoid(origin,ray,Vector3(0,1.37,-.98),Vector3(.34,.36,.48))
-		var t:=minf(fur,muzzle)
+		var t:=b.pelt.shape.entry(origin,ray,best)
 		if t<best:
 			best=t
 			nearest=b
@@ -957,9 +944,7 @@ func strike(from:Vector3,dir:Vector3,radius:float,amount:int) -> bool:
 				continue
 			var origin := b.to_local(from) / b.size
 			var ray := b.global_basis.inverse() * stroke / b.size
-			var fur := _ellipsoid(origin, ray, Vector3(0, 0.98, 0.14), Vector3(0.66, 0.71, 1.21))
-			var head := _ellipsoid(origin, ray, Vector3(0, 1.37, -0.98), Vector3(0.36, 0.40, 0.52))
-			var depth := minf(fur, head)
+			var depth := b.pelt.shape.entry(origin,ray,distance)
 			if depth < distance and _visible_line(from, from + stroke * depth):
 				distance = depth
 				contact = from + stroke * depth
