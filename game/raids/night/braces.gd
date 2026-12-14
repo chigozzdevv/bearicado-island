@@ -2,9 +2,11 @@ extends RefCounted
 ## A load is six half-length logs. The saved list is a ledger of placements,
 ## never a running HP bonus. Rebuilding the round applies each placement once.
 const Journey := preload("res://raids/trail/journey.gd")
+const Bundles := preload("res://raids/night/bundles.gd")
 const STRENGTH := 48
 const HOLD := 1.3
 var left := 0
+var supplies: Bundles
 var active := false
 var _near := ""
 var _held := 0.0
@@ -57,6 +59,10 @@ func begin(night) -> void:
 	night.round.remaining = 4.0 + (26.0 if night.journey == "gate" else 20.0 - later * 2.0)
 	night._player.night_weapon(false,false)
 	night._player.set_field_kit("lamp")
+	if night.journey=="gate" and spec.get("island",false):
+		supplies = Bundles.new()
+		supplies.build(night,left)
+		night.round.remaining = 25. + 10.*left - (5. if spec.get("conditions")=="storm" else 0.)
 	night._hud.chapter_mode(true)
 	for item in [night._hud._switch,night._hud._reload,night._hud._ammo,night._hud._enemy]:
 		item.hide()
@@ -70,6 +76,7 @@ func advance(night, delta: float) -> void:
 		night.action.clear()
 		night.posts.show_markers()
 		night._player.reach.reset()
+		if supplies: supplies.stop(night._player)
 		night._player.set_field_kit("")
 		night._player.night_weapon(true,true)
 		night.repair_held = false
@@ -77,6 +84,11 @@ func advance(night, delta: float) -> void:
 		night._hud.chapter_mode(false)
 		night._hud.night_controls(true)
 		return
+	if supplies and not supplies.loaded():
+		supplies.collect(night,delta)
+		if not supplies.loaded(): return
+		_near = ""
+		_notice_time = 0.
 	var player = night._player
 	var camera: Camera3D = player.view_camera()
 	var hud = night._hud
@@ -98,12 +110,22 @@ func advance(night, delta: float) -> void:
 		_held = minf(HOLD if touching else HOLD-0.50,_held+delta)
 	else:
 		_held = 0.0
+	if supplies:
+		var hand: Vector3 = night.posts.hand_position(post,at) if working else at
+		supplies.place(hand,post,_held/HOLD)
 	_notice_time -= delta
 	if _held >= HOLD:
 		_held = 0.0
 		_blocked = true
 		night.repair_held = false
+		var available := left
 		_commit(night,post)
+		if supplies and left<available:
+			supplies.consume()
+			night.action.clear()
+			if left>0:
+				supplies.collect(night,0.)
+				return
 		if left == 0:
 			state.remaining = minf(state.remaining,4.0)
 			advance(night,0.0)
@@ -114,16 +136,16 @@ func advance(night, delta: float) -> void:
 	hud.situate(at,-camera.global_basis.z,goal,false,PackedVector2Array())
 	hud.guide(camera,goal+Vector3.UP*1.6,post == target)
 	hud.working = working
-	var action := "Brace gate or river"
+	var action := "Brace the bridge" if target=="river" else "Brace the gate"
 	if post.is_empty():
 		hud.context_action("")
 	else:
-		action = hud.hold_prompt("brace " + post, _held / HOLD, "post")
+		action = hud.hold_prompt("brace the bridge" if post=="river" else "brace the gate", _held / HOLD, "post")
 	if _notice_time > 0.0 and not working:
 		action = _notice
-	elif post != "" and not working and _fitted.is_empty() and state.remaining > 26.0:
+	elif not supplies and post != "" and not working and _fitted.is_empty() and state.remaining > 26.0:
 		action = "Both entrances" if state._weather == "storm" else ("River first" if target == "river" else "Gate first")
-	hud._condition.text = "%s  ·  %d logs  ·  %ds" % [action, left * 6, ceili(state.remaining-4.0)]
+	hud._condition.text = "%s  ·  %ds" % [action, ceili(state.remaining-4.0)]
 
 func _commit(night, post: String) -> void:
 	var updated := _fitted.duplicate()

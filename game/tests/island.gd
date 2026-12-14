@@ -27,9 +27,8 @@ func contains(title: String) -> bool:
 func hold_at(where: Vector3, frames := 75) -> void:
 	game._player.global_position = where
 	for frame in 3: await physics_frame
-	game._night.repair_held = true
+	game._night.interact()
 	for frame in frames: await physics_frame
-	game._night.repair_held = false
 	for frame in 3: await physics_frame
 
 func run() -> void:
@@ -105,10 +104,12 @@ func run() -> void:
 		var night=game._night
 		var gate: int = night.round.max_health.gate
 		check(night.braces.left == size/6, "One build per six logs")
-		check(game._hud._radar.goal.x>10, "Freeze points to river even from the gate")
-		await hold_at(Vector3(10.6,0.03,2.0),84)
+		check(night.braces.supplies._stack.size()==size/6 and not night.braces.supplies.loaded(), "Salvaged bundles start at the lodge")
+		await hold_at(Vector3(-1.6,.02,.23),112)
+		check(night.braces.supplies.loaded() and game._hud._radar.goal.x>10, "A loaded keeper sees the frozen bridge first")
+		await hold_at(Vector3(10.6,0.03,2.0),104)
 		check(night.round.health.river==100+Braces.STRENGTH and night.round.health.gate==gate,"River only strengthens when chosen")
-		check(night.braces._posts.river[0].is_visible_in_tree(),"Timber appears on the chosen barricade")
+		check(night.braces._posts.has("river") and night.braces._posts.river[0].is_visible_in_tree(),"Timber appears on the chosen barricade")
 		app._leave()
 		menu._continue_story()
 		night=game._night
@@ -116,7 +117,9 @@ func run() -> void:
 		if size==6:
 			app._leave()
 			continue
-		await hold_at(Vector3(0,0.03,7.4),84)
+		check(night.braces.supplies._stack.size()==1,"Only unspent timber returns after reloading")
+		await hold_at(Vector3(-1.6,.02,.23),112)
+		await hold_at(Vector3(0,0.03,7.4),104)
 		check(night.round.health.gate==gate+Braces.STRENGTH and not night.braces.active,"Second lot can reinforce the other approach")
 		app._pause()
 		menu.show_page("village")

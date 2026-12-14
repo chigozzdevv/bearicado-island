@@ -242,6 +242,7 @@ func _movement_target() -> Vector3:
 		stick.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
 		stick = stick.limit_length()
 		speed = RUN_SPEED if Input.is_physical_key_pressed(KEY_SHIFT) else WALK_SPEED
+	if not in_night and _hands.haul and _hands.haul.ready(): speed = minf(speed,3.54)
 	return Basis(Vector3.UP, _yaw) * Vector3(stick.x, 0.0, stick.y) * speed * (1.-.49*wading)
 
 
