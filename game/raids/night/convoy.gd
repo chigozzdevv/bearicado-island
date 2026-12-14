@@ -347,8 +347,10 @@ func _unhitch(delta: float, player: Vector3) -> void:
 		for handle in _handles:
 			handle.reparent(_tow)
 			_drops.append(handle.transform)
+		runner.recovery = Hauler.Recovery.new(false)
 		runner.set_pose("idle")
 		runner.set_process(true)
+	runner.recovery.notice(runner,player)
 	if _released < 1.0:
 		_released = minf(1.0, _released + delta/0.43)
 		for i in 2:

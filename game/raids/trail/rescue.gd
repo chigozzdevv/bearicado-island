@@ -130,9 +130,11 @@ func advance(delta: float, operating: bool, player := Vector3.INF) -> void:
 	if ratio == 1.0:
 		_speed = 0.0
 		iven.reparent(self)
+		iven.recovery = Human.Recovery.new(true)
 		iven.set_pose("idle")
 
 func _disembark(delta: float, player: Vector3) -> void:
+	iven.recovery.notice(iven,player)
 	_standing += delta
 	if _standing < 0.48:
 		Villagers.face(iven, LANDING, delta)
@@ -148,7 +150,8 @@ func _disembark(delta: float, player: Vector3) -> void:
 # and get behind the lodge, without delaying completion of either rescue.
 static func retreat(person: Human, bear: Vector3, leg: int, delta: float, player := Vector3.INF) -> int:
 	if leg >= RETREAT.size():
-		person.watch_pack(Vector3.INF, false)
+		if person.recovery: person.recovery.shelter()
+		person.watch_pack(bear,bear.distance_squared_to(person.global_position)<18.)
 		Villagers.face(person, RETREAT[-2], delta)
 		return leg
 	var gap := person.global_position.distance_squared_to(bear)

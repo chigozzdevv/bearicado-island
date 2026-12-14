@@ -28,6 +28,8 @@ const LINEN := Color("c0b097")
 @export var identity := ""
 const Duties := preload("res://characters/visuals/duties.gd")
 var _duty := Duties.new()
+const Recovery := preload("res://characters/visuals/recovery.gd")
+var recovery: Recovery
 var patient: Node3D
 var _helping := 0.0
 const Motion := preload("res://characters/visuals/motion.gd")
@@ -328,6 +330,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	alarm.step(self,delta)
 	_duty.advance(_pose,_weight,delta)
+	if recovery: recovery.advance(delta, maxf(alarm.bend,alarm.flinch))
 	_work_left = maxf(0.0, _work_left - delta)
 	var blend := 1.0 - exp(-delta * 12.0)
 	_motion.lower(_pose in ["injured","stranded","tend"],delta)
@@ -382,6 +385,7 @@ func _process(delta: float) -> void:
 		mass_shift += _motion.brake_offset.x
 	mass_shift += 0.028*_limp + 0.012*sin(_clock*1.16)*_talking
 	hip_height-=0.119*alarm.bend*(1.0-_kneel)
+	if recovery: hip_height -= .114*recovery.breath
 	mass_shift+=0.046*alarm._side*alarm.bend
 	# A toe release can lift the reach limit several centimetres at once.
 	if run > .001:
@@ -407,6 +411,7 @@ func _process(delta: float) -> void:
 	torso.z -= alarm._side*alarm.bend*0.14
 	torso.z -= 0.098*_limp + 0.09*_kneel
 	if _braking > 0.0: torso += _motion.brake_angle
+	if recovery: torso += recovery.torso()
 	_body.rotation = torso
 	_drape(delta)
 	_update_face(delta, run)
@@ -454,6 +459,7 @@ func _process(delta: float) -> void:
 		_duty.place(_arms[i],_elbows[i],i,_kneel,_pose=="stranded",_clock)
 		if _helping>0.0 and is_instance_valid(patient):
 			_tend(i)
+		if recovery: recovery.place(_arms[i],_elbows[i],i)
 		alarm.shield(_arms[i],_elbows[i],i)
 		_update_boot_contact(i)
 	if _tin and _tin.visible:
@@ -737,6 +743,9 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 	pitch -= 0.12*_duty.grip
 	pitch -= _helping*(.21+.11*sin(_clock*1.56))
 	yaw += _duty.escape * 0.70 * smoothstep(0.58,0.97,sin(2.5*_clock+_gaze_phase))
+	if recovery:
+		yaw = lerpf(yaw,recovery.turn,recovery.glance)
+		pitch += .18*recovery.breath - .14*recovery.warmth
 	pitch += 0.19*_load + 0.15*_kneel - 0.15*_limp
 	if not noticed:
 		yaw = clampf(yaw + glance.x,-1.23,1.23)

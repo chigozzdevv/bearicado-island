@@ -165,6 +165,9 @@ func run() -> void:
 	var clear := true
 	var reacts := false
 	var keeper := Vector3(7.5,0,-11.36)
+	var balanced := false
+	var rested := false
+	var warmed := false
 	var clearance := INF
 	var body := PhysicsShapeQueryParameters3D.new()
 	body.collision_mask = 1
@@ -175,6 +178,13 @@ func run() -> void:
 		rescue.advance(1.0/60.0,true,keeper)
 		clearance = minf(clearance,rescue.iven.position.distance_to(keeper))
 		rescue.iven._process(1.0/60.0)
+		var lookout := rescue.iven
+		if lookout.recovery:
+			var palm := lookout.to_local(lookout._elbows[1].to_global(Duties.PALM))
+			balanced = balanced or (not rescue.ashore and palm.x>.49 and palm.y>1.0)
+			rested = rested or (lookout.recovery.sheltered>.5 and palm.y<.72 and lookout._body.rotation.x<-.50)
+			var free := lookout.to_local(lookout._elbows[0].to_global(Duties.PALM))
+			warmed = warmed or (lookout.recovery.sheltered>3.0 and palm.y>1.12 and palm.distance_to(free)<.16)
 		step = maxf(step,before.distance_to(rescue.iven.global_position))
 		if rescue.iven.alarm.close and rescue.iven._pose == "flee": reacts = true
 		if rescue.ashore:
@@ -187,6 +197,7 @@ func run() -> void:
 	check(clearance>.65 and clearance<1.4,"Iven steps around a keeper blocking the rescue route (%.2f m)" % clearance)
 	check(reacts and clear, "Iven recoils, flees the winch and clears the palisade through the north opening")
 	check(continuous and step < 0.079 and rescue.raft.rotation.is_zero_approx(), "No jump, cable crossing or rolling raft at disembarkation")
+	check(balanced and rested and warmed, "Iven steadies himself, catches his breath and warms his hands at shelter")
 	rescue.free()
 	winter.free()
 	quit(1 if failed else 0)

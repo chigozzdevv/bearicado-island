@@ -252,8 +252,14 @@ func exercise(rate: int) -> void:
 	var body := PhysicsShapeQueryParameters3D.new()
 	body.collision_mask = 1
 	body.shape = person.get_node("VillagerBody").get_child(0).shape
+	var signaled := false
 	for i in rate * 2:
 		cart.advance(dt, state, guard, false)
+		person._process(dt)
+		var recovery = person.recovery
+		if recovery and recovery.reply>.5:
+			var hand: Vector3 = person._elbows[recovery.hand].to_global(person._duty.PALM)
+			signaled = signaled or person.to_local(hand).y>1.63
 		if person.alarm.close and person._pose == "flee": reacts = true
 		body.transform.origin = person.global_position + Vector3.UP*1.04
 		if not winter.get_world_3d().direct_space_state.intersect_shape(body,1).is_empty(): clear = false
@@ -261,6 +267,7 @@ func exercise(rate: int) -> void:
 	var released := true
 	for handle in cart._handles:
 		released = released and handle.get_parent() == cart._tow and absf(handle.global_position.y - 0.127) < 0.012
+	check(signaled,"Mara acknowledges the keeper after dropping the tow handles")
 	check(released and person.is_processing(), "Both tow handles drop to the planks and Mara can move freely")
 	var parked := cart.sled.position
 	guard.position = Vector3(4.,0.,-11.36)
