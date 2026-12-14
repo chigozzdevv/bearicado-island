@@ -17,6 +17,7 @@ var left:=0.
 var target:=""
 var committed:=Vector3.ZERO
 var charge_rest := 0.0
+var challenged := false
 var flank_until := 0.0
 var warning_time := 0.0
 var victim: Node3D
@@ -128,6 +129,7 @@ func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3
 	damage=21 if kind=="old_red" else (13 if kind=="grizzly" else 8)
 	_shape.radius=.44*size
 	_shape.height=2.35*size
+	_body.rotation.x=PI*.5
 	_body.position=Vector3(0,.83*size,0)
 	pelt.scale=Vector3.ONE*size
 	pelt.position=Vector3.ZERO
@@ -165,6 +167,7 @@ func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3
 	pelt.water_offset = 0.
 	pelt.terrain.reset()
 	charge_rest = 0.0
+	challenged = false
 	flank_until = 0.0
 	warning_time = 0.0
 	victim = null
@@ -317,6 +320,37 @@ func hit(amount: int, origin: Vector3, contact: Vector3, stagger: bool) -> void:
 		_impact_velocity = _momentum * 0.52 + Vector3(direction.x,0,direction.z) / size
 		_impact_velocity += global_basis.x * signf(side) * 0.64
 		stop()
+
+func rear(direction: Vector3, delta: float) -> void:
+	var lift := pelt._rise
+	var bearing := wrapf(atan2(-direction.x,-direction.z)-rotation.y,-PI,PI)
+	pelt.head_lead = clampf(bearing,-.72,.72)
+	if lift<.001:
+		face(direction,delta*5.4)
+		return
+	# Rotate around the loaded hind paws. Keep the physical shoulder
+	# over the feet as it rises so the gap under the forelegs opens up.
+	var pivot := global_basis.z*(lift*size)
+	face(direction,delta*lerpf(5.4,1.04,lift))
+	var shift := pivot-global_basis.z*(lift*size)
+	if shift.length_squared()>.000001:
+		var y := global_position.y
+		move_and_collide(shift)
+		global_position.y = y
+
+
+func follow_shoulders() -> void:
+	var lift := pelt._rise if pelt._rise>.001 else 0.
+	if lift==0. and _body.position.z==0.: return
+	_body.rotation.x = PI*.5+lift*1.24
+	_body.position = Vector3(0,.83+.72*lift,.694*lift)*size
+
+
+func stamp() -> void:
+	_dust.position = Vector3(0,.04,-.35)*size
+	_dust.restart()
+	_dust.emitting = true
+
 
 func startle(away: Vector3) -> void:
 	stop()

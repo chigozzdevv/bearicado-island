@@ -204,6 +204,7 @@ func run() -> void:
 	obstacle.queue_free()
 	await physics_frame
 	await charge_trials()
+	await challenge()
 	await pack_reactions()
 	await bridge_footing()
 	await river_paths(island)
@@ -411,6 +412,41 @@ func pursue_from(id: int, kind: String, start: Vector3) -> void:
 		pack.advance(STEP,player,{})
 		if b.state == "warn": break
 	check(b.state == "warn" and b.target == "player", "%s %d reaches the keeper within twelve seconds" % [kind,id])
+
+
+func challenge() -> void:
+	pack.clear()
+	pack.hunt = true
+	pack.route_name = "last"
+	pack.spawn_wave(["gate","gate"],["old_red","cub"])
+	var boss := pack.bears[0]
+	var scout := pack.bears[1]
+	boss.position = Vector3(0,.02,22.)
+	boss.rotation.y = 0.
+	scout.position = Vector3(.35,.02,18.3)
+	scout.state = "rest"
+	scout.left = .86
+	player.position = Vector3(0,.02,14.)
+	await simulate(14,{})
+	player.position.x = 1.4
+	await simulate(36,{})
+	check(boss.challenged and boss.pelt._rise>.9 and boss.aim.x>.1,"Old Red follows movement while rising")
+	var head := boss.pelt._skeleton.get_bone_global_pose(boss.pelt._head).origin
+	boss.pelt.shape.dirty = true
+	var distance := boss.pelt.shape.entry(head+Vector3.LEFT*3.,Vector3.RIGHT,5.)
+	check(distance>2. and distance<3.,"Contact follows the raised head")
+	await simulate(8,{})
+	check(scout.state=="flank","The smaller animal gives the charge room")
+	var line := boss.committed
+	var before := player_hits
+	# Step away from the animal that peeled off to the left.
+	player.position.x = 4.2
+	await simulate(142,{})
+	check(boss.committed==line and player_hits==before and boss.state=="recover",
+		"A late step into the open space avoids the committed run")
+	check(boss.pelt._rise<.005 and boss._body.position.z<.004,"The shoulder comes down with the forepaws")
+	pack.clear()
+	pack.route_name = ""
 
 
 func charge_trials() -> void:

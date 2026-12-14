@@ -11,7 +11,9 @@ signal hit(at:Vector3,kind:String,remaining_hp:int)
 signal confirmed(at: Vector3, remaining: float)
 signal landed(at: Vector3, mass: float)
 signal skidded(at: Vector3, blocked: bool)
+signal stamped(at: Vector3)
 const TELL := 0.94
+const CHALLENGE := 1.84
 const RUN_SPEED := 10.2
 var _voice_wait := 0.0
 signal paw_step(at:Vector3,weight:float,ice:bool)
@@ -683,7 +685,45 @@ func _read_pack(player: Node3D) -> void:
 	_chaser = next
 
 
+func _brace(b: Bear, at: Vector3, display: bool) -> void:
+	_attack(b,"player",at)
+	b.state = "brace"
+	b.warning_time = CHALLENGE if display else TELL
+	b.left = b.warning_time
+	b.committed += b.aim*2.6
+	b.charge_rest = 6.5
+	b.challenged = true
+
+
+func _clear_run(lead: Bear) -> void:
+	# Leave the path of a charging animal. A bear already in the air
+	# lands where it committed and can still block the run.
+	var right := lead.aim.cross(Vector3.UP)
+	var distance := lead.global_position.distance_to(lead.committed)
+	for b in bears:
+		if b==lead or b.hp<=0 or b.kind=="old_red": continue
+		if b.state not in ["approach","flank","warn"] or (b.state=="warn" and b.left<.26): continue
+		var offset := b.global_position-lead.global_position
+		var along := offset.dot(lead.aim)
+		var across := offset.dot(right)
+		if along<-.65 or along>distance or absf(across)>2.58: continue
+		if not _visible_line(lead.global_position+Vector3.UP,b.global_position+Vector3.UP): continue
+		var side := signf(across) if absf(across)>.07 else b.sway_side
+		var goal := b.global_position+right*(3.52*side-across)
+		if not b.can_plant(goal) or not _visible_line(b.global_position+Vector3.UP,goal+Vector3.UP): continue
+		b.state = "flank"
+		b.target = ""
+		b.victim = null
+		b.committed = goal
+		b.left = 1.28
+		b.flank_until = _time+3.4
+
+
 func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
+	if route_name=="last" and b.kind=="old_red" and not b.challenged:
+		if b.global_position.distance_squared_to(player.global_position)>22. and _can_swipe(b,player,11.6,false):
+			_brace(b,player.global_position,true)
+			return
 	if worksite and route_name=="cove" and worksite.forage.flee(b,delta,paths): return
 	if worksite and route_name=="flats" and not b.snagged and b.kind!="old_red":
 		var away: Vector3 = worksite.vent(b.global_position)
@@ -722,11 +762,7 @@ func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 	if hunt or (b.crossed and _open(opened, "storehouse")):
 		if b.kind == "old_red" and hunt and b.charge_rest <= 0.0 and at.distance_squared_to(player.global_position)>22.0 and _can_swipe(b,player,10.6,false):
 			# Pick one line in open ground. No retargeting when the player moves.
-			_attack(b, "player", player.global_position)
-			b.state = "brace"
-			b.left = TELL
-			b.committed += b.aim * 2.6
-			b.charge_rest = 6.5
+			_brace(b,player.global_position,false)
 			return
 		if _can_swipe(b, player, 3.5 * b.size + 1.15):
 			_attack(b, "player", player.global_position)
@@ -861,8 +897,27 @@ func _step(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 				b.state = "approach"
 		"brace":
 			b.settle_impact(delta)
-			b.face(b.aim,delta*5.4)
-			b.pelt.set_pose("plant",smoothstep(0.0,0.72,1.0-b.left/TELL))
+			var display := b.warning_time>TELL
+			var fraction := 1.-b.left/b.warning_time
+			if display:
+				# He watches the keeper on the way up. Once the paws
+				# begin to fall the line is locked, even after a dodge.
+				var to := player.global_position-b.global_position
+				to.y = 0.
+				if b.left>TELL and to.length_squared()>4.:
+					var follow := b.aim.signed_angle_to(to.normalized(),Vector3.UP)
+					b.aim = b.aim.rotated(Vector3.UP,clampf(follow,-1.13*delta,1.13*delta))
+					b.committed = b.global_position+b.aim*(to.length()+2.6)
+				b.rear(b.aim,delta)
+				b.pelt.set_pose("challenge",fraction)
+				if b.left<=.19 and b.left+delta>.19:
+					b.stamp()
+					stamped.emit(b.global_position)
+			else:
+				b.face(b.aim,delta*5.4)
+				b.pelt.set_pose("plant",smoothstep(0.0,.72,fraction))
+			var call := TELL if display else .72
+			if b.left<=call and b.left+delta>call: _clear_run(b)
 			if b.left<=0:
 				b.state="drive"
 				b.left=1.8
@@ -955,6 +1010,7 @@ func advance(delta:float,player:Node3D,opened:Dictionary) -> void:
 		var before := b.pelt._foot_load
 		var range_sq := b.global_position.distance_squared_to(eye)
 		b.pelt.tick_pose(delta,eye,on_screen,range_sq<22.)
+		if b.challenged: b.follow_shoulders()
 		if range_sq>116 or _step_wait>0 or b.pelt._speed<.75: continue
 		for paw in 2:
 			if before[paw]>.84 or b.pelt._foot_load[paw]<.93: continue

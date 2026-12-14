@@ -17,6 +17,30 @@ func check(value: bool, label: String) -> void:
 func paw(index:=0) -> Vector3:
 	return animal._skeleton.to_global(animal._skeleton.get_bone_global_pose(animal._legs[index].paw).origin)
 
+func challenge(rate: int) -> void:
+	animal.reset_pose()
+	var dt := 1./rate
+	for n in rate/5: animal._animate(dt)
+	var rear := [paw(2),paw(3)]
+	var drift := 0.
+	var lifted := 0.
+	var highest := 0.
+	var set_down := false
+	var count := ceili(rate*1.84)
+	for n in count:
+		var t := float(n+1)/count
+		animal.set_pose("challenge",t)
+		animal._animate(dt)
+		for index in 2:
+			drift = maxf(drift,paw(index+2).distance_to(rear[index]))
+		lifted = maxf(lifted,minf(paw().y,paw(1).y))
+		highest = maxf(highest,animal._skeleton.get_bone_global_pose(animal._head).origin.y)
+		if t>.94 and animal._foot_load.x>.98 and animal._foot_load.y>.98: set_down = true
+	check(drift<.003,"Hind paws support the rise at %d Hz with %.4f m drift" % [rate,drift])
+	check(lifted>1.3 and highest>2.42 and set_down,"Both forelegs plant again before the charge at %d Hz" % rate)
+	animal.reset_pose()
+
+
 func follow_through(rate: int) -> void:
 	animal.reset_pose()
 	var dt := 1.0/rate
@@ -191,6 +215,7 @@ func run() -> void:
 	root.add_child(animal)
 	animal.set_process(false)
 	animal.scale = Vector3.ONE*1.16
+	for rate in [20,30,60]: challenge(rate)
 	var mesh := animal.find_child("Grizzly",true,false) as MeshInstance3D
 	var hair := animal.find_child("GuardHair",true,false) as MeshInstance3D
 	check(mesh and hair and mesh.skin and hair.skin and animal._skeleton.get_bone_count()==20,"Textured grizzly imports with its coat, guard hairs and fitted rig")

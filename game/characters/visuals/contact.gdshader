@@ -7,6 +7,7 @@ uniform vec2 paw_c;
 uniform vec2 paw_d;
 uniform vec4 footfall;
 uniform float collapse = 0.0;
+uniform vec2 torso = vec2(0.06, 0.625);
 
 float contact(vec2 point, vec2 paw, float pressure) {
 	return pressure * (1.0-smoothstep(0.05,1.0,length((point-paw)/vec2(0.32,0.395))));
@@ -14,7 +15,7 @@ float contact(vec2 point, vec2 paw, float pressure) {
 void fragment() {
 	if (animal) {
 		vec2 point = (UV-vec2(0.5))*vec2(2.45,3.65);
-		float belly = 1.0-smoothstep(0.1,1.0,length((point-vec2(0.0,0.06))/vec2(1.09,1.60)));
+		float belly = 1.0-smoothstep(0.1,1.0,length(vec2(point.x*0.91743,(point.y-torso.x)*torso.y)));
 		float paws = max(max(contact(point,paw_a,footfall.x),contact(point,paw_b,footfall.y)),
 			max(contact(point,paw_c,footfall.z),contact(point,paw_d,footfall.w)));
 		ALBEDO = vec3(0.023,0.039,0.054);

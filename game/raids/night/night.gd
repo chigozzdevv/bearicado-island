@@ -156,6 +156,7 @@ func configure(player: Node3D, hud: CanvasLayer, winter: Node3D, spec: Dictionar
 	pack.confirmed.connect(_contact)
 	pack.landed.connect(_landed)
 	pack.skidded.connect(_skid)
+	pack.stamped.connect(_stamp)
 	pack.defeated.connect(func(_id: int, kind: String): round.bear_down(kind))
 	round.bell.connect(_bell)
 	round.wave.connect(pack.spawn_wave)
@@ -680,6 +681,13 @@ func _defense_guide(camera: Camera3D) -> void:
 	else:
 		var goal := posts.position_for(side)
 		_hud.guide(camera,goal+Vector3.UP*1.9,feet.distance_to(goal)<3.5)
+
+func _stamp(at: Vector3) -> void:
+	_cue("thud",at,-6,.73)
+	_cue("snow",at,-9,.82)
+	var weight := 1.-smoothstep(2.8,8.2,at.distance_to(_player.global_position))
+	if weight>0.: _player.impact(.035*weight)
+
 
 func _skid(at: Vector3, blocked: bool) -> void:
 	_cue("snow", at, -4, 0.72)

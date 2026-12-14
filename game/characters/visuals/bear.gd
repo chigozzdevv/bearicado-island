@@ -52,6 +52,9 @@ var _high_hit := 0.0
 var _favour := 0.0
 var _wounded := 0.0
 var _plant := 0.0
+var _rise := 0.
+var _call := 0.
+var _lift_shadow := 0.
 var breath_offset := 0.0
 var _landing := 0.0
 var _chest_lag := 0.0
@@ -145,6 +148,8 @@ func reset_pose() -> void:
 	_wounded = 0.0
 	_favour = 0.0
 	_plant = 0.0
+	_rise = 0.
+	_call = 0.
 	breath_offset = 0.0
 	_landing = 0.0
 	_age = 0.0
@@ -198,12 +203,12 @@ func mouth() -> Transform3D:
 func _expression(delta: float, recoil: float) -> void:
 	var cycle := _age * (6.1 - weight_shift) + breath_offset
 	var pant := (0.055+0.048*sin(cycle))*_pace + _rush*0.068
-	var snarl := 0.19*_plant + 0.49*_coil + 0.38*_swipe + 0.22*_stagger + 0.25*recoil
+	var snarl := .58*_call + 0.19*_plant + 0.49*_coil + 0.38*_swipe + 0.22*_stagger + 0.25*recoil
 	var opening := minf(0.57, pant + snarl) * (1.0-_collapse) + 0.078*_collapse
 	if fishing: opening = .43+_feeding*.101*sin(_age*15.65)
 	_gape = lerpf(_gape,opening,1.0-exp(-delta*(16.0 if opening>_gape else 9.0)))
 	_rotate(_jaw,-_gape,(0.017*sin(cycle)+0.029*_recoil)*_gape)
-	var flat := clampf(0.65*_coil+_swipe+recoil+_collapse+0.33*_rush,0.0,1.0)
+	var flat := clampf(.73*_call+0.65*_coil+_swipe+recoil+_collapse+0.33*_rush,0.0,1.0)
 	_ear_fold = lerpf(_ear_fold,flat,1.0-exp(-delta*14.0))
 	for ear in 2:
 		var side := 1.0 if ear == 0 else -1.0
@@ -237,7 +242,15 @@ func _animate(delta: float) -> void:
 	# Don't drop the loaded paw back to neutral between wind-up and extension.
 	if _pose == "attack":
 		coil_target = _coil * (1.0 - smoothstep(.05,.62,swipe_target))
-	_plant = lerpf(_plant, _weight if _pose == "plant" else 0.0, ease)
+	# Sink onto the hocks, lift the shoulders, then catch the weight
+	# on the forelegs. The planted hind paws stay in world space.
+	var warning := _weight if _pose=="challenge" else 0.
+	var up := smoothstep(.074,.41,warning)*(1.-smoothstep(.565,.88,warning))
+	var load_up := smoothstep(.0,.11,warning)*(1.-smoothstep(.11,.24,warning))
+	var catch := smoothstep(.81,.928,warning)
+	_rise = lerpf(_rise,up,1.-exp(-delta*23.))
+	_call = lerpf(_call,smoothstep(.22,.40,warning)*(1.-smoothstep(.51,.68,warning)),ease)
+	_plant = lerpf(_plant,_weight if _pose=="plant" else .62*load_up+catch,ease)
 	_coil = lerpf(_coil,coil_target,1.0-exp(-delta*(13.0 if swipe_target>0.0 else 9.0)))
 	var recovering := _swipe > swipe_target
 	_swipe = lerpf(_swipe,swipe_target,1.0-exp(-delta*(11.0 if recovering else 26.0)))
@@ -262,7 +275,7 @@ func _animate(delta: float) -> void:
 	# Push off the opposite shoulder. The weight stays forward a moment
 	# after contact before the heavy front end rocks back onto four feet.
 	_brace = lerpf(_brace,_swipe,1.0-exp(-delta*12.0/weight_shift))
-	var twist := hand*(.18*_coil-.21*_swipe-.046*_brace)
+	var twist := hand*(.18*_coil-.21*_swipe-.046*_brace+.087*_call)
 	var dip := .058*_pace+.11*_coil+.12*_collapse+.055*_stagger+.052*_landing+.069*_hind_load
 	dip += .14*_plant + .045*absf(limp) + .085*recoil*(1.0-_high_hit)
 	var bound := -cos(TAU*_phase-0.63)*sprint
@@ -274,16 +287,16 @@ func _animate(delta: float) -> void:
 		terrain.reset()
 	var rest := _skeleton.get_bone_rest(_pelvis).origin
 	_skeleton.set_bone_pose_position(_pelvis,rest + Vector3(.044*swing*_pace+hand*(.095*_coil-.052*_brace)+.11*_recoil+.065*limp,
-		terrain.rise+.009*breathing-dip+bounce,.145*_coil-.16*_swipe-.061*_brace+.095*recoil+.18*_plant))
-	_rotate(_pelvis,terrain.tilt+.017*swing*_pace, .033*swing*_pace, .049*swing*_pace-.09*hand*_coil)
-	_rotate(_spine,.058*bound-.085*_coil-.055*_collapse+.125*(_hind_load-_chest_lag), -.05*swing*_pace+.49*twist)
-	_rotate(_chest,.066*bound+.12*_coil-.11*_swipe-.052*load-.06*_landing-.098*_chest_lag+.08*recoil-.1*_plant-.191*_feeding,
+		terrain.rise+.009*breathing-dip+bounce+.209*_rise,.245*_rise+.145*_coil-.16*_swipe-.061*_brace+.095*recoil+.18*_plant))
+	_rotate(_pelvis,terrain.tilt+.945*_rise+.017*swing*_pace, .033*swing*_pace, .049*swing*_pace-.09*hand*_coil)
+	_rotate(_spine,.14*_rise+.058*bound-.085*_coil-.055*_collapse+.125*(_hind_load-_chest_lag), -.05*swing*_pace+.49*twist)
+	_rotate(_chest,.12*_rise+.066*bound+.12*_coil-.11*_swipe-.052*load-.06*_landing-.098*_chest_lag+.08*recoil-.1*_plant-.191*_feeding,
 		.77*twist+.12*_bank-.199*smoothstep(.76,1.,_collapse)*fall_side,.86*twist+.12*_bank+.065*swing*_pace*weight_shift-.2*_recoil-.1*limp)
 	_look_ahead = lerpf(_look_ahead, head_lead*(1.0-_collapse), 1.0-exp(-delta*10.0))
 	var tracking := .062*sin(_age*1.09+breath_offset)*(1.0-_pace)*(1.0-_collapse)+_look_ahead*0.54
-	_rotate(_neck,.195*wading-.116*_head_lag+.026*breathing+.054*swing*_pace-.15*_coil-.08*_swipe-.18*_rush+.18*_stagger-.546*_feeding,
+	_rotate(_neck,-.55*_rise+.195*wading-.116*_head_lag+.026*breathing+.054*swing*_pace-.15*_coil-.08*_swipe-.18*_rush+.18*_stagger-.546*_feeding,
 		tracking-.53*twist-.35*_recoil+.20*_bank-(.47+.28*smoothstep(.71,1.,_collapse))*_collapse*fall_side,.13*_recoil)
-	_rotate(_head,.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+(.10+.26*_high_hit)*recoil+.10*_rush-.10*_collapse+.22*_coil-_feeding*(.21+.047*sin(_age*15.65)),
+	_rotate(_head,-.73*_rise+.145*_call+.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+(.10+.26*_high_hit)*recoil+.10*_rush-.10*_collapse+.22*_coil-_feeding*(.21+.047*sin(_age*15.65)),
 		tracking*.5-.32*twist-.074*_collapse*fall_side,hand*.07*_coil-.047*swing*_pace-.22*_collapse*fall_side)
 	_expression(delta,recoil)
 	var pressure := Vector4.ZERO
@@ -334,6 +347,12 @@ func _animate(delta: float) -> void:
 			paw_roll += .14*_coil-.19*_swipe-.22*arc
 		elif fore:
 			target.y = lerpf(target.y,anchor.y,smoothstep(.43,.88,_swipe))
+		if fore and _rise>.001:
+			var free := 1. if i==striking_paw else 0.
+			target.x += signf(anchor.x)*(.097+.056*free)*_rise
+			target.y += (1.238+.15*free*_call)*_rise
+			target.z += (.395-.218*free*_call)*_rise
+			paw_roll -= (.99-.24*free)*_rise
 		if fore and _recoil * anchor.x < 0:
 			# The struck side briefly unloads while the opposite shoulder braces.
 			target.y += .18*recoil*(1.0-_swipe)
@@ -361,6 +380,9 @@ func _animate(delta: float) -> void:
 	_foot_load = pressure
 	_contact.set_shader_parameter("footfall",pressure)
 	_contact.set_shader_parameter("collapse", _collapse)
+	if absf(_rise-_lift_shadow)>.016 or (_rise<.001 and _lift_shadow>0.):
+		_lift_shadow = _rise if _rise>=.001 else 0.
+		_contact.set_shader_parameter("torso",Vector2(.06+.702*_lift_shadow,1./(1.6-.521*_lift_shadow)))
 	if falling: _shadow.basis = basis.orthonormalized().transposed()
 	elif _shadow.basis != Basis.IDENTITY: _shadow.basis = Basis.IDENTITY
 	# Keep the soft contact patch horizontal and touching the snow during a roll.
