@@ -22,6 +22,7 @@ func build(parent: Node3D, stone: Material, snow: Material) -> void:
 	_finish(parent, _rock,"Granite", stone)
 	_finish(parent, _snow,"WindSlabs", snow)
 	var birch := StandardMaterial3D.new()
+	birch.albedo_texture = preload("res://assets/textures/birch.png")
 	birch.vertex_color_use_as_albedo = true
 	birch.vertex_color_is_srgb = true
 	birch.roughness = 0.91
@@ -68,49 +69,75 @@ func _birch(parent: Node3D, foot: Vector3, height: float) -> void:
 	var bend := Vector3(_rng.randf_range(-0.15, 0.28), 0, _rng.randf_range(-0.20, 0.18))
 	var middle := foot + Vector3.UP * height * 0.52 + bend * 0.32
 	var crown := foot + Vector3.UP * height + bend
-	var bark := Color("#a9aaa0")
+	var bark := Color("#d0cfc6")
+	for root in 5:
+		var low := TAU*root*.2+.2*height
+		var buttress := Vector3(cos(low),0,sin(low))*.33
+		_limb(foot+buttress-Vector3.UP*.105,foot+Vector3.UP*.156,.036,.063,Color("#625b4d"))
+	_drift(foot, Vector3(.431,.142,.625))
 	_limb(foot, middle, height * 0.030, height * 0.019, bark)
 	_limb(middle, crown, height * 0.019, 0.016, bark.lightened(0.13))
 	for i in 12:
-		var t := _rng.randf_range(0.29, 0.92)
+		var t := _rng.randf_range(0.36, 0.96)
 		var base := foot.lerp(middle, t / 0.52) if t < 0.52 else middle.lerp(crown, (t - 0.52) / 0.48)
 		var angle := float(i) * 2.40 + _rng.randf_range(-0.34, 0.34)
 		var dir := Vector3(cos(angle), 0, sin(angle)) * height * (0.23 - t * 0.15)
-		var fork := base + dir * 0.69 + Vector3.UP * height * 0.11
+		var fork := base + dir * _rng.randf_range(.43,.88) + Vector3.UP * height * _rng.randf_range(.036,.122)
 		var tip := fork + dir * 0.46 + Vector3.UP * height * 0.13
 		_limb(base, fork, lerpf(0.041, 0.017, t), 0.019, bark.darkened(0.18))
 		_limb(fork, tip, 0.018, 0.005, Color("#796f61"))
 		var fork2 := fork + dir.rotated(Vector3.UP, 0.68) * 0.6 + Vector3.UP * height * 0.07
 		_limb(fork, fork2, 0.014, 0.004, Color("#716657"))
-	for j in 14:
-		var t := _rng.randf_range(0.04, 0.82)
-		var bark_at := foot.lerp(middle, t / 0.52) if t < 0.52 else middle.lerp(crown, (t - 0.52) / 0.48)
-		var a := _rng.randf_range(0, TAU)
-		var span := _rng.randf_range(0.53, 1.73)
-		var radius := height * lerpf(0.031, 0.005, t)
-		var mark := Color("#524f48")
-		for k in 3:
-			var dir1 := Vector3(cos(a + span * k / 3.0), 0, sin(a + span * k / 3.0))
-			var dir2 := Vector3(cos(a + span * (k + 1) / 3.0), 0, sin(a + span * (k + 1) / 3.0))
-			var p := bark_at + dir1 * radius
-			var q := bark_at + dir2 * radius
-			_tri(_bark, p, q, p + Vector3.UP * 0.022, mark)
-			_tri(_bark, q, q + Vector3.UP * 0.018, p + Vector3.UP * 0.022, mark)
+		if i%2==0:
+			_limb(fork2, fork2+dir.rotated(Vector3.UP,.27)*.34+Vector3.UP*.12,.008,.002,Color("#524234"))
+	for stub in 6:
+		var bend_at := _rng.randf_range(.12,.77)
+		var base := foot.lerp(middle,bend_at)
+		var dir := Vector3.RIGHT.rotated(Vector3.UP,stub*2.39+height)
+		var elbow := base+dir*_rng.randf_range(.14,.245)+Vector3.UP*_rng.randf_range(-.013,.09)
+		_limb(base,elbow,.046,.013,Color("#766458"))
 	var trunk := CylinderShape3D.new()
 	trunk.height = height * 0.62
 	trunk.radius = height * 0.029
 	_shape(parent, trunk, foot + Vector3.UP * trunk.height * 0.5)
 
 
+func _drift(at: Vector3, size: Vector3) -> void:
+	var peak := at+Vector3(.09*size.x,size.y,-.2*size.z)
+	var rim := PackedVector3Array()
+	for i in 12:
+		var theta := TAU*i/12.
+		var dir := Vector3(cos(theta),0.,sin(theta))
+		rim.append(at-Vector3.UP*.022+dir*size*(.92+.135*sin(4.79*i+at.z)))
+	for i in 12:
+		var a := rim[i]
+		var b := rim[(i+1)%12]
+		var c := peak.lerp(a,.493)+Vector3.UP*.20*size.y
+		var d := peak.lerp(b,.493)+Vector3.UP*.20*size.y
+		_tri(_snow,a,b,d)
+		_tri(_snow,a,d,c)
+		_tri(_snow,c,d,peak)
+
+
 func _limb(a: Vector3, b: Vector3, wide: float, narrow: float, tint: Color) -> void:
 	var axis := (b - a).normalized()
 	var u := axis.cross(Vector3.RIGHT).normalized()
 	var v := axis.cross(u)
-	for k in 7:
-		var d := u * cos(TAU * k / 7.0) + v * sin(TAU * k / 7.0)
-		var e := u * cos(TAU * (k + 1) / 7.0) + v * sin(TAU * (k + 1) / 7.0)
-		_tri(_bark, a + e * wide, a + d * wide, b + d * narrow, tint)
-		_tri(_bark, b + d * narrow, b + e * narrow, a + e * wide, tint)
+	var sides := 9 if wide>.055 else 4
+	var coords := [Vector2(1,0),Vector2.ZERO,Vector2(0,1),Vector2(0,1),Vector2.ONE,Vector2(1,0)]
+	var across := float(sides)
+	for k in sides:
+		for corner: Vector2 in coords:
+			var s := (k+corner.x)/across
+			var normal := u*cos(TAU*s)+v*sin(TAU*s)
+			var centre := a if corner.y==0. else b
+			var r := wide if corner.y==0. else narrow
+			var y := centre.y*.61
+			if sides==4: y+=a.x*.18
+			_bark.set_uv(Vector2(s,y))
+			_bark.set_normal(normal)
+			_bark.set_color(tint.darkened(.44*(1.-smoothstep(-.05,.72,centre.y))))
+			_bark.add_vertex(centre+normal*r)
 
 
 func _tri(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tint := Color.WHITE) -> void:
@@ -120,7 +147,7 @@ func _tri(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tint := Colo
 
 
 func _finish(parent: Node3D, surface: SurfaceTool, label: String, material: Material) -> void:
-	surface.generate_normals()
+	if surface!=_bark: surface.generate_normals()
 	surface.index()
 	var model := MeshInstance3D.new()
 	model.name = label
