@@ -96,9 +96,9 @@ func _ready() -> void:
 		var shin := _skeleton.get_bone_rest(paw).origin
 		var rest_upper := atan2(-thigh.z,-thigh.y)
 		var rest_lower := atan2(-shin.z,-shin.y)
-		_legs.append({"hip":hip, "knee":knee, "paw":paw, "thigh":thigh.length(),
+		_legs.append({"hip":hip, "knee":knee, "paw":paw, "thigh":Vector2(thigh.y,thigh.z).length(),
 			"parent":_skeleton.get_bone_parent(hip), "origin":_skeleton.get_bone_rest(hip).origin,
-			"shin":shin.length(), "rest_x":thigh.x+shin.x, "rest_upper":rest_upper, "rest_knee":rest_lower-rest_upper,
+			"shin":Vector2(shin.y,shin.z).length(), "rest_x":thigh.x+shin.x, "rest_upper":rest_upper, "rest_knee":rest_lower-rest_upper,
 			"anchor":_skeleton.get_bone_global_rest(paw).origin})
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(2.45,3.65)
@@ -273,7 +273,7 @@ func _animate(delta: float) -> void:
 	var hips := _skeleton.get_bone_global_pose(_legs[2].parent).affine_inverse()
 	# Aim each paw at the patch it will support halfway through the step.
 	# Turning sweeps the shoulders and haunches in opposite directions.
-	var arc_rate := clampf(_bank*global_basis.z.length() / (.15*maxf(1.0,_speed)), -.5, .5)
+	var arc_rate := clampf(_bank*global_basis.z.length() / (.15*maxf(1.0,_speed)), -.78, .78)
 	for i in _legs.size():
 		var fore := i < 2
 		var side := 0.0 if i%2==0 else 1.0
@@ -289,9 +289,14 @@ func _animate(delta: float) -> void:
 		var offset := Vector2(track.x,track.y)
 		var paw_roll := track.z
 		var anchor: Vector3 = _legs[i].anchor
+		# The rear paws pass inside the forelegs as the stride gathers.
+		var gather := smoothstep(0.,.35,sprint)
+		var track_width := (.089 if fore else -.072) * gather
+		anchor.x += signf(anchor.x) * track_width * step_weight
+		anchor.z += (-.055 if fore else .055) * step_weight
 		var target := anchor + Vector3(-_bank*offset.y*0.32,offset.y,-offset.x)
 		if absf(arc_rate) > .001:
-			# Short arc from this pose to mid-stance, bounded to 0.25 radians.
+			# Short arc from this pose to mid-stance, bounded below half a radian.
 			var angle := arc_rate * offset.x
 			var along := 1.0 - angle*angle/6.0
 			var across := angle * along
@@ -301,9 +306,9 @@ func _animate(delta: float) -> void:
 		if i == striking_paw:
 			# Recover low over the snow instead of retracing the raised swing.
 			var arc := sin(_swipe*PI) * (0.12 if recovering else 1.0)
-			var lift := .43*_coil*(1.0-_swipe)+.365*_swipe+.19*arc
-			target += Vector3(hand*(-.19*_coil-.22*arc+.16*_swipe),lift,-.08*_coil-.91*_swipe)
-			paw_roll += .58*_coil-.4*_swipe+.26*arc
+			var lift := .50*_coil*(1.0-_swipe)+.459*_swipe+.163*arc
+			target += Vector3(hand*(-.19*_coil-.22*arc+.16*_swipe),lift,-.087*_coil-.875*_swipe)
+			paw_roll += .14*_coil-.19*_swipe-.22*arc
 		elif fore:
 			target.y = lerpf(target.y,anchor.y,smoothstep(.43,.88,_swipe))
 		if fore and _recoil * anchor.x < 0:
@@ -328,9 +333,14 @@ func _animate(delta: float) -> void:
 func _place_leg(leg: Dictionary, target: Vector3, roll: float, bend: float, inverse: Transform3D) -> void:
 	var hip: int = leg.hip
 	var offset: Vector3 = inverse * target - leg.origin
-	var lateral := atan2(offset.x-float(leg.rest_x),maxf(.1,-offset.y))
-	var angles := Stride.joint_angles(-offset.z,Vector2(offset.x,offset.y).length(),leg.thigh,leg.shin,bend)
-	_rotate(hip,angles.x-float(leg.rest_upper),0.0,lateral)
+	# Rotate the entire hinge plane about the shoulder before solving in that plane.
+	var span := Vector2(offset.x,offset.y).length_squared()
+	var rest: float = leg.rest_x
+	var down := sqrt(maxf(.001, span-rest*rest))
+	var lateral := atan2(offset.x,-offset.y)-atan2(rest,down)
+	var angles := Stride.joint_angles(-offset.z,down,leg.thigh,leg.shin,bend)
+	var pitch := Quaternion(Vector3.RIGHT,angles.x-float(leg.rest_upper))
+	_skeleton.set_bone_pose_rotation(hip, Quaternion(Vector3.BACK,lateral)*pitch)
 	_rotate(leg.knee,angles.y-float(leg.rest_knee))
 	var ankle_basis := _skeleton.get_bone_global_pose(leg.knee).basis
 	_skeleton.set_bone_pose_rotation(leg.paw,ankle_basis.get_rotation_quaternion().inverse()*Quaternion(Vector3.RIGHT,roll))

@@ -89,11 +89,19 @@ func all_paws() -> void:
 		var last: Array[Vector3] = [Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO]
 		var planted := [false,false,false,false]
 		var drift := [0.,0.,0.,0.]
+		var clearance := INF
 		var samples := [0,0,0,0]
 		for frame in 300:
 			animal.position.z -= speed/60.0
 			animal.travel(speed/60.0,1.0/60.0)
 			animal._animate(1.0/60.0)
+			if frame>65:
+				for side in 2:
+					var fore := animal._skeleton.get_bone_global_pose(animal._legs[side].paw)
+					var hind := animal._skeleton.get_bone_global_pose(animal._legs[side+2].paw)
+					var pad := Vector3(0,-.061,-.118)
+					var gap := (fore*pad - hind*pad)/Vector3(.289,.244,.421)
+					clearance = minf(clearance,gap.length())
 			for i in 4:
 				var run := animal._rush * animal._pace
 				var offset := (i%2)*lerpf(.5,.14,run)
@@ -106,7 +114,28 @@ func all_paws() -> void:
 					drift[i] = maxf(drift[i],p.distance_to(last[i]))
 				last[i] = p
 				planted[i] = stance
-		check(samples.min()>32 and drift.max()<.006,"All four paws support the moving body at %.1f m/s, peak per-frame drift %.4f m" % [speed,drift.max()])
+		check(clearance>=1.0, "The hind paws pass inside the forepaws at %.1f m/s" % speed)
+		check(samples.min()>32 and drift.max()<.003,"All four paws support the moving body at %.1f m/s, peak per-frame drift %.4f m" % [speed,drift.max()])
+
+func rib_check(body:MeshInstance3D) -> void:
+	var arrays:=body.mesh.surface_get_arrays(0)
+	var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var rest: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var count:=0
+	var worst:=0.
+	for i in rest.size():
+		var p := rest[i]
+		if absf(p.x)>.12 or p.y>.56 or p.z<.18 or p.z>.56: continue
+		var mass:=0.0
+		for j in 4:
+			var joint := String(body.skin.get_bind_name(joints[i*4+j]))
+			if joint.begins_with("Hind") or joint.begins_with("Fore"):
+				mass += weights[i*4+j]
+		count+=1
+		worst=maxf(worst,mass)
+	check(count>12 and worst<.12, "The belly stays on the ribs through a foreleg sweep")
+
 
 func run() -> void:
 	root.add_child(animal)
@@ -115,6 +144,7 @@ func run() -> void:
 	var mesh := animal.find_child("Grizzly",true,false) as MeshInstance3D
 	var hair := animal.find_child("GuardHair",true,false) as MeshInstance3D
 	check(mesh and hair and mesh.skin and hair.skin and animal._skeleton.get_bone_count()==20,"Textured grizzly imports with its coat, guard hairs and fitted rig")
+	rib_check(mesh)
 	var compact := mesh.get_meta("mobile_coat") as ArrayMesh
 	check(compact and compact.surface_get_array_len(0) < mesh.mesh.surface_get_array_len(0) * 0.7, "Mobile skinning uses fewer vertices")
 	if compact:
@@ -140,6 +170,8 @@ func run() -> void:
 		animal._animate(1.0/60)
 	check(animal._phase==stopped,"Blocked movement cannot advance the stride")
 	animal.reset_pose()
+	var shape := preload("res://raids/night/pack/shape.gd").new()
+	shape.fit(animal._skeleton)
 	var rest := paw()
 	animal.set_pose("windup",1.0)
 	for frame in 30:
@@ -152,7 +184,11 @@ func run() -> void:
 	for frame in 12:
 		animal._animate(1.0/60)
 	check(paw().z<raised.z-.38,"The raised forepaw sweeps forward on release")
+	var touch := animal._skeleton.get_bone_global_pose(animal._legs[0].paw).origin + Vector3.LEFT*.5
+	check(shape.entry(touch, Vector3.RIGHT, .6) < .5, "Contact follows the outstretched paw")
 	animal.reset_pose()
+	shape.dirty = true
+	check(is_inf(shape.entry(touch, Vector3.RIGHT, .6)), "No phantom paw remains after the swipe")
 	check(animal._gape==0 and animal._ear_fold==0,"A reused bear starts relaxed")
 	animal.striking_paw=1
 	var planted_left := paw()

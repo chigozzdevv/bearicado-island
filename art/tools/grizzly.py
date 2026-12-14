@@ -4,6 +4,7 @@ python3 art/tools/grizzly.py path/to/downloaded-grizzly.glb game/assets/wildlife
 Source and license: https://mint.gg/free-3d-models/grizzly-bear
 """
 import bisect
+import heapq
 import json
 import math
 import random
@@ -22,6 +23,51 @@ def ramp(low, high, value):
 def world(v):
     x, y, z = v
     return -1.14 * x, 1.23 * (y + .766282), -1.52 * z
+
+
+def leg_mask(points, triangles):
+    """Measure distance along the hide so lifting one paw cannot drag the belly."""
+    vertices = [tuple(round(c, 5) for c in point) for point in points]
+    adjacency = {v: {} for v in vertices}
+    for a, b, c in triangles:
+        for i, j in ((a, b), (b, c), (c, a)):
+            u, v = vertices[i], vertices[j]
+            length = math.dist(u, v)
+            adjacency[u][v] = adjacency[v][u] = length
+
+    # Below both elbows, each leg is a separate connected surface.
+    distances = {v: (0. if v[1] < .32 else math.inf) for v in adjacency}
+    queue = [(0., v) for v in distances if distances[v] == 0.]
+    heapq.heapify(queue)
+    while queue:
+        d, v = heapq.heappop(queue)
+        if d > distances[v] or d >= .92:
+            continue
+        for neighbor, length in adjacency[v].items():
+            candidate = d + length
+            if candidate < distances[neighbor]:
+                distances[neighbor] = candidate
+                heapq.heappush(queue, (candidate, neighbor))
+
+    mask = {}
+    for (x, y, z), d in distances.items():
+        flank = ramp(.06, .46, abs(x))
+        reach = .48 + .44 * flank
+        mass = 1 - ramp(.04, reach, d)
+        center = 1 - ramp(.05, .305, abs(x))
+        mask[x, y, z] = mass * (1 - center * ramp(.30, .51, y))
+    # Blend over connected edges at UV splits and beneath the shoulders.
+    band = {v: [(w, 1 / max(.003, length)) for w, length in neighbors.items() if w != v]
+            for v, neighbors in adjacency.items() if .04 < distances[v] < .91 and neighbors}
+    for _ in range(12):
+        blends = {}
+        for v, edges in band.items():
+            total = sum(w for _, w in edges)
+            if total:
+                mean = sum(mask[u] * w for u, w in edges) / total
+                blends[v] = mask[v] * .33 + mean * .67
+        mask.update(blends)
+    return [mask[v] for v in vertices]
 
 
 def encode(src, dest):
@@ -103,7 +149,17 @@ def encode(src, dest):
                 bone(name, parent, (sign*x,y,z))
                 parent = name
 
-    def influences(x,y,z):
+    def read_entries(index, layout):
+        acc = scene['accessors'][index]
+        view = scene['bufferViews'][acc['bufferView']]
+        start = view.get('byteOffset',0) + acc.get('byteOffset',0)
+        return [struct.unpack_from(layout,blob,start+i*struct.calcsize(layout)) for i in range(acc['count'])]
+
+    indices = [i for (i,) in read_entries(3,'<I')]
+    tris = list(zip(indices[::3],indices[1::3],indices[2::3]))
+    leg_weights = leg_mask(fitted, tris)
+
+    def influences(x, y, z, leg):
         # Axial joints overlap at the ribs; the limbs blend through their own girdles.
         spine = ramp(-.58,-.19,z)
         chest = ramp(-.25,.12,z)
@@ -111,14 +167,11 @@ def encode(src, dest):
         head = ramp(.43,.62,z)
         weights = {'Pelvis':1-spine,'Spine':spine*(1-chest),'Chest':chest*(1-neck),
                    'Neck':neck*(1-head),'Head':head}
-        fore = ramp(-.35,-.15,z)
-        lateral = ramp(.07,.30,abs(x))
-        upper_limit = .06 + .22 * lateral + .04 * fore
-        leg = (1-ramp(-.27,upper_limit,y)) * (1-ramp(.36,.53,z))
+        fore = ramp(-.42,-.07,z)
         weights = {k:w*(1-leg) for k,w in weights.items()}
         for branch,mass in (('Fore', fore),('Hind',1-fore)):
             knee = -.22 if branch=='Fore' else -.25
-            lower = 1-ramp(knee-.11,knee+.11,y)
+            lower = (1-ramp(knee-.21,knee+.14,y)) * ramp(.12, .87, leg)
             paw = 1-ramp(-.68,-.575,y)
             for side,across in (('L',ramp(-.045,.045,x)),('R',1-ramp(-.045,.045,x))):
                 q = leg*mass*across
@@ -134,19 +187,13 @@ def encode(src, dest):
         total = sum(w for w,_ in chosen)
         return [j for _,j in chosen], [w/total for w,_ in chosen]
 
-    joints, weights = zip(*(influences(*p) for p in points))
+    joints, weights = zip(*(influences(*p, leg) for p, leg in zip(points, leg_weights)))
     attr = scene['meshes'][0]['primitives'][0]['attributes']
     # Keep the undercoat's comb direction attached to the skin during animation.
     flow = [(z*1.22+y*.28+abs(x)*.62,-y-.14*z+abs(x)*.63) for x,y,z in fitted]
     density = [(1-ramp(.538,.784,z),1,1,1) for x,y,z in points]
     # Short, curved guard-hair cards follow the surface and share its skinning.
     # Positions are area-sampled; the second UV set picks up the local coat colour.
-    def read_entries(index, layout):
-        acc = scene['accessors'][index]
-        view = scene['bufferViews'][acc['bufferView']]
-        start = view.get('byteOffset',0) + acc.get('byteOffset',0)
-        return [struct.unpack_from(layout,blob,start+i*struct.calcsize(layout)) for i in range(acc['count'])]
-
     def unit(v):
         length = math.hypot(*v) or 1
         return tuple(k/length for k in v)
@@ -159,8 +206,6 @@ def encode(src, dest):
 
     strand_normal = read_vectors('NORMAL')[2]
     uv = read_entries(attr['TEXCOORD_0'],'<2f')
-    indices = [i for (i,) in read_entries(3,'<I')]
-    tris = list(zip(indices[::3],indices[1::3],indices[2::3]))
     # Export the fitted surfaces once. The engine supplies the coat textures.
     scene['accessors'].clear()
     scene['bufferViews'].clear()
@@ -213,7 +258,14 @@ def encode(src, dest):
         width = length*rng.uniform(.19,.36)
         lift = length*rng.uniform(.22,.44)
         coords = sample(uv)
-        js,ws = influences(x,y,z)
+        # Interpolate the same joints as the underlying triangle, including at seams.
+        masses = {}
+        for index, fraction in zip(tri, bary):
+            for joint, weight in zip(joints[index], weights[index]):
+                masses[joint] = masses.get(joint, 0.) + fraction * weight
+        js = sorted(masses, key=masses.get, reverse=True)[:4]
+        total = sum(masses[joint] for joint in js)
+        ws = [masses[joint]/total for joint in js]
         base = len(vertices)
         for t,side in ((0,-1),(0,1),(.56,-1),(.56,1),(1,-1),(1,1)):
             lateral = side*width*(1-.32*t)
