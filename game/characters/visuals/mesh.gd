@@ -188,11 +188,30 @@ func glow(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> void:
 	glass.scale = size
 	parent.add_child(glass)
 
+# The sewn-on pieces share the chest or head transform. Pack them with the
+# garment once, while keeping moving braids, packs and tools independent.
+func _sew() -> void:
+	for joint: Node3D in _parts.keys():
+		if joint.name not in [&"Gaiter",&"ScarfRoll",&"StormHood",&"WatchCap",&"FieldPatch",
+				&"Patrol",&"ChestPocketL",&"ChestPocketR"]: continue
+		var cloth := _batch(joint.get_parent())
+		var trim: Batch = _parts[joint]
+		var offset := cloth.vertices.size()
+		var basis := joint.transform.basis.inverse().transposed()
+		cloth.vertices.append_array(joint.transform * trim.vertices)
+		for normal in trim.normals: cloth.normals.append((basis*normal).normalized())
+		for index in trim.indices: cloth.indices.append(offset+index)
+		cloth.colors.append_array(trim.colors)
+		cloth.uv.append_array(trim.uv)
+		cloth.uv2.append_array(trim.uv2)
+		_parts.erase(joint)
+
 func bake(root: Node3D = null) -> void:
 	if prepared:
 		for path: NodePath in _pattern:
 			_mount(root.get_node(path), _pattern[path])
 		return
+	if root and _textured: _sew()
 	for parent: Node3D in _parts:
 		var batch: Batch = _parts[parent]
 		var fields: Array = []
