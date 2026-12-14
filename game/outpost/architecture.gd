@@ -80,6 +80,7 @@ class MeshBatch:
 	var surfaces: Dictionary = {}
 	var materials: Dictionary
 	var mobile: bool
+	var _relief := PackedByteArray()
 
 	func _init(palette: Dictionary, compact := false) -> void:
 		materials = palette
@@ -93,7 +94,7 @@ class MeshBatch:
 		return 0.0
 
 	func quad(key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3,
-			uv_scale := Vector2.ONE, uv_offset := Vector2.ZERO) -> void:
+			uv_scale := Vector2.ONE, uv_offset := Vector2.ZERO, close_only := false) -> void:
 		var joined := mobile and PAINT.has(key)
 		var slot := "facade" if joined else key
 		var surface: SurfaceTool = surfaces.get(slot)
@@ -102,6 +103,7 @@ class MeshBatch:
 			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 			surfaces[slot] = surface
 		if joined:
+			_relief.append(int(close_only))
 			surface.set_color(PAINT[key])
 			surface.set_uv2(Vector2(finish(key),clampf(outward.normalized().y,-1.0,1.0)))
 		var vertices := [a, b, c, d]
@@ -115,7 +117,7 @@ class MeshBatch:
 			surface.set_uv(uv[point])
 			surface.add_vertex(vertices[point])
 
-	func box(frame: Transform3D, center: Vector3, size: Vector3, key: String, uv_offset := Vector2.ZERO) -> void:
+	func box(frame: Transform3D, center: Vector3, size: Vector3, key: String, uv_offset := Vector2.ZERO, shallow := false) -> void:
 		var r := size * 0.5
 		var ll := frame * (center + Vector3(-r.x, -r.y, r.z))
 		var ul := frame * (center + Vector3(-r.x, r.y, r.z))
@@ -123,11 +125,11 @@ class MeshBatch:
 		var lr := frame * (center + Vector3(r.x, -r.y, r.z))
 		var offset := frame.basis * Vector3(0.0, 0.0, -size.z)
 		quad(key, ll, ul, ur, lr, frame.basis.z, Vector2(size.x, size.y), uv_offset)
-		quad(key, lr + offset, ur + offset, ul + offset, ll + offset, -frame.basis.z, Vector2(size.x, size.y), uv_offset)
-		quad(key, lr + offset, ur + offset, ur, lr, frame.basis.x, Vector2(size.z, size.y), uv_offset)
-		quad(key, ll, ul, ul + offset, ll + offset, -frame.basis.x, Vector2(size.z, size.y), uv_offset)
-		quad(key, ul, ul + offset, ur + offset, ur, frame.basis.y, Vector2(size.x, size.z), uv_offset)
-		quad(key, ll + offset, ll, lr, lr + offset, -frame.basis.y, Vector2(size.x, size.z), uv_offset)
+		quad(key, lr + offset, ur + offset, ul + offset, ll + offset, -frame.basis.z, Vector2(size.x, size.y), uv_offset, shallow)
+		quad(key, lr + offset, ur + offset, ur, lr, frame.basis.x, Vector2(size.z, size.y), uv_offset, shallow)
+		quad(key, ll, ul, ul + offset, ll + offset, -frame.basis.x, Vector2(size.z, size.y), uv_offset, shallow)
+		quad(key, ul, ul + offset, ur + offset, ur, frame.basis.y, Vector2(size.x, size.z), uv_offset, shallow)
+		quad(key, ll + offset, ll, lr, lr + offset, -frame.basis.y, Vector2(size.x, size.z), uv_offset, shallow)
 
 	func beam(a: Vector3, b: Vector3, width: Vector2, key: String) -> void:
 		var course := b - a
@@ -141,9 +143,21 @@ class MeshBatch:
 			surface.generate_normals()
 			if key != "facade": surface.generate_tangents()
 			if mobile: surface.index()
-			if not materials.is_empty(): surface.set_material(materials.get(key, materials["wood"]))
-			surface.commit(shape)
-			shape.surface_set_name(shape.get_surface_count() - 1, key)
+			if key == "facade" and _relief.has(1):
+				# At range the plank edges and bevels are subpixel. Share the
+				# original vertices so the roof, apertures and grain stay aligned.
+				var arrays := surface.commit_to_arrays()
+				var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+				var distant := PackedInt32Array()
+				for i in _relief.size():
+					if _relief[i] == 0:
+						distant.append_array(indices.slice(i*6, i*6+6))
+				shape.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {0.065: distant})
+			else:
+				surface.commit(shape)
+			var slot := shape.get_surface_count() - 1
+			if not materials.is_empty(): shape.surface_set_material(slot, materials.get(key, materials["wood"]))
+			shape.surface_set_name(slot, key)
 		return shape
 
 	func bake(parent: Node3D) -> void:
@@ -338,11 +352,24 @@ static func _stone(b: MeshBatch, frame: Transform3D, center: Vector3, size: Vect
 	for index in 4:
 		var next := (index + 1) % 4
 		b.quad(key, ramp[index], ramp[next], lip[next], lip[index], facing[index] + frame.basis.z, uvs,
-			Vector2(center.x, center.y))
+			Vector2(center.x, center.y), true)
 
 
 static func _wall(b: MeshBatch, frame: Transform3D, width: float, floor: float, top: float,
 		siding: String, openings: Array, vertical: bool) -> void:
+	# Keep sky and bright snow from showing through seams between raised boards.
+	var cuts: Array[float] = [floor, top]
+	for opening: Rect2 in openings:
+		for y in [opening.position.y, opening.end.y]:
+			if y > floor and y < top and not cuts.has(y): cuts.append(y)
+	cuts.sort()
+	for i in range(1, cuts.size()):
+		var low := cuts[i-1]
+		var high := cuts[i]
+		for span in _subtract_openings(Vector2(-width*.5,width*.5), openings, (low+high)*.5):
+			b.quad("dark", frame*Vector3(span.x,low,0), frame*Vector3(span.x,high,0),
+				frame*Vector3(span.y,high,0), frame*Vector3(span.y,low,0), frame.basis.z,
+				Vector2(span.y-span.x, high-low))
 	if vertical:
 		var mapped: Array = []
 		for hole: Rect2 in openings:
@@ -379,13 +406,13 @@ static func _courses(b: MeshBatch, frame: Transform3D, across: Vector2, height: 
 				var extent := 0.13 if siding == "log" else 0.060
 				var relief := 0.009 * sin(2.44 * course + span.x)
 				b.box(board_frame, Vector3(0,0,relief), Vector3(z - a - 0.002, span.y - span.x, extent),
-					siding, Vector2(cos(course * 1.41) * 0.43, span.x * 0.67 + course * 0.19))
+					siding, Vector2(cos(course * 1.41) * 0.43, span.x * 0.67 + course * 0.19), true)
 				if vertical and index == 1:
 					b.box(board_frame, Vector3(-(z - a) * 0.44, 0.0, 0.045),
-						Vector3(0.030, span.y - span.x, 0.043), siding)
+						Vector3(0.030, span.y - span.x, 0.043), siding, Vector2.ZERO, true)
 				elif not vertical and index == 1:
 					b.box(board_frame, Vector3(-(z - a) * 0.44, 0.0, 0.057 if siding == "log" else 0.027),
-						Vector3(0.035, span.y - span.x, 0.042 if siding == "log" else 0.038), siding)
+						Vector3(0.035, span.y - span.x, 0.042 if siding == "log" else 0.038), siding, Vector2.ZERO, true)
 		lower = upper
 		course += 1
 
@@ -569,7 +596,7 @@ static func _roof(b: MeshBatch, half_span: float, depth: float, wall_top: float,
 					var drip_left := _roof_point(side, width, eave, peak, from, left, lift)
 					var drip_right := _roof_point(side, width, eave, peak, from, right, lift)
 					b.quad("slate", drip_left - Vector3.UP * 0.028, drip_left, drip_right,
-						drip_right - Vector3.UP * 0.028, Vector3(side, -0.1, 0.0), Vector2(right - left, 0.028))
+						drip_right - Vector3.UP * 0.028, Vector3(side, -0.1, 0.0), Vector2(right - left, 0.028), Vector2.ZERO, true)
 				cursor += advance
 		for end in [-depth, depth]:
 			var bottom := Vector3(side * width, eave - 0.045, end)
