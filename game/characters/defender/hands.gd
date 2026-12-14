@@ -78,9 +78,8 @@ func _ready() -> void:
 		for skin: MeshInstance3D in arm.find_children("*", "MeshInstance3D", true, false):
 			skin.material_override = sleeve if arm==_arms[0] else material
 			skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var hide := ShaderMaterial.new()
-	hide.shader = preload("res://characters/defender/glove.gdshader")
-	hide.set_shader_parameter("fiber_map", WEAVE)
+	var hide := material.duplicate() as ShaderMaterial
+	hide.set_shader_parameter("glove",true)
 	_left_glove.name = "WatchGlove"
 	_left_glove.mesh = OPEN_GLOVE
 	_grip.name = "SwordGrip"

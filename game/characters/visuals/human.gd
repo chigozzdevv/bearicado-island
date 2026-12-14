@@ -12,7 +12,7 @@ const FACES := {
 	"runner": preload("res://characters/faces/runner.glb"),
 }
 const Stride = preload("res://characters/visuals/stride.gd")
-const BOOT_SHADOW = preload("res://characters/visuals/boot-shadow.gdshader")
+const BOOT_SHADOW = preload("res://characters/visuals/contact.gdshader")
 const THIGH := 0.426
 const SHIN := 0.424
 const SOLE_HEIGHT := 0.050

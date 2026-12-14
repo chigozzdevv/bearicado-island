@@ -21,7 +21,8 @@ func build(winter, at: Vector3) -> void:
 		var quad := QuadMesh.new()
 		quad.size = Vector2(0.90,1.06)
 		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://raids/trail/fire.gdshader")
+		mat.shader = preload("res://assets/materials/vapour.gdshader")
+		mat.set_shader_parameter("flame",true)
 		mat.set_shader_parameter("offset", n*4.03)
 		quad.material = mat
 		fire.mesh = quad

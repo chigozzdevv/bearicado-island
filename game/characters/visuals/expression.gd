@@ -57,7 +57,7 @@ static func breath(parent: Node3D) -> CPUParticles3D:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.37,0.25)
 	var ice := ShaderMaterial.new()
-	ice.shader = preload("res://characters/visuals/breath.gdshader")
+	ice.shader = preload("res://assets/materials/vapour.gdshader")
 	quad.material = ice
 	mist.mesh = quad
 	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

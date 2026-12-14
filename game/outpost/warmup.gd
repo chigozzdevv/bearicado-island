@@ -22,7 +22,7 @@ func draw_kit(hands: Node3D) -> void:
 func draw_route(palette: Dictionary) -> void:
 	_sample(palette.rock)
 	var mist := ShaderMaterial.new()
-	mist.shader = preload("res://characters/visuals/breath.gdshader")
+	mist.shader = preload("res://assets/materials/vapour.gdshader")
 	_sample(mist,true)
 	var river := ShaderMaterial.new()
 	river.shader = RIVER

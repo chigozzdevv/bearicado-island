@@ -103,7 +103,8 @@ func _ready() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(2.45,3.65)
 	_shadow.mesh = plane
-	_contact.shader = preload("res://characters/visuals/grizzly-shadow.gdshader")
+	_contact.shader = preload("res://characters/visuals/contact.gdshader")
+	_contact.set_shader_parameter("animal",true)
 	_shadow.material_override = _contact
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_shadow)
