@@ -365,15 +365,13 @@ func advance(delta: float) -> void:
 			var point: Vector3 = field.hand_position(_player.global_position)
 			if field is Field and field.task=="winch" and stage==1:
 				_player.reach.stance = field.objective+Vector3(0,0,1.49)
-			if field is Iron and stage==0 and point.is_finite():
-				_player.reach.stance = field._drum.global_position+Vector3(0,0,1.16)
 			if field is Site: _player.reach.pivot = field.focus()
 			var gesture: String
-			if field is Site and not field is Iron:
-				gesture = field.gesture
+			if field is Site:
+				gesture = "press" if field is Iron and stage==1 else field.gesture
 				_player.reach.stance = field.stance(_player.global_position)
 			else:
-				var pressing: bool = stage==1 if field is Iron else field.task in ["lamps","last","ridge","harbour"] or (field.task=="river" and stage==2)
+				var pressing: bool = field.task in ["lamps","last","ridge","harbour"] or (field.task=="river" and stage==2)
 				gesture = "press" if pressing else "grip"
 			using = _player.hold_point(point,gesture)
 		else:

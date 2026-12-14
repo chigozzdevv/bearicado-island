@@ -108,6 +108,46 @@ def sawmill():
     return clip
 
 
+def press():
+    """Hammer impact, off-axis ringing of the platen and cliff reflections."""
+    modes = ((91, .54, .12), (181, .31, .19), (387, .27, .33), (636, .16, .42),
+             (953, .15, .41), (952, .09, .3), (1597, .12, .23), (2434, .11, .13),
+             (3934, .08, .11), (5714, .075, .05))
+    clip = []
+    for i, n in enumerate(noise(1.95, 1703, .92)):
+        t = i / RATE
+        bed = sum(strength * math.sin(math.tau * freq * t) * math.exp(-t / sustain)
+                  for freq, strength, sustain in modes)
+        floor = math.sin(math.tau * (42.3*t + .76*(1-math.exp(-121*t))))
+        dry = bed + .55 * floor * math.exp(-13*t) + 1.28 * n * math.exp(-54*t)
+        rattle = math.exp(-77 * abs(t-.041)) + .61 * math.exp(-87 * abs(t-.104))
+        wet = sum(clip[i-delay]*amp for delay, amp in ((647, .155), (1877, .11),
+                  (3496, .08), (5243, .049)) if i >= delay)
+        clip.append(.88 * math.tanh(1.09 * dry + .57 * n * rattle + wet))
+    return clip
+
+
+def quench():
+    """The spout opens. Water hits the hot surface before turning to steam."""
+    clip = []
+    generator = random.Random(418)
+    low = mid = pop = bubble = 0.
+    for i, n in enumerate(noise(2.94, 873, .84)):
+        t = i / RATE
+        low += .061 * (n-low)
+        mid += .397 * (n-mid)
+        spray = min(1., 5*t) * max(0., min(1., (2.-t)*4.))
+        breath = max(0., min(1., 12*(t-.183))) * max(0., 1.-(t/2.94)**1.691)
+        if generator.random() < .008:
+            bubble = generator.uniform(.29, .72)
+        bubble *= .943
+        pop += .366 * (bubble-pop)
+        rush = 1.13 * low + .15 * (mid-low)
+        hiss = .505 * (n-low) + pop * (mid-n)
+        clip.append(math.tanh(spray * rush + breath * hiss * (1. + .135*math.sin(31*t))))
+    return clip
+
+
 def heartbeat():
     clip = []
     for i in range(RATE):
@@ -128,5 +168,5 @@ def write_clip(name, samples):
 if __name__ == "__main__":
     import foley
     foley.render()
-    for synth in (aurora, ferry_horn, radio_key, lens_latch, line_ashore, skiff, sawmill, heartbeat):
+    for synth in (aurora, ferry_horn, radio_key, lens_latch, line_ashore, skiff, sawmill, press, quench, heartbeat):
         write_clip(synth.__name__, synth())

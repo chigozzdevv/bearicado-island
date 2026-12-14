@@ -1,15 +1,20 @@
 extends "res://raids/sites/site.gd"
 ## Ore from the stationary mine car travels in a separate hanging skip.
 ## A pawl holds each completed pull when the keeper leaves the machine.
+const Batch := preload("res://world/scenery/batch.gd")
+const Foundry := preload("res://world/scenery/foundry.gd")
+const EAST := [Vector3(-3.59,0,-24.76),Vector3(5.944,0,-20.47),Vector3(6.39,0,-12.68),Vector3(-12.29,0,-12.25)]
 const Fire := preload("res://raids/trail/signals.gd")
 const START := Vector3(-4.21, 0.10, -12.10)
 const HOIST := Vector3(-7.29,0,-17.55)
 const HEARTH := Vector3(-10.42,0,-16.26)
-const MOULD := Vector3(-10.42,0,-14.42)
+const MOULD := Foundry.DIE
 const REACH := 1.92
 const ACTION := ["Raise the ore", "Haul to the forge", "Cast the iron"]
 const TIME := [4.2,3.5,3.1]
 var founding := false
+var press
+var _climate := "offline"
 var _cue: Callable
 var _skip: Node3D
 var _bin: Node3D
@@ -19,15 +24,23 @@ var _drum: Node3D
 var _bellows: Node3D
 var _tap: Node3D
 var _fire := Fire.new()
-var _hot: StandardMaterial3D
+var _hot: ShaderMaterial
+var _flow: MeshInstance3D
+var _struck: MeshInstance3D
 var _stream: MeshInstance3D
 var _bars: MeshInstance3D
 var _rocks: Array[MeshInstance3D] = []
 var _hot_light: OmniLight3D
-var _clock := 0.0
 var _pour := 0.0
 var _flywheel := 0.0
 var _waiting := false
+
+func start(winter,sound: Callable,spec: Dictionary) -> void:
+	_climate=spec.get("conditions","offline")
+	super.start(winter,sound,spec)
+
+func approaches(lanes: Array) -> Array:
+	return EAST if stage>=3 else lanes
 
 func build() -> void:
 	configure(world,cue)
@@ -80,34 +93,34 @@ func configure(winter: Node3D, sound: Callable) -> void:
 
 
 func _furnace(winter: Node3D) -> void:
-	_hot = StandardMaterial3D.new()
-	_hot.albedo_color = Color("#ff993d")
-	_hot.emission_enabled = true
-	_hot.emission = Color("#ff771c")
-	_hot.emission_energy_multiplier = 2.4
+	_hot = winter._materials.scenery.duplicate()
+	_hot.set_shader_parameter("heat",1.)
 	add_child(_fire)
 	_fire.build(winter,HEARTH)
 	_fire.set_process(false)
-	for i in 3:
-		winter._cylinder(self,HEARTH+Vector3.UP*(0.17+i*0.302),0.57,0.59,0.29,"stone" if i!=1 else "iron",12)
+	Batch.mount(self,winter._materials,"BlastStove",Foundry.stove).position = HEARTH
+	press = preload("res://raids/sites/stamp.gd").new()
+	add_child(press)
+	press.install(self,_climate)
 	_bellows = winter._branch(self,"Bellows",HEARTH+Vector3(0.34,0.56,0.02))
 	winter._box(_bellows,Vector3(0.31,0,0),Vector3(0.60,0.28,0.32),"red_boards")
 	for sign_y: float in [-1,1]:
 		winter._box(_bellows,Vector3(0.39,sign_y*0.16,0),Vector3(0.87,0.047,0.37),"wood")
 	winter._solid(self,HEARTH+Vector3.UP*0.42,Vector3(1.04,0.86,1.02))
-	var spout := HEARTH+Vector3(0,0.67,0.53)
-	winter._beam(self,spout,MOULD+Vector3.UP*0.56,0.093,"iron")
+	_flow = winter._box(self,Vector3.ZERO,Vector3(.142,.046,1.),"ember")
+	_flow.rotation.x = .096
+	_flow.hide()
 	_tap = winter._branch(self,"Tap",MOULD+Vector3(0.27,0.39,0))
 	winter._beam(_tap,Vector3.ZERO,Vector3.UP*0.49,0.033,"iron")
 	winter._sphere(_tap,Vector3.UP*0.49,Vector3.ONE*0.16,"cloth")
-	winter._box(self,MOULD+Vector3.UP*0.12,Vector3(1.55,0.25,0.58),"stone")
-	winter._solid(self,MOULD+Vector3.UP*0.15,Vector3(1.52,0.30,0.52))
-	for z: float in [-0.24,0,0.24]:
-		winter._box(self,MOULD+Vector3(0,0.29,z),Vector3(1.54,0.11,0.053),"iron")
-	_bars = winter._box(self,MOULD+Vector3.UP*0.298,Vector3(1.43,0.08,0.45),"core")
+	_bars = Batch.mount(press.tray,winter._materials,"Casting",Foundry.cast)
+	_bars.position = Vector3.UP*.326
 	_bars.material_override = _hot
-	_stream = winter._beam(self, MOULD+Vector3.UP*0.56, MOULD+Vector3.UP*0.30,0.038,"core")
-	_stream.material_override = _hot
+	_struck = Batch.mount(press.tray,winter._materials,"GatePlates",Foundry.plates)
+	_struck.position = Vector3.UP*.313
+	_struck.material_override = _hot
+	_struck.hide()
+	_stream = winter._cylinder(self,MOULD+Vector3(0,.473,-.086),.037,.053,.296,"ember",9)
 	_bars.hide()
 	_stream.hide()
 	_hot_light = OmniLight3D.new()
@@ -129,16 +142,20 @@ func _position_skip(lift: float, traverse: float) -> void:
 
 
 func advance(delta: float, state, player, use: bool) -> void:
-	_clock += delta
+	clock += delta
 	_state = state
 	alarm = maxf(0,alarm-delta)
-	if stage == 3:
-		_hot.emission_energy_multiplier = move_toward(_hot.emission_energy_multiplier,0.1,delta*0.34)
-		_hot_light.light_energy = move_toward(_hot_light.light_energy,0.0,delta*0.42)
+	if stage>=3:
+		if not complete:
+			var engaged: bool = use and not verb.is_empty() and player.global_position.distance_to(objective)<REACH
+			press.advance(self,state,delta,engaged)
+			_hot_light.position = press.tray.position + Vector3.UP*.789
+			if press.cooled<=0.:
+				_hot_light.light_energy = move_toward(_hot_light.light_energy,1.98,delta*1.436)
 		_fire.fuel = move_toward(_fire.fuel,0.31,delta*0.21)
 		_fire._process(delta)
 		return
-	_waiting = state.wave_number < mini(stage+1,state.wave_count) and state.phase != "objective"
+	_waiting = false
 	if stage == 2:
 		# Tip the skip before allowing the pour. Each rock falls under gravity.
 		_pour = minf(2.0, _pour + delta)
@@ -154,7 +171,7 @@ func advance(delta: float, state, player, use: bool) -> void:
 				rock.hide()
 				if i%3==0: _cue.call("gate", HEARTH+Vector3.UP, -17)
 		_fire.fuel = smoothstep(0.8,1.7,_pour)
-		_waiting = _waiting or _pour<1.7
+		_waiting = _pour<1.7
 	_fire._process(delta)
 	var engaged: bool = use and not _waiting and player.global_position.distance_to(objective)<REACH
 	_flywheel = move_toward(_flywheel,1.0 if engaged else 0.0,delta*(3.6 if engaged else 6.8))
@@ -171,9 +188,13 @@ func advance(delta: float, state, player, use: bool) -> void:
 			_bellows.rotation.z = 0.19*sin(work*TAU*5.0)
 		2:
 			_tap.rotation.z = -1.12*smoothstep(0.0,0.25,work)
-			_stream.visible = work>0.06 and _flywheel>0.08
-			_bars.visible = work>0.06
-			_bars.scale.x = maxf(0.01,work)
+			var spill := smoothstep(.034,.185,work)
+			_flow.visible = work>.034 and _flywheel>.08
+			_flow.position = HEARTH+Vector3(0,.708-.059*spill,.536+.612*spill)
+			_flow.scale.z = maxf(.001,1.235*spill)
+			_stream.visible = work>.172 and _flywheel>.08
+			_bars.visible = work>.189
+			_bars.scale.x = maxf(.015,smoothstep(.183,.94,work))
 			_hot_light.light_energy = 2.65*work
 	if work < 1.0: return
 	stage += 1
@@ -184,24 +205,26 @@ func advance(delta: float, state, player, use: bool) -> void:
 		if founding:
 			defend(HEARTH,"forge")
 			pulse(HEARTH,4.45)
-		_waiting = state.wave_number < mini(2,state.wave_count) and state.phase != "objective"
 	elif stage == 2:
 		objective = MOULD
 		_waiting = true
 	else:
 		_stream.hide()
+		_flow.hide()
 		_tap.rotation.z = 0.0
-		if not founding: state.landing_yield += 12
-		complete = true
-		state.objective_done = true
-		_cue.call("bell",MOULD+Vector3.UP,-8)
+		if founding: defend(MOULD,"iron")
+		goal(Foundry.LEVER,"Reach the hammer")
+		_cue.call("gate",MOULD+Vector3.UP,-8.)
 
 
 func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
-	if stage == 3 or _waiting:
+	if stage>=3:
+		super.draw_status(hud,camera,feet)
+		return
+	if _waiting:
 		hud.clear_guide()
 		hud.context_action("")
-		instruction = "Guard the forge" if founding or stage==2 else "Defend the pass"
+		instruction = "Melt the ore"
 	else:
 		var near := feet.distance_to(objective)<REACH
 		hud.guide(camera,objective+Vector3.UP*1.68,near)
@@ -214,12 +237,23 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 		hud._condition.text = "Protect the %s  ·  %d%%" % [cargo_name,ceili(strength*100.0/capacity)]
 
 func focus() -> Vector3:
+	if stage==3: return Foundry.LEVER.lerp(Foundry.STAMP+Vector3.UP*.756,.387)
+	if stage==4: return wheel_center(press.wheel)
 	return _drum.to_global(Vector3(0,0,.438)) if stage==0 else Vector3.INF
 
+func stance(at: Vector3) -> Vector3:
+	if stage==0: return _drum.global_position+Vector3(0,0,1.16)
+	if stage==3: return Foundry.LEVER+Vector3(.302,0,.795)
+	if stage==4: return wheel_stance(press.wheel,at,1.)
+	return Vector3.INF
+
+
 func hand_position(_at: Vector3) -> Vector3:
-	if _waiting: return Vector3.INF
+	if _waiting or (stage>=3 and verb.is_empty()): return Vector3.INF
 	match stage:
 		0: return _drum.to_global(Vector3(0.34,0,0.438))
 		1: return _bellows.to_global(Vector3(0.689,0.184,0))
 		2: return _tap.to_global(Vector3.UP*0.49)
+		3: return press.handle()
+		4: return wheel_grip(press.wheel)
 	return Vector3.INF

@@ -61,6 +61,13 @@ func run():
 		if id=="flats":
 			check(field.vent(Works.PANS[0]).is_zero_approx(),"Cold pans leave the crossing open")
 		await play(night)
+		if id=="pass" and night.round.held:
+			var mill = field.press
+			var rack: Vector3 = field.Foundry.WALL+Vector3.UP*mill.DECK
+			check(mill.stamped and field._struck.visible and not field._bars.visible,"The press strikes the casting into gate plates")
+			check(is_equal_approx(mill.cooled,1.) and not mill._spray.emitting and not mill._mist.emitting,"Water and steam clear after the quench")
+			check(field._struck.get_parent()==mill.tray and mill.tray.global_position.distance_to(rack)<.001,
+				"The same tray delivers the plates to the village side")
 		if id=="flats" and night.round.held:
 			field.clock += 8.0
 			check(field.vent(Works.KILN).is_zero_approx(),"Dry ground does not vent")

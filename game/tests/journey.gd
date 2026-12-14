@@ -5,7 +5,7 @@ const Journey := preload("res://raids/trail/journey.gd")
 const DISTRICTS := {3:"harbour", 5:"pass", 6:"harbour", 8:"pass", 11:"ridge", 13:"river"}
 const FOUNDING := {
 	"harbour":{"stages":[0,1,2,3,4,5,6,7,8],"holds":[0,1,3,4,6],"timber":0},
-	"pass":{"stages":[0,1,2,3],"holds":[0,1,2],"timber":0},
+	"pass":{"stages":[0,1,2,3,4,5,6],"holds":[0,1,2,3,4],"timber":0},
 	"pine":{"stages":[0,1,2,3,4,5,6],"holds":[0,1,2,3,4,5],"timber":8},
 	"cove":{"stages":[0,1,2,3,4,5,6],"holds":[0,1,2,3,4,5],"timber":10},
 	"flats":{"stages":[0,1,2,3,4,5,6],"holds":[0,1,2,4],"timber":10},
@@ -13,7 +13,7 @@ const FOUNDING := {
 }
 const RELIEF := {
 	"harbour": {"stages":[0,1,2], "holds":[0,2], "timber":8},
-	"pass": {"stages":[0,1,2,3], "holds":[0,1,2], "timber":12},
+	"pass": {"stages":[0,1,2,3,4,5,6], "holds":[0,1,2,3,4], "timber":12},
 	"ridge": {"stages":[0,1,2], "holds":[0,1], "timber":10},
 	"river": {"stages":[0,1,2], "holds":[0,2], "timber":8},
 }
@@ -203,6 +203,13 @@ func hike(id: String) -> void:
 func site_goal(field,feet:Vector3) -> Vector3:
 	var point: Vector3 = field.objective
 	match field.task:
+		"pass":
+			if field.stage==0: return field.objective+Vector3(.034,0,.683)
+			if field.stage==1: return field.objective+Vector3(1.364,0,.54)
+			if field.stage==2: return field.objective+Vector3(.717,0,.761)
+			if field.stage==3: return field.Foundry.LEVER+Vector3(.308,-.808,.823)
+			if field.stage==4: return point+Vector3(.031,0,1.027)
+			return field.Foundry.LIFT+Vector3(.078,0,1.748)
 		"harbour":
 			if field.stage==0: return point+Vector3(0.93,0,0.5)
 			if field.stage==1: return point+Vector3(0.45,0,-0.94)
@@ -347,7 +354,7 @@ func play(night):
 				goal = night.convoy.LATCH + Vector3(0.4,0,0.91)
 		elif field:
 			goal = field.objective + Vector3(1.12,0,0.55)
-			if night.pack.worksite:
+			if night.pack.worksite or district=="pass":
 				goal = site_goal(field,hero.position)
 			if district == "river" and field.stage <= 1:
 				# Regression: approaching diagonally used to snag the trading counter.

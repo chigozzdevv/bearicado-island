@@ -11,7 +11,7 @@ const MISSIONS := {
 	"river": "Bring Mara and her timber sled home.",
 	"ridge": "Tova’s patrol never came back. Light the three signal fires, find her and keep the pack off her trail.",
 	"harbour": "The medicine boat can’t see the shore. Light the beacon and get the medicine back to the sled.",
-	"pass": "The village needs iron for the gate. Raise the ore, fire up the forge and guard it while you cast the iron.",
+	"pass": "The gate needs new iron. Cast the plates, strike them under the hammer and send them over the wall.",
 	"pine": "The north fence is down. Get the trolley to the mill and cut boards to close the gap.",
 	"cove": "Bring both nets to the smokehouse. Bears can steal the fish until you shut the door.",
 	"flats": "Bears are crossing the ice. Heat both salt pans and open the river gate to break their path.",
