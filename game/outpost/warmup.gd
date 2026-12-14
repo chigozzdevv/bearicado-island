@@ -10,48 +10,41 @@ var _samples: Dictionary = {}
 
 # Give the renderer a few related programs at a time. On a cold cache the
 # driver can block an entire frame while linking every material in a view.
-const PREVIEW_LAYER := 20
-
-
 func present(village: Node3D, camera: Camera3D, progress: Callable) -> void:
 	var winter := village.get_node("Winter")
-	var mask := camera.cull_mask
-	camera.cull_mask = 1 << (PREVIEW_LAYER - 1)
-	progress.call(.43)
-	await RenderingServer.frame_post_draw
-
 	var coast := winter.get_node("Terrain")
 	var houses := winter.get_node("Lodge")
 	var yard := winter.get_node("WorkingYard")
-	var groups := [[],[],[],[],[]]
+	var groups := [{},{},{},{},{}]
 	for part: GeometryInstance3D in village.find_children("*","GeometryInstance3D",true,false):
-		if not part.is_visible_in_tree() or not (part.layers & mask) or part.get_layer_mask_value(PREVIEW_LAYER): continue
-		var group := 0 if coast.is_ancestor_of(part) else (1 if houses.is_ancestor_of(part) else 2)
-		if yard.is_ancestor_of(part): group = 3
+		if not part.is_visible_in_tree() or not (part.layers & camera.cull_mask): continue
+		var group := 2
+		if coast.is_ancestor_of(part): group = 0
+		elif houses.is_ancestor_of(part): group = 1
+		elif yard.is_ancestor_of(part): group = 3
 		elif not winter.is_ancestor_of(part): group = 4
-		groups[group].append(part)
-	draw_kit(village._player._hands)
-	groups.append(find_children("*","GeometryInstance3D",true,false))
-	var first := get_child_count()
-	draw_route(winter._materials)
-	var water := []
-	var animals := []
-	for i in range(first,get_child_count()):
-		var part := get_child(i)
-		if part is Pelt: animals.append_array(part.find_children("*","GeometryInstance3D",true,false))
-		elif part is GeometryInstance3D: water.append(part)
-	groups.append(water.slice(0,5))
-	groups.append(water.slice(5))
-	groups.append(animals)
+		groups[group][part] = part.layers
+		part.layers = 0
+	# Keep the real camera mask and lights throughout. Previewing unlit geometry
+	# would compile a second variant once the lanterns and sunlight are visible.
+	progress.call(.43)
+	await RenderingServer.frame_post_draw
 	for i in groups.size():
-		var batch: Array = groups[i]
-		for part: GeometryInstance3D in batch: part.set_layer_mask_value(PREVIEW_LAYER,true)
-		progress.call(lerpf(.46,.93,float(i)/float(groups.size()-1)))
-		await RenderingServer.frame_post_draw
+		var batch: Dictionary = groups[i]
 		for part: GeometryInstance3D in batch:
-			if is_instance_valid(part): part.set_layer_mask_value(PREVIEW_LAYER,false)
-	camera.cull_mask = mask
-	hide()
+			if is_instance_valid(part): part.layers = batch[part]
+		progress.call(.47 + .06*i)
+		await RenderingServer.frame_post_draw
+	draw_kit(village._player._hands)
+	progress.call(.78)
+	await RenderingServer.frame_post_draw
+	draw_route(winter._materials)
+	progress.call(.85)
+	await RenderingServer.frame_post_draw
+	draw_traces()
+	progress.call(.91)
+	await RenderingServer.frame_post_draw
+	draw_bear()
 	progress.call(.97)
 	await RenderingServer.frame_post_draw
 
@@ -88,6 +81,9 @@ func draw_route(palette: Dictionary) -> void:
 	log_end.set_shader_parameter("radius", 0.1)
 	_sample(log_end, true)
 	_sample(palette.ice, true)
+
+
+func draw_traces() -> void:
 	var tracks := ShaderMaterial.new()
 	tracks.shader = preload("res://raids/night/pack/frost.gdshader")
 	tracks.set_shader_parameter("boots",true)
@@ -98,6 +94,9 @@ func draw_route(palette: Dictionary) -> void:
 	var stain := ShaderMaterial.new()
 	stain.shader = preload("res://raids/night/pack/stain.gdshader")
 	_sample(stain)
+
+
+func draw_bear() -> void:
 	var animal := Pelt.new()
 	animal.position = Vector3(0,-1.05,-3.6)
 	animal.rotation.y = PI
