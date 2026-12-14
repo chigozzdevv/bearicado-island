@@ -357,8 +357,10 @@ func settle(delta: float) -> void:
 		var roll := smoothstep(.11, .52, _fall_age)
 		var rebound := smoothstep(.49, .61, _fall_age) * (1.0-smoothstep(.61, .79, _fall_age))
 		var tilt := 1.56*roll - .093*rebound
-		var height := lerpf(.90 - .10*fold, .507, roll) + .045*rebound
-		pelt.rotation.z = -_fall_side * tilt
+		# The shoulders are wider than the hips. Pitch the spine as the near
+		# shoulder lands so both ends of the flank rest on the ground.
+		var height := lerpf(.90 - .10*fold, .62, roll) + .037*rebound
+		pelt.rotation = Vector3(.17*roll,0.,-_fall_side*tilt)
 		pelt.position = Vector3((.42*roll-.9*sin(tilt))*_fall_side, height-.9*cos(tilt)-.499*pelt.wading, .09*fold) * size
 		if before < .40 and _fall_age >= .40:
 			_dust.position = Vector3(.48 * _fall_side, .09, -.21) * size

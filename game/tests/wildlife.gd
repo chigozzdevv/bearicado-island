@@ -137,7 +137,57 @@ func rib_check(body:MeshInstance3D) -> void:
 	check(count>12 and worst<.12, "The belly stays on the ribs through a foreleg sweep")
 
 
+func fall_check() -> void:
+	var bear := preload("res://raids/night/pack/ursid.gd").new()
+	root.add_child(bear)
+	var fur := bear.pelt
+	var mesh: MeshInstance3D = fur._hide_mesh
+	var arrays := mesh.mesh.surface_get_arrays(0)
+	var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var rest: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var unit := PackedInt32Array()
+	var skin: Skin = mesh.skin
+	for j in skin.get_bind_count():
+		unit.append(fur._skeleton.find_bone(skin.get_bind_name(j)))
+	var deep := 0.
+	var gap := 0.
+	for side: float in [-1,1]:
+		bear.deploy(0,"grizzly","gate",0,Vector3.UP*.018,Vector3.FORWARD,0)
+		bear.plant()
+		fur.striking_paw = int(side>0)
+		fur.set_pose("attack" if side>0 else "windup")
+		for n in 14: fur._animate(1./60.)
+		bear.hit(600,Vector3(side,1.,-3.),Vector3(0.,1.,-.53),true)
+		bear._fall_velocity = Vector3.ZERO
+		for n in 55:
+			bear.settle(1./60.)
+			if n not in [8,15,19,23,27,34,53]: continue
+			var pose: Array[Transform3D] = []
+			for j in unit.size():
+				pose.append(mesh.global_transform*fur._skeleton.get_bone_global_pose(unit[j])*skin.get_bind_pose(j))
+			var low := PackedFloat32Array([INF,INF,INF,INF,INF])
+			for i in rest.size():
+				var h := 0.
+				for k in range(i*4,i*4+4):
+					if weights[k]>0.: h += (pose[joints[k]]*rest[i]).y * weights[k]
+				var source := rest[i]
+				var part := 0
+				if source.z<-.9: part = 1
+				elif source.y<.45: part = 2 if source.z<0. else 3
+				elif source.z>.38: part = 4
+				low[part] = minf(low[part],h)
+				deep = minf(deep,h)
+			if n==53:
+				for h in low: gap = maxf(gap,h)
+		bear.reset()
+	check(deep>-.034,"Neither side sinks into the snow during the roll (%.3f m)" % deep)
+	check(gap<.059,"The chest, head, paws and haunches all settle on the snow (%.3f m)" % gap)
+	bear.free()
+
+
 func run() -> void:
+	fall_check()
 	root.add_child(animal)
 	animal.set_process(false)
 	animal.scale = Vector3.ONE*1.16

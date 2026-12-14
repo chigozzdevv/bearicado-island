@@ -271,13 +271,13 @@ func _animate(delta: float) -> void:
 	_rotate(_pelvis,.017*swing*_pace, .033*swing*_pace, .049*swing*_pace-.09*hand*_coil)
 	_rotate(_spine,.058*bound-.085*_coil-.055*_collapse+.125*(_hind_load-_chest_lag), -.05*swing*_pace+.49*twist)
 	_rotate(_chest,.066*bound+.12*_coil-.11*_swipe-.052*load-.06*_landing-.098*_chest_lag+.08*recoil-.1*_plant-.191*_feeding,
-		.77*twist+.12*_bank,.86*twist+.12*_bank+.065*swing*_pace*weight_shift-.2*_recoil-.1*limp)
+		.77*twist+.12*_bank-.199*smoothstep(.76,1.,_collapse)*fall_side,.86*twist+.12*_bank+.065*swing*_pace*weight_shift-.2*_recoil-.1*limp)
 	_look_ahead = lerpf(_look_ahead, head_lead*(1.0-_collapse), 1.0-exp(-delta*10.0))
 	var tracking := .062*sin(_age*1.09+breath_offset)*(1.0-_pace)*(1.0-_collapse)+_look_ahead*0.54
 	_rotate(_neck,.195*wading-.116*_head_lag+.026*breathing+.054*swing*_pace-.15*_coil-.08*_swipe-.18*_rush+.18*_stagger-.546*_feeding,
-		tracking-.53*twist-.35*_recoil+.20*_bank-.47*_collapse*fall_side,.13*_recoil)
+		tracking-.53*twist-.35*_recoil+.20*_bank-(.47+.28*smoothstep(.71,1.,_collapse))*_collapse*fall_side,.13*_recoil)
 	_rotate(_head,.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+(.10+.26*_high_hit)*recoil+.10*_rush-.10*_collapse+.22*_coil-_feeding*(.21+.047*sin(_age*15.65)),
-		tracking*.5-.32*twist,hand*.07*_coil-.047*swing*_pace-.22*_collapse*fall_side)
+		tracking*.5-.32*twist-.074*_collapse*fall_side,hand*.07*_coil-.047*swing*_pace-.22*_collapse*fall_side)
 	_expression(delta,recoil)
 	var pressure := Vector4.ZERO
 	# Both forelegs share the chest, both hind legs share the pelvis.
@@ -285,6 +285,9 @@ func _animate(delta: float) -> void:
 	var hips := _skeleton.get_bone_global_pose(_legs[2].parent).affine_inverse()
 	# Aim each paw at the patch it will support halfway through the step.
 	# Turning sweeps the shoulders and haunches in opposite directions.
+	var falling := _pose=="defeat"
+	var floor_axis := basis.transposed().y.normalized() if falling else Vector3.UP
+	var ground_y := position.y/maxf(scale.y,.001)+.499*wading if falling else 0.
 	var arc_rate := clampf(_bank*global_basis.z.length() / (.15*maxf(1.0,_speed)), -.78, .78)
 	for i in _legs.size():
 		var fore := i < 2
@@ -328,17 +331,27 @@ func _animate(delta: float) -> void:
 			# The struck side briefly unloads while the opposite shoulder braces.
 			target.y += .18*recoil*(1.0-_swipe)
 			target.z += .14*recoil
-		var lower_side := (side-.5)*fall_side > 0
-		target.y += (.18 if lower_side else .31)*_collapse
-		target.z += ((-.24 if lower_side else .12) if fore else (-.11 if lower_side else -.32))*_collapse
-		paw_roll += (.26 if fore else -.29)*_collapse
+		if falling:
+			var lower_side := (side-.5)*fall_side > 0
+			target.y += (.072 if lower_side else .226)*_collapse
+			target.z += ((-.24 if lower_side else .12) if fore else (-.11 if lower_side else -.32))*_collapse
+			paw_roll += (.26 if fore else -.29)*_collapse
+			if lower_side:
+				# As the body rolls, local Y becomes horizontal. Aim the lower
+				# paw at the resting plane in the new frame throughout the fall.
+				var level := lerpf(.162,.132,absf(floor_axis.x)) if fore else lerpf(.185,.101,floor_axis.x*floor_axis.x)
+				level += .016*sin(absf(floor_axis.x)*PI)
+				target += floor_axis*(level-ground_y-target.dot(floor_axis))*smoothstep(.0,.37,_collapse)
+			else:
+				target.x += .474*fall_side*smoothstep(.68,1.,_collapse)
 		_place_leg(_legs[i],target,paw_roll,-1.0 if fore else 1.0,chest if fore else hips)
 		_contact.set_shader_parameter(PAW_UNIFORMS[i],Vector2(target.x,target.z-.10))
 		pressure[i] = 1.0-smoothstep(.02,.25,target.y-float(_legs[i].anchor.y))
 	_foot_load = pressure
 	_contact.set_shader_parameter("footfall",pressure)
 	_contact.set_shader_parameter("collapse", _collapse)
-	_shadow.rotation.z = -rotation.z
+	if falling: _shadow.basis = basis.orthonormalized().transposed()
+	elif _shadow.basis != Basis.IDENTITY: _shadow.basis = Basis.IDENTITY
 	# Keep the soft contact patch horizontal and touching the snow during a roll.
 	var projected := Vector3(.24*fall_side*absf(sin(rotation.z)), .012, 0.0) * scale
 	_shadow.position = transform.affine_inverse() * projected
