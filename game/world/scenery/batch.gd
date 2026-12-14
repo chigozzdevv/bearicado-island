@@ -3,7 +3,7 @@ extends RefCounted
 ## carries the finish and the slope, leaving the colour free for weathering.
 const Architecture := preload("res://outpost/architecture.gd")
 const Geometry := preload("res://world/geometry.gd")
-enum { PAINT, WOOD, STONE, SLATE, SNOW, ICE, LIGHT }
+enum { PAINT, WOOD, STONE, BASALT, SNOW, ICE, LIGHT }
 var boards := Architecture.MeshBatch.new({},true)
 var face := SurfaceTool.new()
 var rng := RandomNumberGenerator.new()
@@ -44,8 +44,9 @@ func tri(a: Vector3, b: Vector3, c: Vector3, outside: Vector3, tint: Color, fini
 	face.set_uv2(Vector2(finish,up))
 	var grain := Vector2(0.0,0.0)
 	var horizontal := absf(up)>.65
+	var along_x := absf(normal.z)>absf(normal.x)
 	for p: Vector3 in [a,b,c]:
-		grain = Vector2(p.x,p.z) if horizontal else Vector2(p.x+.73*p.z,p.y)
+		grain = Vector2(p.x,p.z) if horizontal else Vector2(p.x if along_x else p.z,p.y)
 		face.set_uv(grain)
 		face.add_vertex(p)
 

@@ -183,7 +183,8 @@ func _palette() -> void:
 	facade.set_shader_parameter("masonry",MASONRY)
 	facade.set_shader_parameter("slate",SLATE)
 	facade.set_shader_parameter("snow_scan",SNOW_SCAN)
-	_materials.scenery = facade
+	_materials.scenery = facade.duplicate()
+	_materials.scenery.set_shader_parameter("slate",preload("res://assets/textures/basalt.jpg"))
 	if _mobile:
 		_materials.facade = facade
 		_materials.ocean.set_shader_parameter("ripples",SNOW_SCAN)
@@ -923,6 +924,7 @@ func _crate(parent: Node3D, pos: Vector3, size: float) -> void:
 
 
 func _build_distance() -> void:
+	preload("res://world/scenery/headlands.gd").build(self,_materials)
 	var clearing := StaticBody3D.new()
 	clearing.name = "SouthClearing"
 	add_child(clearing)
@@ -945,6 +947,10 @@ func _build_distance() -> void:
 		[Vector2(27.7, 11.2), Vector2(2.9, 5.2), 9],
 		[Vector2(-6.4, 29.5), Vector2(3.0, 2.54), 9],
 		[Vector2(5.1, 31.3), Vector2(2.7, 1.52), 6],
+		[Vector2(-13.4, 26.56), Vector2(4.8, .72), 10],
+		[Vector2(-23.78, 16.25), Vector2(1.05, .69), 4],
+		[Vector2(-9.16, 20.44), Vector2(.53, .93), 4],
+		[Vector2(-24.63, -9.43), Vector2(1.31,2.83), 7],
 	]
 	for grove_index in groves.size():
 		var grove: Array = groves[grove_index]

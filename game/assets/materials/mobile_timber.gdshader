@@ -25,8 +25,10 @@ void vertex() {
 		UV = (n.y > 0.65 ? world.xz : (n.z > n.x ? world.xy : world.zy)) * 0.62;
 	} else if (finish < 3.5) {
 		UV *= 0.48;
-	} else {
+	} else if (finish < 4.5) {
 		UV = world.xz * 0.61;
+	} else {
+		UV = UV * vec2(.52,.25);
 	}
 }
 

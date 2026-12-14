@@ -234,6 +234,8 @@ func begin() -> void:
 		reserve += 18
 	elif convoy or journey == "winch":
 		pack.enable_river_paths()
+	elif journey in ["lamps","guide","last"]:
+		pack.paths = pack.Paths.new(Vector3(-7.3,0,18.3),true)
 	if _spec.get("island",false):
 		if district.is_empty():
 			if convoy or journey == "winch": _winter.set_route_light("river")

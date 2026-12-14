@@ -31,7 +31,7 @@ const LANES := {
 	"flats": [Vector3(-2.8,0.05,19.9),Vector3(10.9,0.05,15.6),Vector3(-0.8,0.08,29.7),Vector3(13.7,0.09,27.2)],
 	"wharf": [Vector3(-24.5,0.04,-2.8),Vector3(-20.68,0.05,14.52),Vector3(-28,0.05,0.7),Vector3(-26,0.08,14)],
 	"harbour": [Vector3(-24,0.04,17.9),Vector3(-12.0,0.08,25.2),Vector3(-22,0.08,10.9),Vector3(-6.3,0.04,18.42)],
-	"pass": [Vector3(-2.9,0.04,-24.5),Vector3(4,0.06,-14.35),Vector3(-17.6,0.05,-16.7),Vector3(-11,0.06,-12)]
+	"pass": [Vector3(-2.9,0.04,-24.5),Vector3(4,0.06,-14.35),Vector3(-17.09,0.05,-15.71),Vector3(-11,0.06,-12)]
 }
 var convoy: Node3D
 var escort: Node3D
@@ -199,7 +199,7 @@ func spawn_wave(sides:Array[String],kinds:Array[String]) -> void:
 
 func _trail_route(b: Bear) -> void:
 	# Approach from different edges of the actual clearing. The player can flank the first group.
-	var points := [Vector3(-20,0.07,14),Vector3(3,0.07,27),Vector3(-17,0.07,28),Vector3(9,0.07,14)]
+	var points := [Vector3(-21.2,0.07,13.7),Vector3(3,0.07,27),Vector3(-13.08,0.07,25.09),Vector3(9,0.07,14)]
 	if worksite:
 		# Avoid emerging on the keeper or stacking two waves on one spot.
 		var lanes: Array = LANES[route_name]
@@ -242,7 +242,7 @@ func _trail_route(b: Bear) -> void:
 	elif route_name == "last":
 		points = [Vector3(-16,0.07,21),Vector3(11,0.07,26),Vector3(-4,0.07,28),Vector3(14,0.07,14)]
 	elif route_name == "pass":
-		points = [Vector3(-2.9,0.04,-24.5),Vector3(4,0.06,-14.35),Vector3(-17.6,0.05,-16.7),Vector3(-11,0.06,-12)]
+		points = [Vector3(-2.9,0.04,-24.5),Vector3(4,0.06,-14.35),Vector3(-17.09,0.05,-15.71),Vector3(-11,0.06,-12)]
 	elif route_name == "harbour":
 		points = [Vector3(-24,0.04,23.9),Vector3(-13.1,0.05,26.0),Vector3(-22,0.08,11.8),Vector3(-8.1,0.04,12.9)]
 	elif route_name == "ridge":
@@ -315,7 +315,7 @@ func _follow_route(b: Bear, delta: float) -> bool:
 	if b.route.is_empty():
 		return false
 	var goal := b.route[0]
-	if paths and convoy: goal = paths.waypoint(b,goal,delta)
+	if paths: goal = paths.waypoint(b,goal,delta)
 	b.travel_to(goal, b.pace, delta)
 	return true
 

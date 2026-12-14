@@ -14,13 +14,14 @@ void fragment(){
 	float grit=dot(crag,vec3(.23,.66,.11));
 	float height=smoothstep(-1.8,5.7,world.y+2.0*grit);
 	float dist=length(VERTEX);
-	float scatter=mix(.33,.80,smoothstep(41.,135.,dist));
+	float scatter=mix(.30,.73,smoothstep(41.,143.,dist));
 	scatter=mix(scatter,.87,(1.-height)*.77);
 	scatter=mix(scatter,.86,.51*snowstorm);
-	float snow=smoothstep(.27,.92,COLOR.r+grit*.36);
+	vec3 cliff = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	float snow=smoothstep(.29,.83,COLOR.r+(grit-.28)*.95-.73*(1.-abs(cliff.y)));
 	vec3 basalt = mix(vec3(.055,.082,.113), vec3(.21,.28,.35),grit);
 	vec3 ice=mix(vec3(.26,.30,.38),vec3(.60,.71,.80),grit);
-	vec3 ridge=mix(basalt,ice,snow);
+	vec3 ridge=mix(basalt,ice,snow) * (.78+.22*dot(cliff,vec3(-.57,.82,.03)));
 	if (COLOR.g>COLOR.r*1.46) { ridge=basalt*.63; }
 	ALBEDO=mix(ridge,haze.rgb,scatter);
 }

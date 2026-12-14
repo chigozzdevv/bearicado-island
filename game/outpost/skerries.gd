@@ -22,7 +22,7 @@ func _ready() -> void:
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material:=ShaderMaterial.new()
 	material.shader=preload("res://outpost/skerries.gdshader")
-	material.set_shader_parameter("rock",preload("res://assets/textures/slate.jpg"))
+	material.set_shader_parameter("rock",preload("res://assets/textures/basalt.jpg"))
 	material_override=material
 	mesh = Geometry.shape("coast", build.bind(OS.has_feature("mobile")))
 
@@ -30,7 +30,7 @@ func _ready() -> void:
 func build(phone: bool) -> ArrayMesh:
 	_random.seed=2613
 	_noise.seed=783
-	_noise.frequency=.14
+	_noise.frequency=.068
 	_noise.fractal_octaves=4
 	_noise.fractal_gain=.56
 	var geometry:=SurfaceTool.new()
@@ -44,8 +44,8 @@ func build(phone: bool) -> ArrayMesh:
 func _bank(g:SurfaceTool,ridge:Vector4,phone:bool) -> void:
 	var normal:=Vector3(cos(ridge.x),0,sin(ridge.x))
 	var across:=normal.cross(Vector3.UP)
-	var length:=27 if phone else 65
-	var depth:=7 if phone else 16
+	var length:=42 if phone else 79
+	var depth:=10 if phone else 18
 	var rows:Array[PackedVector3Array]=[]
 	for j in depth+1:
 		var row:=PackedVector3Array()
@@ -55,8 +55,8 @@ func _bank(g:SurfaceTool,ridge:Vector4,phone:bool) -> void:
 			var base:=normal*(ridge.y+z*.47*ridge.z)+across*x*ridge.z
 			var fold:=_noise.get_noise_2d(base.x,base.z)
 			var falloff:=maxf(0.0,(1.0-x*x)*(1.0-z*z))
-			var ledge:=ridge.w*pow(falloff,.59)*(.84+.36*fold+.11*sin(x*10+ridge.x))
-			base.y=-3.25+ledge+1.7*fold
+			var ledge:=ridge.w*pow(falloff,.59)*(.81+.36*fold+.12*sin(x*10+ridge.x))
+			base.y=-3.25+ledge+1.4*fold
 			base+=across*fold*.84+normal*.75*fold
 			row.append(base)
 			if j==0 or i==0:continue
@@ -71,10 +71,12 @@ func _bank(g:SurfaceTool,ridge:Vector4,phone:bool) -> void:
 		rows.append(row)
 
 func _face(g:SurfaceTool,a:Vector3,b:Vector3,c:Vector3) -> void:
-	var rise:=absf((b-a).cross(c-a).normalized().y)
-	var snow:=smoothstep(.65,.93,rise)*smoothstep(-1.4,2.2,b.y)
-	var tone:=ROCK.lerp(ICE,snow*.88)
-	Terrain._triangle_up(g,a,b,c,tone)
+	var normal:=(b-a).cross(c-a)
+	for p in [a,c,b] if normal.y>0.0 else [a,b,c]:
+		# Share the shade at every join. Wind leaves streaks on the lee side.
+		var snow:=smoothstep(-.4,.51,_noise.get_noise_2d(p.x*1.6,p.z*1.6)+.21)
+		g.set_color(ROCK.lerp(ICE,snow*smoothstep(-1.83,6.21,p.y)))
+		g.add_vertex(p)
 
 func _tree(g:SurfaceTool,at:Vector3,height:float) -> void:
 	var sweep:=Vector3(at.z,0,-at.x).normalized()

@@ -15,7 +15,7 @@ The MakeHuman assets and grizzly model use [CC0 1.0](https://creativecommons.org
 
 [Poly Haven](https://polyhaven.com/) supplied the following CC0 textures and panorama.
 
-- Rob Tuytel — [Rough Wood](https://polyhaven.com/a/rough_wood) and [Roof Slates 03](https://polyhaven.com/a/roof_slates_03)
+- Rob Tuytel — [Rough Wood](https://polyhaven.com/a/rough_wood), [Roof Slates 03](https://polyhaven.com/a/roof_slates_03) and [Rock 3](https://polyhaven.com/a/rock_3)
 - Dimitrios Savva — [Stacked Stone Wall](https://polyhaven.com/a/stacked_stone_wall)
 - eye-candy.xyz — [Snow Floor](https://polyhaven.com/a/snow_floor)
 - Andreas Mischok — [Lago d’Isola](https://polyhaven.com/a/lago_disola)
