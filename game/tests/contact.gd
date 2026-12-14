@@ -262,7 +262,12 @@ func portage() -> void:
 	var local := Vector3.UP*.117
 	hands.haul = load
 	load.take(tin,local,Vector3(-.26,-.125,-.57))
-	for i in 45: await physics_frame
+	var initial := 0.
+	for i in 45:
+		if i<14: player.set_view(1.93*i/13.,-.14)
+		await physics_frame
+		initial = maxf(initial,tin.to_global(local).distance_to(hands._arms[0].to_global(load.PALM)))
+	check(initial<.008,"Turning away on the pickup frame keeps the grip (%.1f mm)" % (initial*1000.))
 	var error := 0.0
 	for i in 48:
 		player.look_delta(Vector2(5,-1),true)

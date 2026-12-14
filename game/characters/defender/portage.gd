@@ -5,6 +5,7 @@ const PALM := preload("res://characters/defender/reach.gd").PALM
 var item: Node3D
 var handle := Vector3.ZERO
 var _lift_from := Transform3D.IDENTITY
+var _hold_from := Transform3D.IDENTITY
 var _grip := Vector3.ZERO
 var _pose := Basis.IDENTITY
 var _swing := 0.0
@@ -19,6 +20,10 @@ func take(prop: Node3D, at: Vector3, hold: Vector3, face := Basis.IDENTITY, sway
 	item = prop
 	handle = at
 	_lift_from = prop.global_transform
+	# Lift relative to the eye from the instant of pickup. A quick turn
+	# must carry the handle along with the hand on the very first frame.
+	var eye := prop.get_viewport().get_camera_3d()
+	_hold_from = eye.global_transform.affine_inverse()*_lift_from if eye else Transform3D(face,hold-face*at)
 	_grip = hold
 	_pose = face
 	_swing = sway
@@ -45,9 +50,13 @@ func pose(dt: float, camera: Camera3D, left: Node3D, right: Node3D, curl: float,
 	_lift = minf(1.0,_lift+dt*1.98)
 	var t := smoothstep(.0,1.,_lift)
 	var action: bool = hands._switch_left > .0 or hands._reload_age < 1.49 or hands._rifle_shot < .58 or hands._swing_age < hands.SWING_TIME
-	if action: _aim = .3
+	# When the player takes up a grip, bring the load back with the glove
+	# even if the feedback from the previous action is still fading out.
+	var reaching: bool = hands.reach.weight>0.0
+	if reaching: _aim = 0.
+	elif action: _aim = .3
 	_aim = maxf(0.0,_aim-dt)
-	_weight = move_toward(_weight,float(_aim<=0),dt*(4.4 if _aim<=0 else 9.5))
+	_weight = move_toward(_weight,float(_aim<=0),dt*(6.55 if reaching else (4.4 if _aim<=0 else 9.5)))
 	var cradle := smoothstep(.0,1.,_weight)
 	var stride: float = sin(hands._stride*TAU) * hands._pace
 	var landing := float(hands._plant)
@@ -62,8 +71,10 @@ func pose(dt: float, camera: Camera3D, left: Node3D, right: Node3D, curl: float,
 	var anchor := camera.to_global(local)
 	var pose_at := Transform3D(world,anchor-world*handle)
 	if t<1.0:
-		pose_at = _lift_from.interpolate_with(pose_at,t)
-		pose_at.origin += Vector3.UP*.096*sin(PI*t)
+		var start := camera.global_transform*_hold_from
+		pose_at = start.interpolate_with(pose_at,t)
+		pose_at.origin = (start*handle).lerp(anchor,t)-pose_at.basis*handle
+		pose_at.origin += camera.global_basis.y*.082*sin(PI*t)
 	if _unload>0.0:
 		pose_at=pose_at.interpolate_with(_end,_unload)
 		pose_at.origin+=Vector3.UP*_arc*sin(_unload*PI)
