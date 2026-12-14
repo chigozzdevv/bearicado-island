@@ -40,6 +40,7 @@ var _fall_side := 1.0
 var _fall_velocity := Vector3.ZERO
 var _momentum := Vector3.ZERO
 var _impact_velocity := Vector3.ZERO
+var _coast := preload("res://world/footing.gd").new()
 var _floor_tick:=0.
 var _floor_y := INF
 var _probe := PhysicsRayQueryParameters3D.new()
@@ -209,7 +210,7 @@ func travel_to(goal:Vector3,speed:float,delta:float,use_avoidance:bool=true) -> 
 		var carried := _momentum.move_toward(step/delta,delta*6.4/size)
 		step = carried.limit_length(speed)*delta
 	var before:=global_position
-	var hit:=move_and_collide(step)
+	var hit:=move_and_collide(_coast.step(self,step))
 	if hit:
 		var norm:=hit.get_normal()
 		if norm.y < 0.45 and desired.dot(norm) < -0.44:
@@ -327,7 +328,7 @@ func settle_impact(delta: float) -> void:
 		_follow_ground(delta, Vector3.ZERO)
 		return
 	var ground := global_position.y
-	var hit := move_and_collide(_impact_velocity * delta)
+	var hit := move_and_collide(_coast.step(self,_impact_velocity * delta))
 	global_position.y = ground
 	if hit:
 		_impact_velocity = _impact_velocity.slide(hit.get_normal()) * 0.32
@@ -343,7 +344,7 @@ func settle(delta: float) -> void:
 	if before < .86:
 		if _fall_velocity.length_squared() > .0001:
 			var ground := global_position.y
-			var obstacle := move_and_collide(_fall_velocity * delta)
+			var obstacle := move_and_collide(_coast.step(self,_fall_velocity * delta))
 			global_position.y = ground
 			if obstacle:
 				_fall_velocity = _fall_velocity.slide(obstacle.get_normal()) * .25

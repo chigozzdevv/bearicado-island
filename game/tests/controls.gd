@@ -168,6 +168,11 @@ func yard_route() -> void:
 	game.begin_session()
 	await physics_frame
 	var hero = game._player
+	for tick in 17: await physics_frame
+	var grounded: Vector3 = hero.position
+	hero.position.y = -2.05
+	for tick in 12: await physics_frame
+	check(grounded.distance_to(hero.position)<.12 and game.preparation.active, "The keeper regains the last solid footing if support disappears during preparation")
 	for station: String in ["timber","stock","bell"]:
 		for tick in 230:
 			await physics_frame

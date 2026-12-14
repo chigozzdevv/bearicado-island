@@ -15,6 +15,8 @@ const EYE_HEIGHT := 1.65
 var active := true
 var at_helm := false
 var in_night := false
+var last_ground := Vector3.INF
+var _coast := preload("res://world/footing.gd").new()
 var _impulse := Vector3.ZERO
 var _side_down := 0
 var _last_side := 0
@@ -167,6 +169,8 @@ func _physics_process(delta: float) -> void:
 	planar = planar.move_toward(target, rate * delta) if active else Vector3.ZERO
 	_impulse = _impulse.move_toward(Vector3.ZERO, 15.0 * delta) if active else Vector3.ZERO
 	planar += _impulse
+	if delta>0. and global_position.distance_squared_to(_coast.CENTER)>=_coast.INNER:
+		planar = _coast.step(self,planar*delta)/delta
 	velocity = Vector3(planar.x, 0.0 if is_on_floor() else velocity.y - _gravity * delta, planar.z)
 	# A sharp corner can consume all six slides in floor recovery.
 	# Keep the capsule solid but tighten the contact tolerance for one sweep.
@@ -176,6 +180,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if safe_margin != margin: safe_margin = margin
 	footing = _surface_under_boot()
+	if is_on_floor() and footing!="boards" and global_position.y>-.14 and global_position.y<.46:
+		last_ground = global_position
 	_speed = (get_real_velocity() * Vector3(1.0, 0.0, 1.0)).length()
 	if not active:
 		gait.reset()

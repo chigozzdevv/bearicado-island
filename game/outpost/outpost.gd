@@ -501,6 +501,14 @@ func _physics_process(delta: float) -> void:
 		_fade.modulate.a = smoothstep(0.0,0.36,_rising)
 		if _rising <= 0: _fade.hide()
 	if is_instance_valid(_night):
+		if _player.global_position.y < -1.55:
+			# A disappearing deck must not strand the keeper below the map,
+			# including when the preparation clock is still running.
+			var anchor := _player.last_ground
+			if not anchor.is_finite() or anchor.distance_squared_to(_player.global_position)>256.:
+				anchor = _night.entry_point() if _night.round.hunting or _night.visiting else Night.GATE_IN
+			_player.velocity = Vector3.ZERO
+			_player.global_position = anchor+Vector3.UP*.07
 		if _director.encounter.get("island",false):
 			preparation.poll(delta)
 			if preparation.active:
@@ -511,9 +519,6 @@ func _physics_process(delta: float) -> void:
 						return
 					_transition("")
 				return
-		if _player.global_position.y < -5.5:
-			_player.velocity = Vector3.ZERO
-			_player.global_position = _night.entry_point() if _night.round.hunting or _night.visiting else Night.GATE_IN
 		_villagers.advance_defense(delta)
 		_night.advance(delta)
 		_watch_record.sample(_night,_registry)
