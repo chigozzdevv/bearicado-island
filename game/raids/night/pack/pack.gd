@@ -513,9 +513,10 @@ func _attack(b:Bear,what:String,at:Vector3) -> void:
 		var opening := b.warning_time
 		for other in bears:
 			if other==b or other.hp<=0 or other.target!="player": continue
-			if other.state!="warn" or other.committed.distance_squared_to(at)>4.84: continue
-			opening=maxf(opening,other.left+.59)
-		b.warning_time = minf(opening,b.warning_time+.86)
+			if other.committed.distance_squared_to(at)>4.84: continue
+			if other.state=="warn": opening=maxf(opening,other.left+.95)
+			elif other.state=="lunge": opening=maxf(opening,other.left+.47)
+		b.warning_time = minf(opening,b.warning_time+1.)
 	b.left = b.warning_time
 	b.pelt.set_pose("windup",.01)
 	warned.emit(b.global_position)
@@ -535,9 +536,14 @@ func _attack_warning(b: Bear) -> float:
 	if b.target == "person": return 1.05 if b.kind == "cub" else 1.24
 	if b.target in ["post", "store", "sled"]:
 		return float(BARRIER_ATTACKS[b.kind].windup)
-	if hunt:
-		return 0.52 if b.kind == "cub" else (1.12 if b.kind == "old_red" else WARNING)
-	return WARNING
+	var warn := WARNING
+	if hunt: warn = .52 if b.kind=="cub" else (1.12 if b.kind=="old_red" else WARNING)
+	if b.target=="player":
+		var eye := get_viewport().get_camera_3d()
+		if eye:
+			var toward := eye.global_position.direction_to(b.global_position + Vector3.UP*b.size)
+			warn += .4*smoothstep(-.64,.72,eye.global_basis.z.dot(toward))
+	return warn
 
 
 # A sudden crash or vent gives the keeper room to move. Cover shields
