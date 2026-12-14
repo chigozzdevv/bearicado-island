@@ -65,7 +65,14 @@ func run() -> void:
 		var at := Vector3(-5.7,0.06,5.44) if station=="timber" else Vector3(4.6,0.04,-0.21)
 		await hold_at(at)
 		check(game.preparation.stores.has(station),"Collected "+station)
-		await hold_at(at)
+		var toward: Vector3 = game.preparation.STATIONS[station] - game._player.global_position
+		var yaw := atan2(-toward.x,-toward.z)
+		game._player.set_view(yaw+PI)
+		for frame in 3: await physics_frame
+		game._player.set_view(yaw)
+		for frame in 3: await physics_frame
+		game._interact()
+		for frame in 5: await physics_frame
 		check(menu.page==("shop" if station=="timber" else "crew") and menu.visible,"Work station "+station+" opens in the village")
 		if station=="timber" and OS.has_feature("macos"):
 			check(contains("DeFi rewards"),"Trading Post shows DeFi rewards")
