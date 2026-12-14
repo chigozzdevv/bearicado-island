@@ -341,13 +341,14 @@ func _retire(w: Worker, delta: float) -> void:
 
 func _walk(w: Worker, destination: Vector3, speed: float, delta: float) -> bool:
 	var person := w.actor
+	destination = person.passing.approach(person,destination,_player.global_position)
 	var offset := destination - person.position
 	offset.y = 0.0
 	var distance := offset.length()
 	if distance < 0.042:
 		w.speed = 0.0
 		person.set_motion(0.0)
-		return true
+		return not person.passing.diverted
 	var heading := offset / distance
 	_face(w, heading, delta)
 	var turn := smoothstep(-0.08,0.77,-person.basis.z.dot(heading))

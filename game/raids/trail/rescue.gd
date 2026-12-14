@@ -102,9 +102,9 @@ func build(winter) -> void:
 	tether = winter._beam(self, RELAY + Vector3.UP*0.61, RAFT+Vector3(0.57,0.15,-0.53),0.027,"cut")
 	advance(0, false)
 
-func advance(delta: float, operating: bool) -> void:
+func advance(delta: float, operating: bool, player := Vector3.INF) -> void:
 	if ratio == 1.0 and iven.get_parent() == self:
-		_disembark(delta)
+		_disembark(delta,player)
 		return
 	_age += delta
 	_speed = move_toward(_speed, 1.0 if operating and ratio < 1 else 0.0, delta * (2.5 if operating else 8.0))
@@ -132,7 +132,7 @@ func advance(delta: float, operating: bool) -> void:
 		iven.reparent(self)
 		iven.set_pose("idle")
 
-func _disembark(delta: float) -> void:
+func _disembark(delta: float, player: Vector3) -> void:
 	_standing += delta
 	if _standing < 0.48:
 		Villagers.face(iven, LANDING, delta)
@@ -141,7 +141,7 @@ func _disembark(delta: float) -> void:
 	elif not ashore:
 		ashore = Villagers.walk(iven, SHORE, 1.68, delta)
 	else:
-		_escape = retreat(iven, threat, _escape, delta)
+		_escape = retreat(iven, threat, _escape, delta, player)
 
 
 # The bridge is barred. Both survivors round the north end of the palisade
@@ -155,13 +155,8 @@ static func retreat(person: Human, bear: Vector3, leg: int, delta: float, player
 	person.watch_pack(bear, gap < 18.0)
 	var target: Vector3 = RETREAT[leg]
 	var speed := 4.65 if gap < 49.0 else 3.64
-	if person.position.distance_squared_to(player) < 0.62 and (target-person.position).dot(player-person.position) > 0.0:
-		person.set_motion(0.0)
-		person.set_pose("alarm" if gap < 49.0 else "idle")
-		return leg
-	if Villagers.walk(person, target, speed, delta, "flee"):
+	if Villagers.walk(person, target, speed, delta, "flee",player):
 		return leg+1
 	if leg < RETREAT.size()-1 and person.position.distance_squared_to(target) < 0.12:
 		return leg+1
 	return leg
-

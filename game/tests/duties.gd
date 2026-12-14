@@ -164,13 +164,16 @@ func run() -> void:
 	var continuous := true
 	var clear := true
 	var reacts := false
+	var keeper := Vector3(7.5,0,-11.36)
+	var clearance := INF
 	var body := PhysicsShapeQueryParameters3D.new()
 	body.collision_mask = 1
 	body.shape = rescue.iven.get_node("VillagerBody").get_child(0).shape
 	for frame in 900:
 		var before := rescue.iven.global_position
 		if rescue.ashore: rescue.threat = Rescue.WINCH
-		rescue.advance(1.0/60.0,true)
+		rescue.advance(1.0/60.0,true,keeper)
+		clearance = minf(clearance,rescue.iven.position.distance_to(keeper))
 		rescue.iven._process(1.0/60.0)
 		step = maxf(step,before.distance_to(rescue.iven.global_position))
 		if rescue.iven.alarm.close and rescue.iven._pose == "flee": reacts = true
@@ -181,6 +184,7 @@ func run() -> void:
 			continuous = continuous and rescue.iven.global_position.z < -8.8
 	check(rescue.ashore and rescue.iven.get_parent() == rescue and rescue.iven.position.distance_to(Rescue.SHELTER) < 0.02,
 		"Iven steps off the raft and reaches shelter")
+	check(clearance>.65 and clearance<1.4,"Iven steps around a keeper blocking the rescue route (%.2f m)" % clearance)
 	check(reacts and clear, "Iven recoils, flees the winch and clears the palisade through the north opening")
 	check(continuous and step < 0.079 and rescue.raft.rotation.is_zero_approx(), "No jump, cable crossing or rolling raft at disembarkation")
 	rescue.free()

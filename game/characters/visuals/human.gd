@@ -32,6 +32,7 @@ var patient: Node3D
 var _helping := 0.0
 const Motion := preload("res://characters/visuals/motion.gd")
 var _motion := Motion.new()
+var passing := preload("res://characters/visuals/passing.gd").new()
 var alarm := preload("res://characters/visuals/alarm.gd").new()
 
 func watch_pack(at:Vector3, close:bool) -> void:

@@ -154,24 +154,24 @@ func advance(delta: float, prep: bool, supply_ready: bool, player_position: Vect
 		scout.set_motion(0)
 		scout.set_pose("alarm" if _swing > 0.15 else "idle", _swing)
 		face(scout, watch, delta)
-	elif walk(scout, lookout, 1.64, delta):
+	elif walk(scout, lookout, 1.64, delta, "walk", player_position):
 		face(scout, watch, delta)
 	match duty:
 		Duty.SORT:
 			face(runner, player_position, delta)
 		Duty.FETCH:
-			if walk(runner, STORE, 2.05, delta):
+			if walk(runner, STORE, 2.05, delta, "walk", player_position):
 				_spare.show()
 				duty = Duty.DELIVER if supply_ready else Duty.HOME
 				if prep and not supply_ready: duty = Duty.OUTBOUND
 		Duty.OUTBOUND, Duty.INBOUND:
 			# Pass the west wall of the storehouse with the field dressing.
-			if walk(runner, RUNNER_START, 2.2, delta):
+			if walk(runner, RUNNER_START, 2.2, delta, "walk", player_position):
 				duty = Duty.STANDBY if duty == Duty.OUTBOUND else Duty.RETURN
 		Duty.STANDBY:
 			if supply_ready: duty = Duty.DELIVER
 			elif not _watch_target.is_zero_approx(): duty = Duty.INBOUND
-			elif walk(runner, HANDOFF, 1.78, delta):
+			elif walk(runner, HANDOFF, 1.78, delta, "walk", player_position):
 				face(runner, scout.position, delta)
 		Duty.HOME:
 			var greeting := prep and runner.position.distance_squared_to(player_position) < 7.0
@@ -180,18 +180,22 @@ func advance(delta: float, prep: bool, supply_ready: bool, player_position: Vect
 			if supply_ready:
 				duty = Duty.DELIVER
 		Duty.DELIVER:
-			if walk(runner, HANDOFF, 3.5, delta):
+			if walk(runner, HANDOFF, 3.5, delta, "walk", player_position):
 				duty = Duty.OFFER
 				delivery_arrived.emit()
 		Duty.OFFER:
 			runner.set_pose("offer")
 			face(runner, player_position, delta)
 		Duty.RETURN:
-			if walk(runner, STORE, 2.0, delta):
+			if walk(runner, STORE, 2.0, delta, "walk", player_position):
 				duty = Duty.HOME
 
 
-static func walk(person: Node3D, destination: Vector3, speed: float, delta: float, pose := "walk") -> bool:
+static func walk(person: Node3D, destination: Vector3, speed: float, delta: float, pose := "walk", keeper := Vector3.INF) -> bool:
+	var divert := false
+	if keeper.is_finite():
+		destination = person.passing.approach(person,destination,keeper)
+		divert = person.passing.diverted
 	face(person, destination, delta)
 	var to := destination-person.position
 	var stride := smoothstep(-0.22,0.82,-person.basis.z.dot(to.normalized()))
@@ -200,7 +204,7 @@ static func walk(person: Node3D, destination: Vector3, speed: float, delta: floa
 	var arrived := person.position.distance_squared_to(destination)<0.0001
 	person.set_motion(0.0 if arrived else speed_now)
 	person.set_pose("idle" if arrived else pose)
-	return arrived
+	return arrived and not divert
 
 
 static func face(person: Node3D, at: Vector3, delta: float) -> void:

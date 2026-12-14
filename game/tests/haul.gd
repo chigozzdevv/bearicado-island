@@ -263,10 +263,14 @@ func exercise(rate: int) -> void:
 		released = released and handle.get_parent() == cart._tow and absf(handle.global_position.y - 0.127) < 0.012
 	check(released and person.is_processing(), "Both tow handles drop to the planks and Mara can move freely")
 	var parked := cart.sled.position
+	guard.position = Vector3(4.,0.,-11.36)
+	var clearance := INF
 	for i in rate*10:
 		cart.advance(dt, state, guard, false)
 		body.transform.origin = person.global_position + Vector3.UP*1.04
 		if not winter.get_world_3d().direct_space_state.intersect_shape(body,1).is_empty(): clear = false
+		clearance = minf(clearance,person.position.distance_to(guard.position))
+	check(clearance>.65 and clearance<1.4, "Mara steps around a stationary keeper on the way home (%.2f m)" % clearance)
 	check(reacts and clear, "Mara reacts to danger and clears the booth, wall and north opening")
 	check(cart.sled.position == parked and person.position.distance_to(Convoy.Rescue.SHELTER) < 0.02 and person._pose == "idle", "Mara gets behind the lodge without dragging the parked sled")
 	cart.retire(guard)

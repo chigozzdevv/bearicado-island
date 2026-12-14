@@ -150,7 +150,7 @@ func advance(delta: float, state, player, holding: bool) -> void:
 			if stage == 0 and _charge(delta, use, 1.6):
 				cargo.tether.hide()
 				objective = Rescue.WINCH
-			cargo.advance(delta, stage == 1 and use and feet.distance_to(Rescue.WINCH) < 2.3)
+			cargo.advance(delta, stage == 1 and use and feet.distance_to(Rescue.WINCH) < 2.3,feet)
 			if stage == 1: work = cargo.ratio
 			_surface.set_shader_parameter("sled", Vector2(cargo.raft.position.x, cargo.raft.position.z))
 			_surface.set_shader_parameter("boots", Vector2(feet.x, feet.z))
@@ -191,7 +191,7 @@ func advance(delta: float, state, player, holding: bool) -> void:
 				var separated := feet.distance_to(tova.position) > ESCORT_RANGE
 				_rising = maxf(0.0,_rising-delta)
 				var pace := 0.0 if separated or endangered or _rising > 0 else 0.69 + 0.08*sin(_elapsed*5)
-				if Villagers.walk(tova, target, pace, delta, "limp"):
+				if Villagers.walk(tova, target, pace, delta, "limp",feet):
 					stage += 1
 					if stage > PATH.size():
 						if feet.x > 0: _shelter.x *= -1
@@ -199,7 +199,7 @@ func advance(delta: float, state, player, holding: bool) -> void:
 			elif not state.objective_done:
 				_open_gate(delta)
 				_treat(delta,false)
-				state.objective_done = Villagers.walk(tova, _shelter, 0.86 if _opening > 0.65 else 0.0, delta, "limp")
+				state.objective_done = Villagers.walk(tova, _shelter, 0.86 if _opening > 0.65 else 0.0, delta, "limp",feet)
 				if state.objective_done: tova.set_pose("injured")
 			else:
 				_treat(delta,true)
