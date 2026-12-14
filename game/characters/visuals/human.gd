@@ -4,6 +4,7 @@ extends Node3D
 
 const Cast := preload("res://characters/visuals/cast.gd")
 const Sculpture = preload("res://characters/visuals/mesh.gd")
+const Workwear := preload("res://characters/visuals/workwear.gd")
 const Wear := preload("res://characters/visuals/winter_wear.gd")
 const FACES := {
 	"defender": preload("res://characters/faces/defender.glb"),
@@ -151,7 +152,7 @@ func _ready() -> void:
 	_body = Sculpture.joint(self, Vector3(0.0, 0.934, 0.0), "Chest")
 	_coat_meshes(sculpt, coat, patch, cloth)
 	if role in ["runner","wall","traps"]:
-		Wear.parka(sculpt,_body,role,coat,patch,cloth)
+		Wear.parka(sculpt,_body,role,coat,patch,cloth,Workwear.pattern(identity,role))
 		if role!="wall": _body.scale = Vector3(0.91,0.976,0.975)
 	if not _look.is_empty():
 		_body.scale.x *= float(_look[5])
@@ -570,11 +571,9 @@ func _coat_meshes(s: Sculpture, coat: Color, patch: Color, cloth: Color) -> void
 		Vector4(0.551, 0.248, 0.137, 0.014), Vector4(0.577, 0.219, 0.125, 0.012),
 		Vector4(0.604, 0.152, 0.111, 0.006), Vector4(0.623, 0.098, 0.089, 0.002),
 	]
-	if role in ["runner", "wall", "traps"]:
-		for i in fitted.size():
-			fitted[i].y *= .90
-			fitted[i].z *= .91
-	s.tailored(_body, Vector3.ZERO, fitted, coat, Sculpture.Surface.WOOL, 0.037, 0.87, 30)
+	var parka := role in ["runner","wall","traps"]
+	if not parka:
+		s.tailored(_body, Vector3.ZERO, fitted, coat, Sculpture.Surface.WOOL, 0.037, 0.87, 30)
 	s.tailored(_body,Vector3.ZERO,[
 		Vector4(-0.231+hem_shift,0.001,0.001,0),Vector4(-0.233+hem_shift,0.228,0.209,0.001),
 		Vector4(-0.213+hem_shift,0.233,0.207,0.002)
@@ -617,39 +616,32 @@ func _coat_meshes(s: Sculpture, coat: Color, patch: Color, cloth: Color) -> void
 	s.strand(_body, [Vector3(-0.011, -0.21 + hem_shift, 0.215), Vector3(-0.010, -0.075, 0.202),
 		Vector3(-0.004, 0.09, 0.175), Vector3(-0.007, 0.294, 0.164),
 		Vector3(-0.007, 0.47, 0.165), Vector3(-0.004, 0.544, 0.150)], 0.006, coat.darkened(0.29))
-	for index in range(5 if role == "wall" else 4):
-		var y := 0.254 + float(index) * 0.062
-		var z := (-0.171 if role in ["runner","wall","traps"] else -0.156) + (0.009 if index == 4 else 0.0)
-		s.strand(_body, [Vector3(-0.044, y - 0.008, z + 0.009),
-			Vector3(-0.033, y, z - 0.009), Vector3(0.029, y, z - 0.007)], 0.008, EDGE)
-		s.taper(_body, Vector3(0.024, y, z + 0.002), Vector3(0.024, y, z - 0.014),
-			0.013, 0.010, BRASS, 8)
-	if role == "runner":
-		# Stitched chest pocket and the field medic's crossed dressings.
-		var field := Sculpture.joint(_body, Vector3(-0.118,0.387,-0.125), "FieldPatch")
-		field.rotation.y = 0.32
-		s.tailored(field, Vector3.ZERO, [Vector4(-0.048,0.042,0.014,0),Vector4(-0.038,0.056,0.022,0),
-			Vector4(0.041,0.055,0.019,0)],Color("4f5848"),Sculpture.Surface.WOOL,0.025,0.66)
-		for angle in [-0.62,0.62]:
-			s.box(field,Vector3(0,0,-0.021),Vector3(0.058,0.013,0.002),Color("ded3aa"),
-				Vector3(0,0,angle),Sculpture.Surface.KNIT)
-
-	for side: float in [-1.0, 1.0]:
-		var pocket := Vector3(side * 0.131, -0.075, -0.174)
-		s.tailored(_body, pocket, [
-			Vector4(-0.067, 0.046, 0.016, 0.004), Vector4(-0.058, 0.056, 0.032, 0.002),
-			Vector4(-0.034, 0.063, 0.039, 0.003),
-			Vector4(0.035, 0.062, 0.045, 0.006), Vector4(0.057, 0.058, 0.038, 0.005),
-		], coat.darkened(0.17), Sculpture.Surface.WOOL, 0.045, 0.62)
-		s.box(_body, pocket + Vector3(0, 0.046, -0.032), Vector3(0.129, 0.034, 0.023),
-			patch, Vector3(0, -side * 0.28, side * 0.12), Sculpture.Surface.WOOL)
-		s.taper(_body, pocket + Vector3(0, 0.035, -0.038), pocket + Vector3(0, 0.035, -0.048),
-			0.010, 0.008, BRASS, 7)
-		s.strand(_body, [Vector3(side * 0.215, -0.184 + hem_shift, 0.058), Vector3(side * 0.212, -0.080, 0.068),
-			Vector3(side * 0.194, 0.105, 0.070), Vector3(side * 0.195, 0.285, 0.082),
-			Vector3(side * 0.233, 0.470, 0.075)], 0.005, patch)
-		s.strand(_body, [Vector3(side * 0.204, 0.530, 0.107), Vector3(side * 0.148, 0.491, 0.140),
-			Vector3(side * 0.072, 0.447, 0.165), Vector3(0, 0.442, 0.169)], 0.008, patch)
+	if parka:
+		Workwear.front(s,_body,Workwear.pattern(identity,role),coat,patch)
+	else:
+		for index in 4:
+			var y := 0.254 + float(index) * 0.062
+			var z := -0.156
+			s.strand(_body, [Vector3(-0.044, y - 0.008, z + 0.009),
+				Vector3(-0.033, y, z - 0.009), Vector3(0.029, y, z - 0.007)], 0.008, EDGE)
+			s.taper(_body, Vector3(0.024, y, z + 0.002), Vector3(0.024, y, z - 0.014),
+				0.013, 0.010, BRASS, 8)
+		for side: float in [-1.0, 1.0]:
+			var pocket := Vector3(side * 0.131, -0.075, -0.174)
+			s.tailored(_body, pocket, [
+				Vector4(-0.067, 0.046, 0.016, 0.004), Vector4(-0.058, 0.056, 0.032, 0.002),
+				Vector4(-0.034, 0.063, 0.039, 0.003),
+				Vector4(0.035, 0.062, 0.045, 0.006), Vector4(0.057, 0.058, 0.038, 0.005),
+			], coat.darkened(0.17), Sculpture.Surface.WOOL, 0.045, 0.62)
+			s.box(_body, pocket + Vector3(0, 0.046, -0.032), Vector3(0.129, 0.034, 0.023),
+				patch, Vector3(0, -side * 0.28, side * 0.12), Sculpture.Surface.WOOL)
+			s.taper(_body, pocket + Vector3(0, 0.035, -0.038), pocket + Vector3(0, 0.035, -0.048),
+				0.010, 0.008, BRASS, 7)
+			s.strand(_body, [Vector3(side * 0.215, -0.184 + hem_shift, 0.058), Vector3(side * 0.212, -0.080, 0.068),
+				Vector3(side * 0.194, 0.105, 0.070), Vector3(side * 0.195, 0.285, 0.082),
+				Vector3(side * 0.233, 0.470, 0.075)], 0.005, patch)
+			s.strand(_body, [Vector3(side * 0.204, 0.530, 0.107), Vector3(side * 0.148, 0.491, 0.140),
+				Vector3(side * 0.072, 0.447, 0.165), Vector3(0, 0.442, 0.169)], 0.008, patch)
 	s.tailored(_body, Vector3.ZERO, [
 		Vector4(0.596, 0.134, 0.099, 0.005), Vector4(0.624, 0.147, 0.122, 0.001),
 		Vector4(0.653, 0.127, 0.118, 0.000), Vector4(0.671, 0.100, 0.093, -0.007),
@@ -657,14 +649,14 @@ func _coat_meshes(s: Sculpture, coat: Color, patch: Color, cloth: Color) -> void
 
 
 func _dark_buckle(s: Sculpture, center: Vector3) -> void:
-	for x: float in [-0.035, 0.035]:
-		s.box(_body, center + Vector3(x, 0, 0), Vector3(0.009, 0.059, 0.015),
-			BRASS, Vector3.ZERO, Sculpture.Surface.METAL)
-	for y: float in [-0.028, 0.028]:
-		s.box(_body, center + Vector3(0, y, 0), Vector3(0.075, 0.009, 0.015),
-			BRASS, Vector3.ZERO, Sculpture.Surface.METAL)
-	s.box(_body, center + Vector3(0.004, 0.002, -0.008), Vector3(0.043, 0.007, 0.009),
-		BRASS, Vector3.ZERO, Sculpture.Surface.METAL)
+	for x: float in [-0.031, 0.031]:
+		s.box(_body, center + Vector3(x, 0, 0), Vector3(0.006, 0.049, 0.015),
+			Color("836344"), Vector3.ZERO, Sculpture.Surface.METAL)
+	for y: float in [-0.022, 0.022]:
+		s.box(_body, center + Vector3(0, y, 0), Vector3(0.069, 0.006, 0.015),
+			Color("836344"), Vector3.ZERO, Sculpture.Surface.METAL)
+	s.box(_body, center + Vector3(0.004, 0.002, -0.008), Vector3(0.043, 0.007, 0.006),
+		Color("836344"), Vector3.ZERO, Sculpture.Surface.METAL)
 
 
 func _head_meshes(s: Sculpture, cloth: Color) -> void:
@@ -706,7 +698,7 @@ func _head_meshes(s: Sculpture, cloth: Color) -> void:
 	_blink_in += _gaze_phase * 0.77
 	var choice: String = _look[8] if not _look.is_empty() else {"runner":"hood", "wall":"beard", "traps":"plaits"}.get(role,"")
 	if choice == "hood":
-		Wear.hood(s,_head,Color(_look[2]) if not _look.is_empty() else Color("#244342"))
+		Wear.hood(s,_head,Color(_look[2]) if not _look.is_empty() else Color("#244342"),identity)
 	elif choice in ["beard","plaits","cap"]:
 		Wear.watch_cap(s,_head,choice=="plaits",choice=="beard",Color(_look[2]) if not _look.is_empty() and identity not in ["Mara","Iven","Tova"] else Color.TRANSPARENT,identity)
 	else:
@@ -827,6 +819,7 @@ func _hat(s: Sculpture, cloth: Color) -> void:
 
 
 func _arm_meshes(s: Sculpture, side: float, coat: Color, patch: Color) -> void:
+	var scarf_tone := Color(_look[3]) if not _look.is_empty() else patch
 	var arm := Sculpture.joint(_body, Vector3(side * 0.216, 0.518, 0.008), "ArmL" if side < 0.0 else "ArmR")
 	var elbow := Sculpture.joint(arm, Vector3(side * 0.014, -0.288, -0.006), "Elbow")
 	_arms.append(arm)
@@ -854,7 +847,7 @@ func _arm_meshes(s: Sculpture, side: float, coat: Color, patch: Color) -> void:
 		Vector4(-0.232, 0.058, 0.060, 0), Vector4(-0.225, 0.056, 0.056, 0),
 	], patch, Sculpture.Surface.KNIT, 0.05, 0.89)
 	if role in ["runner","wall","traps"]:
-		Wear.sleeve(s,arm,elbow,coat,patch,side)
+		Wear.sleeve(s,arm,elbow,coat,patch,side,Workwear.pattern(identity,role),scarf_tone)
 	else:
 		s.oval(elbow,Vector3(0,-0.006,0.003),Vector3(0.146,0.151,0.152),coat,Vector3.ZERO,Sculpture.Surface.WOOL)
 	var mitten := Vector3(side * -0.005, -0.25, -0.007)
@@ -879,6 +872,11 @@ func _leg_meshes(s: Sculpture, side: float) -> void:
 	_knees.append(knee)
 	_boots.append(boot)
 	var pants := SOOT if role != "runner" else SOOT.lerp(Color("464638"), 0.47)
+	match identity:
+		"Iven","Liv": pants = Color("29313c")
+		"Tova","Kari": pants = Color("403827")
+		"Mara","Signe": pants = Color("2f332d")
+		"Edda": pants = Color("3b3334")
 	Wear.trousers(s, leg, pants, THIGH)
 	s.oval(knee,Vector3(0,-0.401,0.004),Vector3(0.13,0.147,0.136),LEATHER,Vector3.ZERO,Sculpture.Surface.LEATHER)
 	s.tailored(knee, Vector3.ZERO, [
@@ -968,10 +966,10 @@ func _make_carpenter_tools(s: Sculpture) -> void:
 	_duty.hammer = Sculpture.joint(loop,Vector3.ZERO,"Mallet")
 	_duty.home = _duty.hammer.transform
 	loop = _duty.hammer
-	s.taper(loop, Vector3(0.022, -0.263, -0.021), Vector3(0.018, 0.067, -0.026), 0.020, 0.014, Color("af7951"), 12)
+	s.taper(loop, Vector3(0.022, -0.263, -0.021), Vector3(0.018, 0.067, -0.026), 0.020, 0.014, Color("7d5539"), 12)
 	s.taper(loop, Vector3(0.021, -0.268, -0.021), Vector3(0.021, -0.152, -0.024), 0.021, 0.019, Color("614032"), 12)
 	s.box(loop, Vector3(0.019, 0.059, -0.025), Vector3(0.044, 0.048, 0.120), IRON, Vector3.ZERO, Sculpture.Surface.METAL)
-	s.taper(loop, Vector3(0.019, 0.059, -0.076), Vector3(0.019, 0.059, -0.103), 0.018, 0.026, Color("849091"), 12)
+	s.taper(loop, Vector3(0.019, 0.059, -0.076), Vector3(0.019, 0.059, -0.103), 0.018, 0.026, Color("59615f"), 12)
 	s.box(loop, Vector3(0.019, 0.042, 0.055), Vector3(0.038, 0.022, 0.064), IRON, Vector3(0.54, 0, 0), Sculpture.Surface.METAL)
 	# Reinforced elbows protect the wool while working on timber.
 	for side: float in [-1.0, 1.0]:
@@ -990,15 +988,18 @@ func _make_pack(s: Sculpture) -> void:
 	], Color("575444"), Sculpture.Surface.WOOL, 0.064, 0.63, 20)
 	for x: float in [-0.151, 0.151]:
 		s.box(pack, Vector3(x, -0.026, 0.064), Vector3(0.035, 0.383, 0.025), EDGE)
-	# The medic's kit is most often seen from behind, as she pulls the sled.
+	# The rope and dressing case identify the couriers from behind.
 	s.tailored(pack,Vector3(0,-0.072,0.119),[
 		Vector4(-0.081,0.097,0.018,0),Vector4(-0.064,0.115,0.039,0),
 		Vector4(0.051,0.115,0.047,0),Vector4(0.07,0.104,0.037,0)
 	],Color("625339"),Sculpture.Surface.WOOL,0.022,0.51,24)
 	s.box(pack,Vector3(0,-0.016,0.163),Vector3(0.218,0.034,0.014),LEATHER,Vector3.ZERO,Sculpture.Surface.LEATHER)
-	for angle: float in [-0.66,0.66]:
-		s.box(pack,Vector3(0,-0.08,0.166),Vector3(0.087,0.021,0.005),
-			LINEN,Vector3(0,0,angle),Sculpture.Surface.KNIT)
+	if identity == "Mara":
+		Workwear.tow_rope(s,pack)
+	elif identity == "Edda":
+		for angle: float in [-0.66,0.66]:
+			s.box(pack,Vector3(0,-0.08,0.166),Vector3(0.087,0.021,0.005),
+				LINEN,Vector3(0,0,angle),Sculpture.Surface.KNIT)
 	for side: float in [-1,1]:
 		s.strand(pack,[Vector3(side*0.12,0.131,0.088),Vector3(side*0.094,0.033,0.139),
 			Vector3(side*0.085,-0.023,0.169),Vector3(side*0.084,-0.14,0.161),

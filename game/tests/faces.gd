@@ -1,6 +1,7 @@
 extends SceneTree
 ## Check baked geometry and expressions in the same crew used on the island.
 const Crew := preload("res://characters/visuals/crew.gd")
+const Workwear := preload("res://characters/visuals/workwear.gd")
 const Watch := preload("res://outpost/winter_watch.gd")
 var failed := false
 
@@ -16,12 +17,20 @@ func run() -> void:
 	var people := {}
 	var pigments := {}
 	var reliefs := {}
+	var patterns := {}
 	for id: String in Watch.VILLAGERS:
 		for role: String in ["wall","runner"]:
 			var actor := Crew.new()
 			actor.identity = id
 			actor.role = role
 			root.add_child(actor)
+			var pieces := 0
+			for cloth in actor.find_children("Mesh","MeshInstance3D",true,false):
+				if cloth.mesh: pieces += cloth.mesh.get_surface_count()
+			check(pieces in range(10,16) and actor._body.get_node_or_null("Mesh") != null, id + " has sewn clothing on the moving frame")
+			var cut := Workwear.pattern(id,role)
+			if role == "wall": patterns[id] = cut
+			else: check(patterns[id]==cut, id + " keeps the same coat pattern when reassigned")
 			var mesh: ArrayMesh = actor._face.mesh
 			var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 			var signature := hash(points.to_byte_array())
@@ -43,4 +52,6 @@ func run() -> void:
 			check(actor._eyes.position == Vector3.ZERO and actor._cornea.get_shader_parameter("focus") != Vector2.ZERO, id + " looks around without displacing the eye mesh")
 			actor.free()
 	check(people.size()==12, "All twelve winter villagers accounted for")
+	for style in 6:
+		check(style in patterns.values(), "The crew wears pattern %d" % style)
 	quit(1 if failed else 0)

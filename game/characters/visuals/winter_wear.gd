@@ -1,5 +1,6 @@
 extends RefCounted
 ## Pieces sewn to each character's existing animated head and coat joints.
+const Workwear := preload("res://characters/visuals/workwear.gd")
 const Cut := preload("res://characters/visuals/mesh.gd")
 const WOOL := Cut.Surface.WOOL
 const KNIT := Cut.Surface.KNIT
@@ -43,7 +44,7 @@ static func laces(s: Cut, shin: Node3D, cord: Color) -> void:
 			var end := Vector3(-eye.x, prev.x, prev.y+.011)
 			s.strand(shin, [eye, knot, end], .0033, cord.lightened(.11))
 
-static func hood(s: Cut, head: Node3D, coat: Color) -> void:
+static func hood(s: Cut, head: Node3D, coat: Color, who: String = "") -> void:
 	# Cap rests inside the hood. The hood is lofted from the face out to the nape.
 	s.tailored(head, Vector3.ZERO, [
 		Vector4(0.134,0.095,0.108,0.002),Vector4(0.148,0.098,0.116,0.004),
@@ -67,7 +68,7 @@ static func hood(s: Cut, head: Node3D, coat: Color) -> void:
 		Vector4(0.006,0.052,0.087,0.006),Vector4(-0.071,0.071,0.095,0.009),
 		Vector4(-0.109,0.075,0.095,0.01),Vector4(-0.121,0.089,0.111,0.01)],Color("#352c26"),WOOL,0.01,0.94,30)
 	var rng:=RandomNumberGenerator.new()
-	rng.seed=581
+	rng.seed=581 + who.hash()
 	if s.prepared: return
 	var trim := s._batch(head)
 	# Two overlapping rows of soft guard hairs. A curved lock ends in a
@@ -78,7 +79,8 @@ static func hood(s: Cut, head: Node3D, coat: Color) -> void:
 		var tangent := Vector3(-sin(angle),cos(angle),0)
 		var p := Vector3(normal.x*0.111,normal.y*0.132+0.091,-0.134)
 		var clump := .5+.5*cos(17.*angle+2.*sin(angle*7.))
-		var tone := Color("#4b3c32").lerp(Color("#ddc59c"),rng.randf_range(.12,.68)+.19*clump)
+		var tip_tone := Color("#b8ac94") if who == "Mara" else Color("#cfb68c")
+		var tone := Color("#453835").lerp(tip_tone,rng.randf_range(.12,.68)+.19*clump)
 		var origin := p+normal*rng.randf_range(-0.018,0.017)
 		var flow := (normal*.67+tangent*(.15+.44*clump)+Vector3.DOWN*.54)*rng.randf_range(.014,.030)
 		var change := Vector3.FORWARD*rng.randf_range(0.006,0.014)
@@ -273,7 +275,7 @@ static func temples(s:Cut,head:Node3D,tone:Color,long_hair:bool) -> void:
 # shoulders. Cloth gathers at the belt and inside the elbows, with the open
 # sides relaxing into the straight grain of the canvas.
 static func _panel(s:Cut, parent:Node3D, pattern:Array[Vector4], tint:Color, patch:Color,
-		sides:int, side:=0.0, forearm:=false) -> void:
+		sides:int,side:float,forearm:bool,style:int,trim:Color) -> void:
 	if s.prepared: return
 	var batch := s._batch(parent)
 	var start := batch.vertices.size()
@@ -310,7 +312,14 @@ static func _panel(s:Cut, parent:Node3D, pattern:Array[Vector4], tint:Color, pat
 					height += sag*smoothstep(.1,.22,absf(.15-y))*smoothstep(-.123,.002,y)
 					var cut := y+.052*lateral+.011*x
 					var yoke := smoothstep(.452,.468,cut)
-					color = tint.lerp(patch,yoke*.64)
+					color = tint.lerp(patch,yoke*.82)
+					if style == Workwear.ANORAK or style == Workwear.MEDIC:
+						var tape := 1.0-smoothstep(.011,.026,absf(cut-.444))
+						color = color.lerp(trim,.81*tape)
+					elif style == Workwear.FIELD:
+						color = tint.lerp(trim,smoothstep(.418,.436,cut)*.86)
+					elif style == Workwear.PEACOAT:
+						color = tint.lerp(patch,.29*yoke)
 					seam = 1.-smoothstep(.0,.014,absf(cut-.461))
 					seam = maxf(seam,.86*(1.-smoothstep(.0,.11,absf(z-.27))))
 				else:
@@ -325,14 +334,34 @@ static func _panel(s:Cut, parent:Node3D, pattern:Array[Vector4], tint:Color, pat
 					wrinkle *= damp
 					var cut := y+.046*x*side+.008*z
 					if not forearm:
-						color = tint.lerp(patch,smoothstep(-.128,-.091,cut)*.72)
+						color = tint.lerp(patch,smoothstep(-.128,-.091,cut)*.84)
+						if style in [Workwear.ANORAK,Workwear.MEDIC]:
+							color = color.lerp(trim,(1.-smoothstep(.019,.028,absf(cut+.14)))*.81)
+						elif style == Workwear.PEACOAT:
+							color = tint.lerp(patch,.5*smoothstep(-.105,-.082,cut))
 						seam = 1.-smoothstep(.0,.011,absf(cut+.11))
+					else:
+						if style == Workwear.APRON or style == Workwear.FIELD:
+							color = tint.lerp(trim,smoothstep(.072,.086,-y))
+						elif style == Workwear.PEACOAT:
+							color = tint.lerp(patch, .82*smoothstep(.147,.164,-y))
 					seam = maxf(seam,.79*(1.-smoothstep(.0,.19,absf(z-.38)))*damp)
 				var rx := signf(x)*pow(absf(x),.9)
 				var rz := signf(z)*pow(absf(z),.9)
 				var loft := wrinkle-.0017*seam
 				var point := Vector3(rx*(p.y+loft),height,p.w+rz*(p.z+loft))
-				var pigment := color.darkened(.065*seam + clampf(-wrinkle*9.,0.,.09))
+				var shade := .13*seam + clampf(-wrinkle*15.,0.,.115)
+				if torso:
+					# The belt, shoulder straps and collar shade the folds below them.
+					shade += .26*(1.-smoothstep(.0,.052,absf(y-.143)))
+					shade += .22*smoothstep(.454,.535,y)
+					shade += .16*(1.-smoothstep(-.19,-.09,y))
+					shade += .13*smoothstep(.81,1.,lateral)
+					shade += .15*(1.-smoothstep(.0,.22,lateral))*smoothstep(.78,.97,-z)
+				else:
+					shade += .14*smoothstep(.18,.24,-y)
+					shade += .22*smoothstep(.38,.93,-side*x)
+				var pigment := color.darkened(shade)
 				batch.record(point, Vector3(x,0,z),pigment,Vector4(1,0,0,-.1-.9*seam))
 			row_count+=1
 	# Normals follow the compressed shell, including the sleeve head.
@@ -346,16 +375,17 @@ static func _panel(s:Cut, parent:Node3D, pattern:Array[Vector4], tint:Color, pat
 			batch.normals[a+k] = along.cross(around).normalized()
 	Cut._ring_faces(batch,start,row_count,sides)
 
-static func sleeve(s:Cut, arm:Node3D, elbow:Node3D, coat:Color, patch:Color, side:float) -> void:
+static func sleeve(s:Cut, arm:Node3D, elbow:Node3D, coat:Color,patch:Color,side:float,style:int,wool:Color) -> void:
+	var trim := Workwear.shoulder(style,wool,patch)
 	_panel(s,arm,[
 		Vector4(-.339,.019,.022,-.002),Vector4(-.32,.056,.061,-.005),
 		Vector4(-.288,.074,.079,-.004),Vector4(-.234,.079,.083,.002),
 		Vector4(-.185,.077,.08,.002),Vector4(-.135,.088,.092,.004),
 		Vector4(-.071,.092,.098,.008),Vector4(-.018,.098,.104,.008),
-		Vector4(.012,.096,.102,.008),Vector4(.039,.084,.091,.008),
-		Vector4(.064,.062,.078,.007),Vector4(.082,.038,.049,.009),
-		Vector4(.093,.021,.026,.009),Vector4(.096,.001,.002,.009)
-	],coat,patch,30,side)
+		Vector4(.012,.092,.098,.008),Vector4(.039,.078,.084,.008),
+		Vector4(.058,.059,.068,.007),Vector4(.069,.038,.049,.009),
+		Vector4(.074,.021,.026,.009),Vector4(.076,.001,.002,.009)
+	],coat,patch,24,side,false,style,trim)
 	_panel(s,elbow,[
 		Vector4(-.25,.047,.048,.003),Vector4(-.224,.057,.06,.004),
 		Vector4(-.197,.063,.064,.004),Vector4(-.143,.061,.068,.007),
@@ -363,7 +393,7 @@ static func sleeve(s:Cut, arm:Node3D, elbow:Node3D, coat:Color, patch:Color, sid
 		Vector4(-.01,.080,.084,.003),Vector4(.021,.074,.079,.002),
 		Vector4(.048,.055,.063,.002),Vector4(.065,.033,.036,.002),
 		Vector4(.071,.001,.001,.002)
-	],coat,patch,28,side,true)
+	],coat,patch,22,side,true,style,trim)
 	# Rolled canvas cuff, worn leather cinch and its snap.
 	s.tailored(elbow,Vector3.ZERO,[
 		Vector4(-.258,.054,.057,.003),Vector4(-.252,.062,.063,.003),
@@ -375,9 +405,9 @@ static func sleeve(s:Cut, arm:Node3D, elbow:Node3D, coat:Color, patch:Color, sid
 		Color("#614835"),HIDE,.018,.92,24)
 	s.oval(elbow,Vector3(.049*side,-.233,-.044),Vector3(.013,.014,.012),Color("#ac8654"),Vector3.ZERO,METAL)
 
-static func parka(s:Cut, body:Node3D, role:String, coat:Color, patch:Color, wool:Color) -> void:
+static func parka(s:Cut, body:Node3D, role:String,coat:Color,patch:Color,wool:Color,style:int) -> void:
 	var shoulder:=patch.lerp(coat,0.42)
-	var band:=Color("#e0b275") if role=="runner" else Color("#b5aa8b")
+	var band:=Color("#94744a") if role=="runner" else Color("#a49a7e")
 	var start := -.149 if role=="wall" else -.201
 	_panel(s,body,[
 		Vector4(start,.239,.201,.004),Vector4(start+.018,.244,.207,.004),Vector4(start+.033,.249,.212,.004),
@@ -389,7 +419,7 @@ static func parka(s:Cut, body:Node3D, role:String, coat:Color, patch:Color, wool
 		Vector4(.528,.253,.165,.011),Vector4(.555,.248,.16,.009),
 		Vector4(.585,.225,.141,.008),Vector4(.609,.175,.123,.006),
 		Vector4(.622,.099,.086,.004)
-	],coat,patch,48)
+	],coat,patch,48,0.,false,style,Workwear.shoulder(style,wool,patch))
 	# The inner collar reaches the neck behind the knit. The lower turn
 	# settles into the quilted chest instead of jutting past the shoulders.
 	s.tailored(body,Vector3.ZERO,[
@@ -419,18 +449,21 @@ static func parka(s:Cut, body:Node3D, role:String, coat:Color, patch:Color, wool
 	if role=="runner":
 		for side:float in [-1,1]:
 			var x:=side*0.126
-			var hide:=Color("#755037")
+			var hide:=Color("#5c3c28")
 			var strap:Array[Vector3]=[Vector3(x,0.259,-0.158),Vector3(x,0.433,-0.143),
 				Vector3(x*1.17,0.551,-0.129),Vector3(x*1.19,0.608,-0.036),
 				Vector3(x*1.18,0.609,0.078),Vector3(x,0.535,0.225)]
 			for i in strap.size()-1:
 				var dir:=strap[i+1]-strap[i]
-				s.box(body, (strap[i]+strap[i+1])*0.5,Vector3(0.051,dir.length()+0.009,0.019),hide,
+				s.box(body, (strap[i]+strap[i+1])*0.5,Vector3(0.046,dir.length()+0.009,0.014),hide,
 					Vector3(atan2(dir.z,dir.y),0,-dir.x/dir.length()),HIDE)
+			for edge: float in [-.016,.016]:
+				var line := Vector3(edge,0,-.009)
+				s.strand(body,[strap[0]+line,strap[1]+line,strap[2]+line],.0018, Color("#947654"))
 			s.box(body,Vector3(x,0.286,-0.168),Vector3(0.063,0.038,0.01),band,Vector3.ZERO,METAL)
 			s.box(body,Vector3(x,0.285,-0.175),Vector3(0.039,0.025,0.01),hide,Vector3.ZERO,HIDE)
 			s.strand(body,[Vector3(x,0.263,-0.158),Vector3(x,0.221,-0.145),Vector3(side*0.161,0.157,-0.108)],0.016,hide)
-	elif role=="wall":
+	elif role=="wall" and style == Workwear.DUFFLE:
 		for side:float in [-1,1]:
 			var pocket:=Cut.joint(body,Vector3(side*0.123,0.302,-0.126),"ChestPocketL" if side < 0 else "ChestPocketR")
 			pocket.rotation.y = -side*0.42
@@ -439,7 +472,7 @@ static func parka(s:Cut, body:Node3D, role:String, coat:Color, patch:Color, wool
 				Vector4(0.051,0.063,0.026,0),Vector4(0.065,0.059,0.022,0)],coat.lightened(0.065),WOOL,0.026,0.58,20)
 			s.box(pocket,Vector3(0,0.043,-0.024),Vector3(0.134,0.039,0.014),shoulder,Vector3(0,0,-side*0.055),WOOL)
 			s.oval(pocket,Vector3(0,0.038,-0.032),Vector3(0.017,0.017,0.007),band,Vector3.ZERO,METAL)
-	else:
+	elif role=="traps":
 		var shoulder_badge:=Cut.joint(body,Vector3(0.135,0.491,-0.14),"Patrol")
 		shoulder_badge.rotation.y=-0.31
 		for i in range(2):

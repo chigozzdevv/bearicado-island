@@ -3,11 +3,11 @@ extends RefCounted
 ## stay with that person even when they move from supplies to the river.
 const IDENTITIES := {
 	# face, parka, yoke, wool, height, girth, jaw width, head height, hat
-	"Mara":  ["runner","315957","1a3136","d7a955",1.000,1.000,1.00,1.00,"hood"],
-	"Iven":  ["wall","374c5f","304156","b85334",1.000,1.000,1.00,1.00,"beard"],
-	"Tova":  ["traps","777c4e","3d4e3f","bf6a45",1.000,1.000,1.00,1.00,"plaits"],
+	"Mara":  ["runner","275353","182d30","c99140",1.000,1.000,1.00,1.00,"hood"],
+	"Iven":  ["wall","2b3c4d","1e2b33","8b3923",1.000,1.000,1.00,1.00,"beard"],
+	"Tova":  ["traps","5e6847","3f4334","a04c2d",1.000,1.000,1.00,1.00,"plaits"],
 	"Runa":  ["traps","794239","503030","c2a575",0.954,1.012,1.05,0.99,"hood"],
-	"Edda":  ["runner","4a465c","302c40","be7655",0.985,1.033,1.04,0.98,"plaits"],
+	"Edda":  ["runner","b4ac8e","7d735f","913620",0.985,1.033,1.04,0.98,"plaits"],
 	"Liv":   ["traps","476c77","263e4d","dad1b7",1.031,0.966,0.96,1.05,"cap"],
 	"Nils":  ["wall","766343","493927","d69340",1.041,1.069,1.06,0.96,"cap"],
 	"Signe": ["runner","933e2c","682820","d9d2a5",1.019,0.982,0.97,1.05,"cap"],
