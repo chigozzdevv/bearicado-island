@@ -1,10 +1,10 @@
 # Bearicado Island
 
-**We’re in a bear market.** On Bearicado Island, the survival of a small village depends on how well you defend it against the bears.
+**Bearicado Island** is a first-person survival game where the live price of SOL determines how hard it is to defend your village from bear attacks.
 
-When the price of SOL falls, the river freezes, giving the bears a way across. The further SOL falls, the more bears you have to fight.
+The further SOL falls, the more bears cross the frozen river. Fight them off, rescue stranded villagers and keep your supply routes open. When SOL recovers, the ice thaws and you can lead expeditions into bear territory.
 
-When SOL recovers, the ice thaws and you can lead expeditions into bear territory. Every territory you claim on Solana brings resources to the village and gives you more land to defend.
+You’re ranked by how much land you hold. Each territory you claim on Solana supplies the village and gives you more ground to defend.
 
 [![First-person view of two bears attacking the village barricade](art/screenshots/bridge.jpg)](art/screenshots/bridge.jpg)
 
@@ -12,7 +12,7 @@ When SOL recovers, the ice thaws and you can lead expeditions into bear territor
 
 ## How the CoinGecko API is used
 
-Live SOL prices from [CoinGecko](https://www.coingecko.com/en/coins/solana) determine the size of each attack. In the forecast below, SOL is **1.8% below its 24-hour high**. That means **14 bears** at the first crossing. A 5% drop would bring **17**.
+The game compares the live SOL price from [CoinGecko](https://www.coingecko.com/en/coins/solana) with its 24-hour high. In the forecast below, a **1.8% drop** brings **14 bears** to the first crossing. A 5% drop would bring **17**.
 
 [![The opening forecast shows SOL 1.8% below its 24-hour high and 14 bears approaching](art/screenshots/forecast.jpg)](art/screenshots/forecast.jpg)
 
