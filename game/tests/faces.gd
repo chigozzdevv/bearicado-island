@@ -54,4 +54,37 @@ func run() -> void:
 	check(people.size()==12, "All twelve winter villagers accounted for")
 	for style in 6:
 		check(style in patterns.values(), "The crew wears pattern %d" % style)
+	reunion()
 	quit(1 if failed else 0)
+
+func reunion() -> void:
+	var keeper := Node3D.new()
+	root.add_child(keeper)
+	keeper.add_to_group(&"island_defenders")
+	var view := Camera3D.new()
+	keeper.add_child(view)
+	view.position = Vector3(0,1.67,-.08)
+	view.make_current()
+	for side in [-1.,1.]:
+		var actor := Crew.new()
+		actor.role = "traps"
+		actor.identity = "Tova"
+		keeper.position = Vector3(0,0,-6.)
+		root.add_child(actor)
+		actor.set_pose("injured")
+		for i in 58: actor._process(1.0/60)
+		keeper.position = Vector3(side*.74,0.,-1.11)
+		actor.offer_wrist(true)
+		actor._head.rotation = Vector3.ZERO
+		for i in 4: actor._process(1.0/60)
+		check(actor._focus.x * side > .13 and actor._focus.y > .05, "Her eyes find the keeper before she turns")
+		for i in 65: actor._process(1.0/60)
+		var target := actor._head.to_local(view.global_position) - Vector3(0,.104,-.069)
+		var direction := Vector3(tan(actor._focus.x),tan(actor._focus.y),-1.)
+		check(actor._notice>.94 and direction.angle_to(target)<.09, "She meets the keeper's eyes while offering her wrist")
+		keeper.position.z = 2.
+		actor.offer_wrist(false)
+		for i in 80: actor._process(1.0/60)
+		check(actor._notice < .01, "She lets go when the keeper steps away")
+		actor.free()
+	keeper.free()

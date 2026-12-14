@@ -778,15 +778,19 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 	var yaw := -0.16 * _turn + _eye_glance.x * rest - .65 * _motion.rotation.y * run
 	var pitch := 0.028 - .74 * _body.rotation.x * run + 0.13 * _effort - _motion.catch.y * 0.45
 	var noticed := false
-	if role != "defender" and rest > 0.65 and _effort < 0.28 and _duty.grip<.1 and _duty.labour<.1:
+	var meet := Vector3.ZERO
+	var free := rest>.65 and _effort<.28 and _duty.grip<.1 and _duty.labour<.1
+	if role != "defender" and (_assisted or free) and _pose not in ["brief","listen","tend"]:
 		if not is_instance_valid(_watcher):
 			_watcher = get_tree().get_first_node_in_group("island_defenders") as Node3D
 		if _watcher:
 			var relative := to_local(_watcher.global_position)
-			if relative.length_squared() < 10.9 and relative.z < -0.22 and _pose not in ["stranded","injured","brief","listen"]:
-				yaw = clampf(atan2(-relative.x, -relative.z)-_body.rotation.y, -0.82, 0.82)
-				var target := _body.to_local(_watcher.global_position + Vector3.UP*1.60)
-				pitch = clampf(atan2(target.y-_head.position.y-.10,Vector2(target.x,target.z).length()),-.32,.28)
+			if relative.length_squared()<10.9 and relative.z < -.22:
+				var camera := get_viewport().get_camera_3d()
+				meet = camera.global_position if camera and _watcher.is_ancestor_of(camera) else _watcher.global_position + Vector3.UP*1.60
+				var target := _body.to_local(meet) - _head.position - Vector3.UP*.104
+				yaw = clampf(atan2(-target.x,-target.z),-.88,.88)
+				pitch = clampf(atan2(target.y,Vector2(target.x,target.z).length()),-.39,.36+.22*_kneel)
 				noticed = true
 	_notice = lerpf(_notice,float(noticed),1.-exp(-delta*4.7))
 	pitch += _eye_glance.y*rest*(1.-_notice)
@@ -798,9 +802,9 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 		yaw = lerpf(yaw,recovery.turn,recovery.glance)
 		pitch += .18*recovery.breath - .14*recovery.warmth
 	if patrol:
-		yaw = lerpf(yaw,patrol.turn-_body.rotation.y,patrol.glance)
-		pitch += .153*patrol.glance - .085*patrol.lift
-	pitch += 0.19*_load + 0.15*_kneel - 0.15*_limp
+		yaw = lerpf(yaw,patrol.turn-_body.rotation.y,patrol.glance*(1.-_notice))
+		pitch += (.153*patrol.glance - .085*patrol.lift)*(1.-_notice)
+	pitch += 0.19*_load + (.15*_kneel - .15*_limp)*(1.-_notice)
 	if not noticed:
 		yaw = clampf(yaw + glance.x,-1.23,1.23)
 		pitch += glance.y
@@ -828,13 +832,23 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 			var greeting := sin(_notice*PI)*.0022 + _notice*.00071
 			_brows.position.y = greeting*(1.-_strain)+.0036*alarm.flinch-.0024*_strain+.00055*sin(2.7*_clock+_gaze_phase)
 		if _eyes:
-			# The gaze catches a new point before the neck follows it.
-			var tick := floorf((_clock+_gaze_phase)*0.87)
-			var focus := Vector2(clampf(yaw-_head.rotation.y,-.32,.32),clampf(pitch-_head.rotation.x,-.19,.19))
-			focus += Vector2(sin(tick*13.1),cos(tick*4.21))*.042
-			_focus = _focus.lerp(focus,1.0-exp(-28.0*delta))
+			# The iris atlas runs towards +X. A positive neck turn looks towards -X.
+			var focus := Vector2(_head.rotation.y-yaw,pitch-_head.rotation.x)
+			var vergence := 0.
+			if noticed:
+				var target := _head.to_local(meet) - Vector3(0,.104,-.069)
+				var direct := Vector2(atan2(target.x,-target.z),atan2(target.y,-target.z))
+				var priority := (1.-alarm.focus)*(1.-_duty.escape)
+				if recovery: priority *= 1.-recovery.glance
+				focus = focus.lerp(direct,priority)
+				vergence = clampf(.032/maxf(target.length(),.46),0.,.07)*priority
+			var tick := floorf((_clock+_gaze_phase)*.87)
+			focus += Vector2(sin(tick*13.1),cos(tick*4.21))*(.042-.028*_notice)
+			focus = focus.clamp(Vector2(-.37,-.24),Vector2(.37,.26))
+			_focus = _focus.lerp(focus,1.-exp(-30.*delta))
 			if _cornea:
 				_cornea.set_shader_parameter("focus",_focus)
+				_cornea.set_shader_parameter("vergence",vergence)
 				_cornea.set_shader_parameter("alertness",_strain)
 	var look := _head.rotation
 	look.x = lerpf(look.x, pitch, 1.0 - exp(-5.4 * delta))
@@ -856,7 +870,7 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 				_blink_step += 1
 				_blink_in = 2.45 + fposmod(_gaze_phase + _blink_step * 1.73, 3.4)
 		var squint := .22*alarm.flinch+.34*_motion.catch.z + .16*_strain + .045*maxf(0.,sin(_clock*_tempo+_gaze_phase))
-		squint += maxf(-_focus.y,0.)*.27 + .24*_kneel
+		squint += maxf(-_focus.y,0.)*.27 + .24*_kneel*(1.-_notice)
 		_face.set_blend_shape_value(_blink_index,maxf(closed,squint))
 
 
