@@ -123,7 +123,7 @@ func _load_village() -> void:
 		preview.draw_kit(_village._player._hands)
 		_menu.progress(0.71)
 		await RenderingServer.frame_post_draw
-		preview.draw_route(_village.get_node("Winter")._materials.ice)
+		preview.draw_route(_village.get_node("Winter")._materials)
 		_menu.progress(0.85)
 		await RenderingServer.frame_post_draw
 		preview.free()

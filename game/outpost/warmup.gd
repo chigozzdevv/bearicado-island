@@ -12,12 +12,18 @@ func draw_kit(hands: Node3D) -> void:
 	for surface: MeshInstance3D in hands.find_children("*","MeshInstance3D",true,false):
 		if not surface.mesh: continue
 		for i in surface.mesh.get_surface_count():
-			var material := surface.get_active_material(i) as ShaderMaterial
-			if material and material.shader and not _samples.has(material.shader):
+			var material := surface.get_active_material(i)
+			if material is ShaderMaterial and material.shader and not _samples.has(material.shader):
+				_sample(material)
+			elif material is BaseMaterial3D and material.emission_enabled and not _samples.has(material):
 				_sample(material)
 
 
-func draw_route(ice: Material) -> void:
+func draw_route(palette: Dictionary) -> void:
+	_sample(palette.rock)
+	var mist := ShaderMaterial.new()
+	mist.shader = preload("res://characters/visuals/breath.gdshader")
+	_sample(mist,true)
 	var river := ShaderMaterial.new()
 	river.shader = RIVER
 	_sample(river)
@@ -25,7 +31,7 @@ func draw_route(ice: Material) -> void:
 	log_end.shader = TIMBER
 	log_end.set_shader_parameter("radius", 0.1)
 	_sample(log_end, true)
-	_sample(ice, true)
+	_sample(palette.ice, true)
 	var tracks := ShaderMaterial.new()
 	tracks.shader = preload("res://raids/night/pack/frost.gdshader")
 	tracks.set_shader_parameter("boots",true)
@@ -42,7 +48,7 @@ func draw_route(ice: Material) -> void:
 	add_child(animal)
 
 
-func _sample(material: ShaderMaterial, instanced := false) -> void:
+func _sample(material: Material, instanced := false) -> void:
 	var plane := QuadMesh.new()
 	plane.size = Vector2(0.06,0.06)
 	plane.material = material
@@ -61,4 +67,4 @@ func _sample(material: ShaderMaterial, instanced := false) -> void:
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	surface.position = Vector3((_samples.size() % 6 - 3) * 0.09, floorf(_samples.size() / 6.0) * 0.09, -1.5)
 	add_child(surface)
-	_samples[material.shader] = true
+	_samples[material.shader if material is ShaderMaterial else material] = true
