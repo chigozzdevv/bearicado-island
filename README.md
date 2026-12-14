@@ -101,7 +101,16 @@ Move with the left stick, drag on the right to look around and tap glowing objec
 
 ### Build from source
 
-Install the [Android prerequisites](android/README.md#requirements), connect your device with USB debugging enabled and run these commands from the repository root.
+| Tool | Version or setup |
+| --- | --- |
+| JDK | 17 |
+| Android SDK | Platform 36, Build Tools 36.0.0 and Platform Tools |
+| Godot | 4.6.1 on your `PATH` |
+| Python | 3.11 or later for APK verification |
+
+Set `ANDROID_HOME` to your SDK directory. Add its `platform-tools` directory to your `PATH` for `adb`. The Gradle wrapper selects the build version.
+
+Enable USB debugging, connect your Android device and accept the authorization prompt. Run these commands from the repository root.
 
 ```sh
 godot --headless --path game --editor --import

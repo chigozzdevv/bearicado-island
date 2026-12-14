@@ -2,20 +2,9 @@
 
 [Download the signed APK](https://github.com/chigozzdevv/bearicado-island/releases/download/v0.27.1/Bearicado-Island-0.27.1.apk) to play on an ARM64 device running Android 8 or later. The Kotlin app hosts the Godot game and connects to the [island service](https://bearicado.termbook.xyz/health).
 
-## Requirements
-
-| Tool | Version or setup |
-| --- | --- |
-| JDK | 17 |
-| Android SDK | Platform 36, Build Tools 36.0.0 and Platform Tools |
-| Godot | 4.6.1 on your `PATH` |
-| Python | 3.11 or later for APK verification |
-
-Set `ANDROID_HOME` to your SDK directory. Add its `platform-tools` directory to your `PATH` for `adb`. The Gradle wrapper selects the build version.
-
 ## Build and install
 
-From the repository root, import the game and build a debug APK.
+Follow the [Android setup requirements](../README.md#build-from-source). From the repository root, import the game, build the debug APK and verify it.
 
 ```sh
 godot --headless --path game --editor --import
