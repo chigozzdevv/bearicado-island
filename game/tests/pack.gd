@@ -206,6 +206,7 @@ func run() -> void:
 	await pack_reactions()
 	await bridge_footing()
 	await river_paths(island)
+	await ridge_detour(island)
 	pack.clear()
 	pack.hunt = false
 	pack.spawn_wave(["gate"],["grizzly"])
@@ -322,6 +323,30 @@ func bridge_footing() -> void:
 			check(bear._stain.visible and not patch.is_empty() and absf(bear._stain.global_position.y-patch.position.y)<.015,
 				"The ground mark follows the ramp and deck height")
 
+
+func ridge_detour(island: Winter) -> void:
+	pack.clear()
+	var bear := pack.bears[0]
+	var wood := Pack.Paths.new(Vector3(-7.3,0,18.3))
+	for n in 140: wood.scan(island.get_world_3d().direct_space_state)
+	bear.deploy(11,"old_red","gate",0,Vector3(-8.74,.018,19.01),Vector3.RIGHT,0)
+	var goal := Vector3(-5.,.04,18.)
+	var anchor := bear.position
+	var idle := 0.
+	var longest := 0.
+	for i in 240:
+		await physics_frame
+		var point := wood.waypoint(bear,goal,STEP)
+		bear.travel_to(point,bear.pace,STEP)
+		if bear.position.distance_to(goal)<1.07: break
+		if bear.position.distance_squared_to(anchor)<.068:
+			idle+=STEP
+			longest=maxf(longest,idle)
+		else:
+			idle=0.
+			anchor=bear.position
+	check(bear.position.distance_to(goal)<1.07 and longest<1.,
+		"Old Red rounds the ridge boulders without pushing into the fir (%.2fs)" % longest)
 
 func river_paths(island: Winter) -> void:
 	var cart := preload("res://raids/night/convoy.gd").new()

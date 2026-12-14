@@ -99,10 +99,17 @@ func waypoint(bear, goal:Vector3,delta:float) -> Vector3:
 	var at:Vector3=bear.global_position
 	var distance:=at.distance_to(goal)
 	if not _tracks.has(id):
-		_tracks[id]={"best":distance,"delay":0.0,"timeout":0.0,"goal":goal,"path":[]}
+		_tracks[id]={"best":distance,"delay":0.0,"timeout":0.0,"goal":goal,"path":[],"anchor":at,"held":0.0}
 	var trace:Dictionary=_tracks[id]
+	# Watch displacement independently of the quarry. A running target
+	# can keep changing the goal while the hunter is pinned on one corner.
+	if at.distance_squared_to(trace.anchor)>.046:
+		trace.anchor=at
+		trace.held=0.
+	else:
+		trace.held+=delta
 	trace.timeout-=delta
-	if trace.goal.distance_to(goal)>3.0 or trace.timeout<=0:
+	if trace.goal.distance_to(goal)>3.0 or trace.timeout<=0 or trace.held>.58:
 		trace.path.clear()
 	while not trace.path.is_empty() and at.distance_to(trace.path[0])<0.62:
 		trace.path.pop_front()
@@ -113,11 +120,15 @@ func waypoint(bear, goal:Vector3,delta:float) -> Vector3:
 		trace.goal=goal
 		trace.best=distance
 	trace.delay+=delta
-	if trace.delay<1.37: return goal
+	if trace.delay<1.08 and trace.held<.39: return goal
 	if _waiting:
+		# Keep short open flanks cheap when a cub pivots at a rail.
+		if trace.held<.72 and trace.delay<1.37: return goal
 		_waiting=false
 		return goal
 	trace.delay=0.0
+	trace.held=0.
+	trace.goal=goal
 	trace.best=distance
 	trace.timeout=3.85
 	var start:=_open(at)
