@@ -25,14 +25,11 @@ const WorkSite := preload("res://raids/sites/site.gd")
 var worksite: WorkSite
 const Paths := preload("res://raids/night/pack/paths.gd")
 var paths: Paths
-const LANES := {
-	"pine": [Vector3(-25,0.06,-5.7),Vector3(-13.3,0.08,-15.2),Vector3(-24,0.12,1.5),Vector3(-11.5,0.07,-10.3)],
-	"cove": [Vector3(23.8,0.09,-19.8),Vector3(13.8,0.06,-12.2),Vector3(15.4,0.08,-2.4),Vector3(30.7,0.06,-3.1)],
-	"flats": [Vector3(-2.8,0.05,19.9),Vector3(10.9,0.05,15.6),Vector3(-0.8,0.08,29.7),Vector3(13.7,0.09,27.2)],
-	"wharf": [Vector3(-24.5,0.04,-2.8),Vector3(-20.68,0.05,14.52),Vector3(-28,0.05,0.7),Vector3(-26,0.08,14)],
-	"harbour": [Vector3(-24,0.04,17.9),Vector3(-12.0,0.08,25.2),Vector3(-22,0.08,10.9),Vector3(-6.3,0.04,18.42)],
-	"pass": [Vector3(-2.9,0.04,-24.5),Vector3(4,0.06,-14.35),Vector3(-17.09,0.05,-15.71),Vector3(-11,0.06,-12)]
-}
+const Entry := preload("res://raids/night/pack/entry.gd")
+const LANES := Entry.LANES
+var _entry := Entry.new()
+var _queued: Array[Array] = []
+var _retry_at := 0.
 var convoy: Node3D
 var on_trail := false
 var escort: Node3D
@@ -155,6 +152,8 @@ func _post(side:String) -> Vector3:
 	return _posts.get(side,Vector3.ZERO)
 
 func clear() -> void:
+	_entry.clear()
+	_queued.clear()
 	for b in bears:b.reset()
 	_crew_cleared.clear()
 	_safe_until.clear()
@@ -229,34 +228,42 @@ func spawn_wave(sides:Array[String],kinds:Array[String]) -> void:
 			_crossing_route(b)
 		elif hunt and b.kind == "cub":
 			b.route.assign([origin + Vector3(4.2 * b.sway_side, 0, -3.0)])
+		if not hunt:
+			var target := b.route[0] if not b.route.is_empty() else _post(front)
+			var intended := b.global_position
+			_approach_lane(b,target,_post(front),intended)
+		if b.hp<=0: continue
 		b.pelt.eyeshine = not hunt
 		b.pelt.exposure(freeze)
 	_crowd_time=0
 	_consider_at = 0.0
 
+func _approach_lane(b: Bear, target: Vector3, origin: Vector3, intended: Vector3) -> void:
+	var lanes := [intended]
+	var side := "river" if convoy else b.post
+	for lane: Vector3 in LANES[side]:
+		if lane.distance_squared_to(intended)<(70. if convoy else 57.): lanes.append(lane)
+	_arrive(b,lanes,target,origin,intended)
+
+
+func _arrive(b: Bear, lanes: Array, target: Vector3, anchor: Vector3, preferred := Vector3.INF) -> bool:
+	var start := _entry.choose(self,b,lanes,target,anchor,preferred)
+	if not start.is_finite():
+		# A completely blocked bank must not produce an invisible enemy
+		# or count as a defeat. Try it again as the pack moves inland.
+		_queued.append([b.post,b.kind])
+		_retry_at = _time + .36
+		b.reset()
+		return false
+	b.global_position = start
+	b.face(target-start,TAU)
+	return true
+
+
 func _trail_route(b: Bear) -> void:
-	# Approach from different edges of the actual clearing. The player can flank the first group.
-	var points := [Vector3(-21.2,0.07,13.7),Vector3(3,0.07,27),Vector3(-13.08,0.07,25.09),Vector3(9,0.07,14)]
 	if worksite:
-		# Avoid emerging on the keeper or stacking two waves on one spot.
 		var lanes: Array = worksite.approaches(LANES[route_name])
-		var camera := get_viewport().get_camera_3d()
-		var best_distance := -1.0
-		for n in lanes.size():
-			var source: Vector3 = lanes[(b.id + _rush + n) % lanes.size()]
-			var distance := minf(9,source.distance_to(camera.global_position)) if camera else 9.0
-			for other in bears:
-				if other!=b and other.hp>0:
-					distance = minf(distance,source.distance_to(other.global_position)*2.4)
-			# A lead runner cuts across the job in the player's view. A
-			# freeze opens the far side to the next runner in the group.
-			if camera and distance>6.4:
-				var alignment := (-camera.global_basis.z).dot(camera.global_position.direction_to(source))
-				if b.id==1 or b.slot==0: distance+=2.7*alignment
-				elif freeze in ["red","storm"]: distance-=1.7*alignment
-			if distance>best_distance:
-				best_distance=distance
-				b.global_position=source
+		if not _arrive(b,lanes,worksite.objective,worksite.START): return
 		# Work changes how each pack splits. The largest animal still
 		# challenges the keeper while others can divert to an exposed load.
 		var raider := b.id%3==1
@@ -268,41 +275,19 @@ func _trail_route(b: Bear) -> void:
 			"pass": raider = b.kind=="grizzly" and b.id%2==1
 			"flats": raider = b.slot%2==0 if worksite.stage>=5 else b.global_position.z>24
 			"wharf": raider = b.slot!=1 if worksite.stage==4 else b.global_position.z<2.0
-		if paths: b.global_position=paths.spawn(b.global_position,worksite.START)
 		if freeze in ["frost","red","storm"] and b.kind=="cub": raider=true
 		if b.kind!="old_red" and (raider or b.id==1): b.assignment="raider"
 		if b.id%3==0 and b.kind!="old_red": b.assignment="pursue"
-		b.face(worksite.objective-b.global_position,TAU)
 		return
-	if on_trail:
-		points = [Vector3(8.9,.05,-20.3),Vector3(-5.4,.05,-18.7),Vector3(13.45,.05,-18.20),Vector3(4.13,.05,-20.1)]
-	elif route_name == "winch":
-		points = [Vector3(22,0.07,-20),Vector3(26,0.07,-3),Vector3(13,0.07,-20),Vector3(15,0.07,0)]
-	elif route_name == "last":
-		points = [Vector3(-16,0.07,21),Vector3(11,0.07,26),Vector3(-4,0.07,28),Vector3(14,0.07,14)]
-	elif route_name == "pass":
-		points = [Vector3(-2.9,0.04,-24.5),Vector3(4,0.06,-14.35),Vector3(-17.09,0.05,-15.71),Vector3(-11,0.06,-12)]
-	elif route_name == "harbour":
-		points = [Vector3(-24,0.04,23.9),Vector3(-13.1,0.05,26.0),Vector3(-22,0.08,11.8),Vector3(-8.1,0.04,12.9)]
-	elif route_name == "ridge":
-		points = [Vector3(-15,0.04,13.8),Vector3(5,0.04,22),Vector3(-8,0.04,29),Vector3(4,0.05,13)]
-	elif route_name == "river":
-		points = [Vector3(26,0.04,-9),Vector3(15.3,0.04,9),Vector3(17.8,0.05,-10),Vector3(31,0.05,2.5)]
-	# Runners on the frozen routes cut across the rescue instead of
-	# following the keeper around the perimeter.
+	var area := "north" if on_trail else route_name
+	if area in ["lamps","guide"]: area="ridge"
+	elif area=="last": area="summit"
+	var center: Vector3 = {"north":Vector3(5,0,-11.4), "winch":Vector3(18,0,-8),
+		"pass":Vector3(-7.2,0,-16.2),"river":Vector3(18,0,2),"harbour":Vector3(-16,0,17)}.get(area,Vector3(-6,0,17))
+	var target := escort.global_position if is_instance_valid(escort) else center
+	if not _arrive(b,LANES.get(area,LANES.ridge),target,center): return
 	if route_name in ["winch","guide"] and b.kind=="cub" and freeze in ["frost","red","storm"]:
 		b.assignment="intercept"
-	var i := posmod(b.id + _rush, points.size())
-	b.global_position = points[i]
-	if route_name == "last" and i == 1:
-		b.route.assign([Vector3(4,0.07,19)])
-	elif route_name == "last" and i == 0:
-		b.route.assign([Vector3(-5,0.07,18)])
-	var center: Vector3 = {"winch":Vector3(15,0,-9), "pass":Vector3(-7.2,0,-16.2), "river":Vector3(18,0,2), "harbour":Vector3(-16,0,17)}.get(route_name, Vector3(-6,0,17))
-	if on_trail:
-		center = escort.global_position if is_instance_valid(escort) else Vector3(3.35,0,-11.53)
-		b.global_position = paths.spawn(b.global_position,Vector3(5.,0,-11.4))
-	b.face(center-b.global_position,TAU)
 
 
 func _crossing_route(b: Bear) -> void:
@@ -344,7 +329,8 @@ func _crossing_route(b: Bear) -> void:
 		b.global_position = Vector3(18.5 + b.slot * 1.6, 0.05, 12.0 + b.slot)
 		if b.kind == "cub":
 			b.route.assign([Vector3(13.8, 0.05, 6.5)])
-	b.face((b.route.front() if not b.route.is_empty() else Vector3(19, 0, 0)) - b.global_position, TAU)
+	var target := b.route[0] if not b.route.is_empty() else Vector3(19,0,0)
+	_approach_lane(b,target,Vector3(19,0,-4),b.global_position)
 
 
 func follow_north() -> void:
@@ -908,6 +894,9 @@ func _separate() -> void:
 
 func advance(delta:float,player:Node3D,opened:Dictionary) -> void:
 	_time += delta
+	if not _queued.is_empty() and _time >= _retry_at:
+		var delayed: Array = _queued.pop_front()
+		spawn_wave([delayed[0]],[delayed[1]])
 	_read_pack(player)
 	if is_instance_valid(watch):
 		# Keep each retreating villager in one encounter at a time.

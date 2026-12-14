@@ -84,10 +84,11 @@ func pack_reserve() -> void:
 	pool.free()
 
 func run() -> void:
-	pack_reserve()
 	connected_entries()
 	var island:=Winter.new()
 	root.add_child(island)
+	await physics_frame
+	pack_reserve()
 	root.add_child(player)
 	root.add_child(posts)
 	root.add_child(pack)
