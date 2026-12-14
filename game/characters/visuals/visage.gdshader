@@ -7,6 +7,7 @@ uniform vec4 reference : source_color = vec4(1.);
 uniform bool individual = false;
 uniform float tension : hint_range(0.0, 1.0) = 0.0;
 uniform float notice : hint_range(0.0, 1.0) = 0.0;
+uniform float alarm : hint_range(0.0, 1.0) = 0.0;
 uniform float air : hint_range(0.0, 1.0) = 0.0;
 uniform float reflection = 0.16;
 uniform vec4 undertone : source_color = vec4(1.);
@@ -24,12 +25,15 @@ void vertex() {
 	vec2 cheek = (face.xy-vec2(0.036,0.076))/vec2(0.029,0.018);
 	vec2 brow = (face.xy-vec2(0.021,0.12))/vec2(0.026,0.014);
 	vec2 lip = (face.xy-vec2(0.020,0.031))/vec2(0.014,0.014);
-	float lifted = (tension*.0025 + notice*.0019)*exp(-dot(cheek,cheek));
-	float arch = (notice*.0019 - tension*.0024)*exp(-dot(brow,brow));
-	float corner = (notice*(.0024+VERTEX.x*.021)-tension*.0029)*exp(-dot(lip,lip));
-	float jaw = (1.-smoothstep(.024,.041,face.y))*front;
-	VERTEX.y += front*(lifted+arch+corner) - jaw*air*.005;
-	VERTEX.z += jaw*air*.002 - front * lifted*.77;
+	float lifted = (tension*.0024 + notice*.0021 - alarm*.0017)*exp(-dot(cheek,cheek));
+	float arch = (notice*.0019 - tension*.0024 + alarm*.0043)*exp(-dot(brow,brow));
+	float corner = (notice*(.0028+VERTEX.x*.031)-tension*.0022-alarm*.0012)*exp(-dot(lip,lip));
+	// Articulated lip loops and the chin share a hinge baked on each rig.
+	float jaw = individual ? UV2.x : (1.-smoothstep(.024,.041,face.y))*front;
+	float part = jaw*(air*.0082 - .00094);
+	VERTEX.y += front*(lifted+arch+corner) - part;
+	VERTEX.z += part*.29 - front * lifted*.76;
+	VERTEX.x += sign(VERTEX.x)*front*corner*.64;
 }
 
 void fragment() {
@@ -39,7 +43,7 @@ void fragment() {
 	vec2 eye = (profile-vec2(.032,.102))/vec2(.022,.011);
 	vec2 lip = (profile-vec2(.0,.035))/vec2(.025,.010);
 	float lips = exp(-dot(lip,lip))*front;
-	float shade = 1.-.36*smoothstep(.113,.159,point.y)-.17*exp(-dot(eye,eye));
+	float shade = 1.-.39*smoothstep(.114,.157,point.y)-.15*exp(-dot(eye,eye));
 	shade *= .53+.47*smoothstep(-.024,.037,point.y);
 	float gloss = smoothstep(.088,.115,-point.z);
 	float roughness = .68;
@@ -50,18 +54,22 @@ void fragment() {
 		vec3 tone = texture(pigment,patch_uv).rgb;
 		vec3 map = texture(relief,patch_uv).rgb;
 		vec3 contour = color / max(vec3(.01),reference.rgb);
-		vec3 layered = tone * mix(vec3(1.),contour,.70+.21*lips);
+		vec3 layered = tone * mix(vec3(1.),clamp(contour,vec3(.025),vec3(2.2)),.74+.21*lips);
 		layered *= mix(vec3(1.),undertone.rgb,.42) * .88;
 		color = mix(color,layered,.93*front);
 		vec2 slope = (map.rg-.5)*front;
-		NORMAL = normalize(NORMAL + .42*(normalize(lateral)*slope.x+normalize(vertical)*slope.y));
+		NORMAL = normalize(NORMAL + .31*(normalize(lateral)*slope.x+normalize(vertical)*slope.y));
 		roughness = mix(roughness,map.b,front);
+		float crease = 1.-UV2.y;
+		// Red light scatters furthest through folded skin.
+		color *= 1.-vec3(.69,.86,.96)*crease;
+		roughness += .15*crease;
 	}
 	color *= 1.+lips*vec3(.065,-.14,-.077);
 	color *= 1.+weathering.y*tension*front*vec3(.047,-.028,-.019);
 	ALBEDO = color*shade;
-	ROUGHNESS = clamp(roughness - .085*gloss - .08*lips,.33,.88);
-	SPECULAR = .197+.045*gloss+.055*lips;
+	ROUGHNESS = clamp(roughness - .027*gloss - .085*lips,.43,.84);
+	SPECULAR = .176+.034*gloss+.067*lips;
 	RIM = .04*front;
 	RIM_TINT = .79;
 	EMISSION = ALBEDO * reflection * vec3(.89,.955,1.);

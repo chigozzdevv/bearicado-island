@@ -53,6 +53,19 @@ class Model:
         for operation in (min, max):
             accessor[operation.__name__] = [operation(v) for v in zip(*triples)]
 
+    def animate(self, weights):
+        """UV2 stores a hinge mask and local visibility in bind space."""
+        index = len(self.doc['accessors'])
+        offset = len(self.blob)
+        packed = b''.join(struct.pack('<ff', *pair) for pair in weights)
+        self.blob.extend(packed)
+        self.doc['buffers'][0]['byteLength'] = len(self.blob)
+        self.doc['meshes'][0]['primitives'][0]['attributes']['TEXCOORD_1'] = index
+        self.doc['accessors'].append({'bufferView': len(self.doc['bufferViews']),
+                                      'count': len(weights), 'componentType': 5126, 'type': 'VEC2'})
+        self.doc['bufferViews'].append({'buffer': 0, 'target': 34962,
+                                         'byteOffset': offset, 'byteLength': len(packed)})
+
     def save(self, name):
         self.doc['nodes'][0]['name'] = name.title() + 'Rig'
         raw = json.dumps(self.doc, separators=(',', ':')).encode()
@@ -112,6 +125,67 @@ def normals(points, triangles, old):
     return result
 
 
+def ramp(low, high, value):
+    w = min(1., max(0., (value - low) / (high - low)))
+    return w*w*(3 - 2*w)
+
+
+def expression(points, uv, faces, directions):
+    # Approximate nearby skin folds with area-weighted discs. Restrict the
+    # neighbourhood to the face so a scarf can move without a baked outline.
+    pitch = .017
+    grid, weights, seams = {}, [], {}
+    for i, j, k in faces:
+        x, y, z = minus(points[j], points[i])
+        u, v, w = minus(points[k], points[i])
+        ax, ay, az = y*w-z*v, z*u-x*w, x*v-y*u
+        area = sqrt(ax*ax+ay*ay+az*az)
+        if area < 1e-10:
+            continue
+        a, b, c = (origin + (edge+other)/3 for origin, edge, other in
+                   zip(points[i], (x, y, z), (u, v, w)))
+        if c > -.02 or b > .16:
+            continue
+        sign = -1. if sum(t*n for t, n in zip((ax, ay, az), directions[i])) < 0 else 1.
+        cell = int(a//pitch), int(b//pitch), int(c//pitch)
+        grid.setdefault(cell, []).append((a, b, c, ax*sign, ay*sign, az*sign, area*.159155))
+
+    # Inner and outer lip loops are adjacent in space but separate on the
+    # MakeHuman atlas. At UV seams both sides must get the same displacement.
+    center = (points[474][1] + points[523][1])*.5
+    for p, (u, v) in zip(points, uv):
+        if .89 < u < .94 and abs(v - .510) < .032:
+            seams[p] = ramp(.910, .914, u)
+
+    for p, (nx, ny, nz) in zip(points, directions):
+        x, y, z = p
+        jaw = (1-ramp(center-.018, center+.016, y)) * ramp(.004, .076, -z)
+        mask = (1-ramp(.008,.028,abs(x))) * (1-ramp(.008,.023,abs(y-center))) * ramp(.042,.077,-z)
+        lip = seams.get(p, 1-ramp(center-.001,center+.001,y))
+        jaw += (lip-jaw)*mask
+        if z > -.035 or y > .14 or y < -.006:
+            weights.append((jaw, 1.))
+            continue
+        shade = 0.
+        ix, iy, iz = int(x//pitch), int(y//pitch), int(z//pitch)
+        for i in range(ix-1, ix+2):
+            for j in range(iy-1, iy+2):
+                for k in range(iz-1, iz+2):
+                    for a, b, c, dx, dy, dz, size in grid.get((i, j, k), ()):
+                        u, v, w = a-x, b-y, c-z
+                        front = u*nx + v*ny + w*nz
+                        if front <= 0.:
+                            continue
+                        facing = -(u*dx + v*dy + w*dz)
+                        if facing <= 0.:
+                            continue
+                        d2 = u*u + v*v + w*w
+                        if d2 < pitch*pitch:
+                            shade += .159155*front*facing*(1.-d2/(pitch*pitch))**2 / ((d2+size)*(d2+size))
+        weights.append((jaw, max(.24, exp(-1.36*shade))))
+    return weights
+
+
 def bake():
     data = [Model(key) for key in BASES]
     lookups = [dict(zip(src.read(2), zip(src.read(0), src.read(4)))) for src in data]
@@ -134,7 +208,10 @@ def bake():
             points.append(opened)
             blink.append(minus(closed, opened))
         target.write(0, points)
-        target.write(1, normals(points, target.read(3), target.read(1)))
+        triangles = target.read(3)
+        directions = normals(points, triangles, target.read(1))
+        target.write(1, directions)
+        target.animate(expression(points, target.read(2), triangles, directions))
         target.write(4, blink)
         for index in (5, 9):
             # These two fitted accessories have identical index order on all three rigs.

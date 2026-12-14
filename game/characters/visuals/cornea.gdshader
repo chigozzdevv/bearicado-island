@@ -16,17 +16,18 @@ void fragment() {
 	vec2 local = UV-center-vec2(focus.x-vergence*sign(point.x),-focus.y)*.205;
 	vec3 base = texture(sclera,center+local).rgb;
 	float r = length(local);
-	float iris = 1.-smoothstep(.105,.122,r);
-	float pupil = 1.-smoothstep(.046+.008*alertness,.056+.008*alertness,r);
-	float ring = .44+.56*(1.-smoothstep(.081,.116,r));
+	float iris = 1.-smoothstep(.103,.116,r);
+	float pupil = 1.-smoothstep(.041+.008*alertness,.051+.008*alertness,r);
+	float ring = .22+.78*(1.-smoothstep(.082,.109,r));
 	float fibers = dot(base,vec3(.30,.57,.13));
-	vec3 pigment = mix(hue.rgb*(.25+fibers*1.72)*ring,vec3(.014,.009,.007),pupil);
+	vec3 pigment = mix(hue.rgb*(.29+fibers*2.15)*ring,vec3(.014,.009,.007),pupil);
 	vec3 stained = mix(base*vec3(.86,.80,.76),pigment,iris);
-	float shade = .37+.57*(1.-smoothstep(.101,.111,point.y));
+	float shade = .35+.58*(1.-smoothstep(.100,.112,point.y));
+	shade *= 1.-.34*smoothstep(.006,.014,abs(abs(point.x)-.032));
 	ALBEDO = stained*shade;
 	float spark = 1.-smoothstep(.007,.020,length(local-vec2(-.031,-.033)));
 	float sky = pow(max(dot(normalize(NORMAL),normalize(VIEW+vec3(-.33,.46,.86))),0.),142.);
-	EMISSION = ALBEDO*.13 + vec3(.82,.9,1.)*(sky*.31+spark*.68);
-	SPECULAR = .36;
+	EMISSION = ALBEDO*.13 + vec3(.83,.91,1.)*(sky*.18+spark*.73);
+	SPECULAR = .24;
 	ROUGHNESS = .235;
 }

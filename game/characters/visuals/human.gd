@@ -114,7 +114,8 @@ const FacialMotion := preload("res://characters/visuals/expression.gd")
 var _mist: CPUParticles3D
 var _exhale := 0.0
 var _talking := 0.0
-var _jaw := -1
+var _since_breath := 2.
+var _parted := 0.
 var _kneel := 0.0
 var _offer := 0.
 var _assisted := false
@@ -218,13 +219,10 @@ func _ready() -> void:
 		if not _portrait.is_empty(): skin *= Color(_portrait[1])
 		_distance = Distance.new()
 		_distance.dress(self,coat,patch,cloth,skin,style)
-	if role in ["runner","wall","traps"] and DisplayServer.get_name() != "headless":
-		_mist = FacialMotion.breath(_head)
+	if _skin:
+		if DisplayServer.get_name() != "headless": _mist = FacialMotion.breath(_head)
 		_exhale = 0.55 + _gaze_phase * 0.24
 		_brows = _head.find_child("Brows",true,false) as Node3D
-		if get_viewport() is SubViewport and _face:
-			FacialMotion.speaking_mesh(_face)
-			_jaw = _face.find_blend_shape_by_name("Speak")
 
 func balance_on_raft(list_angle: float, pull: float, hold: Vector3) -> void:
 	_duty.anchor = hold
@@ -554,10 +552,12 @@ func _drape(delta: float) -> void:
 		fabric.set_shader_parameter("hem_pitch",_hem_pitch)
 
 func _update_breath(delta: float) -> void:
-	if _mist and not (_distance and _distance.active):
+	if _skin and not (_distance and _distance.active):
+		_since_breath += delta
 		_exhale -= delta
 		if _exhale <= 0.0:
-			_mist.restart()
+			_since_breath = 0.
+			if _mist: _mist.restart()
 			_exhale = 3.4 + 0.34*sin(_clock + _gaze_phase) - 1.28*_pace - 0.62*_talking
 
 func _make_boot_contact() -> void:
@@ -810,11 +810,10 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 		pitch += glance.y
 	yaw=lerpf(yaw,clampf(alarm.turn-_body.rotation.y,-0.96,0.96),alarm.focus)
 	pitch=lerpf(pitch,clampf(-.18-_body.rotation.x-.12*alarm.flinch,-.36,.33),alarm.focus)
-	if _jaw >= 0 and _pose not in ["listen","brief"]:
-		_face.set_blend_shape_value(_jaw, maxf(alarm.flinch*0.52,_face.get_blend_shape_value(_jaw)*exp(-delta*14.)))
+	var speaking := 0.
 	if _pose in ["listen","brief"]:
 		var syllable := maxf(0.0, sin(17.3*_clock) + 0.48*sin(23.2*_clock)) * (0.50 + 0.34*sin(4.1*_clock))
-		if _jaw >= 0: _face.set_blend_shape_value(_jaw, clampf(syllable*_talking, 0, 1))
+		speaking = clampf(syllable*_talking,0.,1.)
 		yaw += (0.16 + 0.09*sin(_clock*1.5)) * (1.0 if rotation.y < 0 else -1.0)
 		pitch += _talking * (0.074*sin(_clock*3.7)+0.025*syllable) + 0.052*sin(_clock*1.37)
 		if _brows: _brows.position.y = _talking*(0.0015+0.0015*sin(_clock*4.6))
@@ -827,7 +826,13 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 		_strain = lerpf(_strain,effort,1.0-exp(-9.0*delta))
 		_skin.set_shader_parameter("tension",_strain)
 		_skin.set_shader_parameter("notice",_notice*(1.-_strain))
-		_skin.set_shader_parameter("air", maxf(_duty.warn, _strain * (0.54+0.43*sin(_clock*_tempo*1.91+_gaze_phase))))
+		var release := 1.-smoothstep(.07,.68,minf(_since_breath,_exhale*3.))
+		var breath := .16*release + _strain*(.12+.32*release)
+		var surprise := maxf(alarm.flinch,_duty.warn)
+		var open := maxf(maxf(.85*surprise,speaking),breath)
+		_parted = lerpf(_parted,open,1.-exp(-delta*(21. if open>_parted else 11.)))
+		_skin.set_shader_parameter("air",_parted)
+		_skin.set_shader_parameter("alarm",surprise)
 		if _brows and _pose not in ["listen","brief"]:
 			var greeting := sin(_notice*PI)*.0022 + _notice*.00071
 			_brows.position.y = greeting*(1.-_strain)+.0036*alarm.flinch-.0024*_strain+.00055*sin(2.7*_clock+_gaze_phase)
