@@ -105,9 +105,10 @@ func _follow_mark() -> void:
 	_coat.set_shader_parameter("mark",Vector4(spot.x,spot.y,spot.z,_spread))
 
 
-func enter_water(depth: float) -> void:
+func enter_water(depth: float, raised := false) -> void:
 	wading = depth
-	position.y = -.499*depth*stride_scale
+	water_offset = 0. if raised else .499*depth
+	position.y = -water_offset*stride_scale
 	if depth>.07 and depth>_soaked+.034:
 		_soaked = depth
 		_coat.set_shader_parameter("soaked",.16+.543*depth)

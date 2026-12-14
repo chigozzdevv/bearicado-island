@@ -83,9 +83,31 @@ static func _smokehouse(w, site, batch) -> void:
 	w._crate(site,SMOKER+Vector3.RIGHT*0.42,0.93)
 	w._crate(site,SMOKER+Vector3(0.38,0,-0.85),0.69)
 
+# A boot climbs the stone edge and lands on the inset bed. The
+# bevels keep a grounded capsule from snagging on either vertical face.
+static func _pan_bed() -> ConcavePolygonShape3D:
+	var triangles := PackedVector3Array()
+	var last := PackedVector3Array()
+	for band: Vector2 in [Vector2(.44,-.035),Vector2(.03,.284),Vector2(-.14,.284),Vector2(-.48,.084)]:
+		var x := 1.22+band.x
+		var z := 2.425+band.x
+		var y := band.y
+		var rim := PackedVector3Array([Vector3(-x,y,-z),Vector3(x,y,-z),Vector3(x,y,z),Vector3(-x,y,z)])
+		if not last.is_empty():
+			for i in 4:
+				var j := (i+1)%4
+				triangles.append_array([last[i],last[j],rim[j],last[i],rim[j],rim[i]])
+		last=rim
+	triangles.append_array([last[0],last[1],last[2],last[0],last[2],last[3]])
+	var surface := ConcavePolygonShape3D.new()
+	surface.set_faces(triangles)
+	return surface
+
+
 static func _salt_works(w,site,batch) -> void:
 	preload("res://world/scenery/brine.gd").install(w,site,PANS,KILN)
 	preload("res://world/scenery/spillway.gd").install(w,site)
+	var surface := _pan_bed()
 	for pan: Vector3 in PANS:
 		# Raised masonry edges and an inset crust keep working brine distinct
 		# from the flat snow, even in a whiteout.
@@ -96,7 +118,15 @@ static func _salt_works(w,site,batch) -> void:
 			batch.box(Transform3D.IDENTITY,sill,Vector3(2.22,0.31,0.15),"stone")
 			for j in 6:
 				batch.box(Transform3D.IDENTITY,kerb+Vector3(0,0.169,-2.02+j*0.81),Vector3(0.213,0.055,0.781),"snow")
-		w._solid(site,pan+Vector3.UP*0.14,Vector3(2.44,0.275,4.85))
+		var bed := StaticBody3D.new()
+		bed.collision_layer = preload("res://world/footing.gd").STEP
+		bed.collision_mask = 0
+		bed.set_meta("footing","ice")
+		bed.position = pan
+		var collider := CollisionShape3D.new()
+		collider.shape = surface
+		bed.add_child(collider)
+		site.add_child(bed)
 		batch.box(Transform3D.IDENTITY,pan+Vector3.UP*0.045,Vector3(2.18,0.078,4.67),"rime")
 	# Slatted evaporator and wide chimney framed by a pair of tapered stacks.
 	for i in 2:

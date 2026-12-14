@@ -19,6 +19,10 @@ var _bursts := PackedVector3Array()
 var _directions := PackedVector3Array()
 var shards: Array[Vector4] = []
 var opened := 0.
+var pools: Array[MeshInstance3D] = []
+var _levels := PackedFloat32Array()
+var _clock := 0.
+var _last_wake := -10.
 var _age := 0.
 var _mouth := -1.
 var _slot := 0
@@ -41,6 +45,7 @@ func build(site) -> void:
 	spray = _instances(Batch.mount(self,mat,"TideSpray",Spill.drop),CAP*BEADS)
 	_bursts.resize(CAP)
 	_directions.resize(CAP*BEADS)
+	_levels.resize(CAP)
 	_rings.resize(CAP)
 	_rings.fill(Vector4(0,-10,0,0))
 	var rng := RandomNumberGenerator.new()
@@ -103,6 +108,8 @@ func release() -> void:
 
 func advance(delta: float, channel: ShaderMaterial, position_on_arc: float, seconds: float) -> void:
 	hand.rotation.z = smoothstep(.0,1.,position_on_arc)*1.383
+	_clock += delta
+	if _clock-_last_wake<.91 or wakes.multimesh.visible_instance_count>0: _ripples()
 	if not channel: return
 	if _channel != channel:
 		_channel = channel
@@ -114,7 +121,6 @@ func advance(delta: float, channel: ShaderMaterial, position_on_arc: float, seco
 		foam.emitting = opened<.86
 		mist.emitting = opened<1.
 		_debris(seconds)
-		_ripples()
 	if opened!=_mouth:
 		_mouth = opened
 		_channel.set_shader_parameter("brine_front",opened)
@@ -122,7 +128,9 @@ func advance(delta: float, channel: ShaderMaterial, position_on_arc: float, seco
 
 func _exit_tree() -> void:
 	if _channel: _channel.set_shader_parameter("brine_front",-1.)
-	if is_instance_valid(_player): _player.wading = 0.
+	if is_instance_valid(_player):
+		_player.wading = 0.
+		_player.water_offset = 0.
 
 
 func depth(at: Vector3) -> float:
@@ -133,20 +141,43 @@ func depth(at: Vector3) -> float:
 	return (1.-smoothstep(1.31,3.31,shore))*smoothstep(at.x-.71,at.x+.64,line)*zone
 
 
+# In the basins the water really rises over the bed. The river
+# instead displaces swimmers below its ice collision surface.
+func pan_level(at: Vector3) -> float:
+	if at.z<21.54 or at.z>26.06 or at.x<.73 or at.x>8.87: return 0.
+	for basin in pools:
+		if absf(at.x-basin.position.x)<1.063:
+			return basin.position.y+.045
+	return 0.
+
+
+func soak(at: Vector3,surface: float) -> float:
+	return clampf((surface-at.y-.016)*1.68,0.,.26)
+
+
 func wade(player: Node3D) -> void:
 	_player = player
-	player.wading = depth(player.global_position)
-	if player.wading>.04: stroke(player,1.,player._speed)
+	var at := player.global_position
+	var surface := pan_level(at)
+	player.wading = depth(at) if surface==0. else soak(at,surface)
+	player.water_offset = .411*player.wading if surface==0. else 0.
+	if player.wading>.04: stroke(player,1.,player._speed,surface)
 
 
-func stroke(body: Node3D, mass: float, pace: float) -> void:
+func stroke(body: Node3D, mass: float, pace: float, surface := 0.) -> void:
 	var key := body.get_instance_id()
-	if _strokes.get(key,-1.)>_age: return
-	_strokes[key] = _age + clampf(.69/(.45+pace),.178,.82)
+	if _strokes.get(key,-1.)>_clock: return
+	if surface>0.:
+		if pace<.18: return
+		mass *= .52
+		pace *= .73
+	_last_wake = _clock
+	_levels[_slot] = surface
+	_strokes[key] = _clock + clampf(.69/(.45+pace),.178,.82)
 	var where := body.global_position - body.global_basis.z*(mass*.264)
-	_rings[_slot] = Vector4(where.x,_age,where.z, mass*clampf(pace*.37,.45,1.3))
+	_rings[_slot] = Vector4(where.x,_clock,where.z, mass*clampf(pace*.37,.45,1.3))
 	var side := 1. if _slot%2 else -1.
-	_bursts[_slot] = Vector3(where.x,.066,where.z)+body.global_basis.x*(side*mass*.273)
+	_bursts[_slot] = Vector3(where.x,maxf(surface,.066),where.z)+body.global_basis.x*(side*mass*.273)
 	if pace>.67:
 		for i in BEADS:
 			var speed := (.52+.44*sin(1.97*i+where.x))*clampf(.62*pace,.68,1.66)
@@ -161,11 +192,14 @@ func _ripples() -> void:
 	var count_spray := 0
 	for k in CAP:
 		var r := _rings[k]
-		var time := _age-r.y
+		var time := _clock-r.y
 		var age := time/.898
 		if age>1.: continue
 		var size := (.37+age*1.14)*r.w
 		var center := Vector3(r.x+.19*age,.089-age*age*.034,r.z+.101*age)
+		if _levels[k]>0.:
+			center.y=_levels[k]+.012-age*age*.013
+			size *= .53
 		var rim := Basis(Vector3.UP,r.y*25.).scaled_local(Vector3(size,.17,size*.83))
 		wakes.multimesh.set_instance_transform(count,Transform3D(rim,center))
 		count+=1

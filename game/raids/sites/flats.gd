@@ -31,6 +31,7 @@ func supply(spec: Dictionary) -> void:
 func build() -> void:
 	add_child(tide)
 	tide.build(self)
+	tide.pools = _water
 	for i in 2:
 		var pan: Vector3 = Works.PANS[i]
 		var control: Vector3 = Works.VALVES[i]
@@ -87,9 +88,13 @@ func approaches(lanes: Array) -> Array:
 	return CROSS if stage>=5 else lanes
 
 func wade(bear) -> void:
-	var depth := tide.depth(bear.global_position)
-	bear.pelt.enter_water(depth)
-	if depth>.04: tide.stroke(bear,bear.size,bear.pelt._speed)
+	var here: Vector3 = bear.global_position
+	if here.x>-1.6 and here.x<11.2 and absf(here.z-23.8)<4.58:
+		bear.pelt.terrain.active=.4
+	var surface := tide.pan_level(bear.global_position)
+	var depth := tide.depth(bear.global_position) if surface<=0. else tide.soak(bear.global_position,surface)
+	bear.pelt.enter_water(depth,surface>0.)
+	if depth>.04: tide.stroke(bear,bear.size,bear.pelt._speed,surface)
 
 func tick(delta:float,state,at:Vector3,using:bool) -> void:
 	tide.advance(delta,world._channel,1. if stage>4 else (work if stage==4 else 0.),melt_time)

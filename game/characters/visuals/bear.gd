@@ -29,6 +29,8 @@ var stride_scale := 1.0
 var head_lead := 0.0
 var _look_ahead := 0.0
 var _speed := 0.0
+var terrain := preload("res://characters/visuals/paws.gd").new()
+var water_offset := 0.
 var wading := 0.
 var _pace := 0.0
 var weight_shift := 1.0
@@ -265,10 +267,15 @@ func _animate(delta: float) -> void:
 	dip += .14*_plant + .045*absf(limp) + .085*recoil*(1.0-_high_hit)
 	var bound := -cos(TAU*_phase-0.63)*sprint
 	var bounce := .045*bound + .021*sin(2.0*TAU*_phase)*_pace - .044*weight_shift*load
+	var planting := terrain.active>0. and _pose!="defeat" and water_offset<=0.001
+	if planting:
+		terrain.support(self,stride_scale,delta)
+	elif terrain.tracking():
+		terrain.reset()
 	var rest := _skeleton.get_bone_rest(_pelvis).origin
 	_skeleton.set_bone_pose_position(_pelvis,rest + Vector3(.044*swing*_pace+hand*(.095*_coil-.052*_brace)+.11*_recoil+.065*limp,
-		.009*breathing-dip+bounce,.145*_coil-.16*_swipe-.061*_brace+.095*recoil+.18*_plant))
-	_rotate(_pelvis,.017*swing*_pace, .033*swing*_pace, .049*swing*_pace-.09*hand*_coil)
+		terrain.rise+.009*breathing-dip+bounce,.145*_coil-.16*_swipe-.061*_brace+.095*recoil+.18*_plant))
+	_rotate(_pelvis,terrain.tilt+.017*swing*_pace, .033*swing*_pace, .049*swing*_pace-.09*hand*_coil)
 	_rotate(_spine,.058*bound-.085*_coil-.055*_collapse+.125*(_hind_load-_chest_lag), -.05*swing*_pace+.49*twist)
 	_rotate(_chest,.066*bound+.12*_coil-.11*_swipe-.052*load-.06*_landing-.098*_chest_lag+.08*recoil-.1*_plant-.191*_feeding,
 		.77*twist+.12*_bank-.199*smoothstep(.76,1.,_collapse)*fall_side,.86*twist+.12*_bank+.065*swing*_pace*weight_shift-.2*_recoil-.1*limp)
@@ -287,7 +294,7 @@ func _animate(delta: float) -> void:
 	# Turning sweeps the shoulders and haunches in opposite directions.
 	var falling := _pose=="defeat"
 	var floor_axis := basis.transposed().y.normalized() if falling else Vector3.UP
-	var ground_y := position.y/maxf(scale.y,.001)+.499*wading if falling else 0.
+	var ground_y := position.y/maxf(scale.y,.001)+water_offset if falling else 0.
 	var arc_rate := clampf(_bank*global_basis.z.length() / (.15*maxf(1.0,_speed)), -.78, .78)
 	for i in _legs.size():
 		var fore := i < 2
@@ -344,9 +351,13 @@ func _animate(delta: float) -> void:
 				target += floor_axis*(level-ground_y-target.dot(floor_axis))*smoothstep(.0,.37,_collapse)
 			else:
 				target.x += .474*fall_side*smoothstep(.68,1.,_collapse)
+		var grade := 0.
+		if planting:
+			grade = terrain.offset(target,i)
+			target.y+=grade
 		_place_leg(_legs[i],target,paw_roll,-1.0 if fore else 1.0,chest if fore else hips)
 		_contact.set_shader_parameter(PAW_UNIFORMS[i],Vector2(target.x,target.z-.10))
-		pressure[i] = 1.0-smoothstep(.02,.25,target.y-float(_legs[i].anchor.y))
+		pressure[i] = 1.0-smoothstep(.02,.25,target.y-grade-float(_legs[i].anchor.y))
 	_foot_load = pressure
 	_contact.set_shader_parameter("footfall",pressure)
 	_contact.set_shader_parameter("collapse", _collapse)

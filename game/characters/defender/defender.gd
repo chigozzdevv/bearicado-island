@@ -36,6 +36,7 @@ var _pitch_goal := 0.0
 var _sensitivity := 1.0
 var _eye_height := 0.0
 var _speed := 0.0
+var water_offset := 0.
 var wading := 0.0
 var gait := preload("res://characters/defender/gait.gd").new()
 var reach := preload("res://characters/defender/reach.gd").new()
@@ -52,7 +53,7 @@ var _swing_index := 0
 func _ready() -> void:
 	add_to_group("island_defenders")
 	collision_layer = 2
-	collision_mask = 1 | 4 | 8
+	collision_mask = 1 | 4 | 8 | _coast.STEP
 	floor_snap_length = 0.30
 	floor_stop_on_slope = true
 	floor_constant_speed = true
@@ -294,7 +295,7 @@ func set_view(yaw_radians: float, pitch_radians: float = 0.0, snap: bool = true)
 
 func _apply_view() -> void:
 	_head.position = Basis(Vector3.UP,_yaw)*gait.offset + reach.lean
-	_head.position.y += EYE_HEIGHT - .411*wading + clampf(_eye_height - global_position.y, -0.15, 0.15)
+	_head.position.y += EYE_HEIGHT - water_offset + clampf(_eye_height - global_position.y, -0.15, 0.15)
 	_head.rotation.y = _yaw
 	var envelope := _impact_left/.16
 	_camera.rotation.x = _pitch - sin(envelope*PI)*_impact_strength*envelope

@@ -53,7 +53,7 @@ const Contact := preload("res://raids/night/contact.gd")
 
 func _ready() -> void:
 	motion_mode=MOTION_MODE_FLOATING
-	_probe.collision_mask = 1
+	_probe.collision_mask = 1 | _coast.STEP
 	_body.shape=_shape
 	_body.rotation.x=PI*.5
 	add_child(_body)
@@ -162,6 +162,8 @@ func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3
 	break_until = 0.0
 	ice_run = false
 	pelt.wading = 0.
+	pelt.water_offset = 0.
+	pelt.terrain.reset()
 	charge_rest = 0.0
 	flank_until = 0.0
 	warning_time = 0.0
@@ -248,15 +250,22 @@ func can_plant(at: Vector3) -> bool:
 func _follow_ground(delta: float, movement: Vector3) -> void:
 	# Sample the next foothold at the usual cadence, then climb or descend
 	# over several ticks. The body must settle on the actual ramp after a fall.
+	var low_step := false
+	pelt.terrain.active=maxf(pelt.terrain.active-delta,0.)
 	_floor_tick -= delta
-	if _floor_tick <= 0.0:
+	if _floor_tick <= 0.0 or pelt.terrain.active>0.:
 		_floor_tick = .12
 		var at := global_position
-		var floor_hit := _ground(at + (movement * .08).limit_length(.34))
+		var sample := at if pelt.terrain.active>0. else at+(movement*.08).limit_length(.34)
+		var floor_hit := _ground(sample)
 		if not floor_hit.is_empty() and floor_hit.normal.y > .71 and float(floor_hit.position.y) - at.y < .28:
 			_floor_y = floor_hit.position.y + .018
+			low_step=bool(floor_hit.collider.collision_layer & _coast.STEP)
+			if low_step or floor_hit.normal.y<.995:
+				pelt.terrain.active=.46
 	if is_finite(_floor_y) and absf(global_position.y - _floor_y) > .0001:
-		global_position.y = move_toward(global_position.y, _floor_y, 1.65*delta)
+		var climb := maxf(1.65,movement.length()*.82) if low_step else 1.65
+		global_position.y = move_toward(global_position.y, _floor_y, climb*delta)
 
 func stop() -> void:
 	_momentum = Vector3.ZERO
@@ -362,7 +371,7 @@ func settle(delta: float) -> void:
 		# shoulder lands so both ends of the flank rest on the ground.
 		var height := lerpf(.90 - .10*fold, .62, roll) + .037*rebound
 		pelt.rotation = Vector3(.17*roll,0.,-_fall_side*tilt)
-		pelt.position = Vector3((.42*roll-.9*sin(tilt))*_fall_side, height-.9*cos(tilt)-.499*pelt.wading, .09*fold) * size
+		pelt.position = Vector3((.42*roll-.9*sin(tilt))*_fall_side, height-.9*cos(tilt)-pelt.water_offset, .09*fold) * size
 		if before < .40 and _fall_age >= .40:
 			_dust.position = Vector3(.48 * _fall_side, .09, -.21) * size
 			landed.emit(_dust.global_position, size)

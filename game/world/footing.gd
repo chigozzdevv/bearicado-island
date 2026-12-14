@@ -1,13 +1,16 @@
 extends RefCounted
 ## Outside the inner shelf, test the actual support ahead. Piers, the
 ## moving gangway and the deck extend past the island in different places.
+# Low steps are solid for the keeper. The pack samples their height
+# beneath its paws without treating the whole footprint as a wall.
+const STEP := 32
 const CENTER := Vector3(3.2,0,3.6)
 const INNER := 24.0*24.0
 const EDGE := -.205
 var _probe := PhysicsRayQueryParameters3D.new()
 
 func _init() -> void:
-	_probe.collision_mask = 1 | 16
+	_probe.collision_mask = 1 | 16 | STEP
 
 
 func supported(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
