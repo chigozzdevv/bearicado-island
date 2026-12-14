@@ -54,10 +54,11 @@ func run() -> void:
 		actor.identity = id
 		actor.role = Cast[id][0]
 		root.add_child(actor)
-		actor.visible = false
 		actor.set_process(false)
 		var worst := Vector2i.ZERO
 		var samples := [0, 0]
+		var support := [false, false]
+		var swing := [false, false]
 		for speed: float in [3.5, 3.87, 6.65]:
 			actor.set_motion(speed)
 			actor.set_pose("flee" if speed == 3.87 else "walk")
@@ -67,6 +68,8 @@ func run() -> void:
 				if tick < 0 or tick % 2: continue
 				for side in 2:
 					var phase := fposmod(actor._cycle + side * .5, 1.0)
+					support[side] = support[side] or actor._stride_ankles[side].y < .065
+					swing[side] = swing[side] or actor._stride_ankles[side].y > .15
 					# After push-off the returning calf can obscure the thigh.
 					if phase < .16 or phase > .51 or -actor._knees[side].rotation.x > 1.5: continue
 					var leg := actor._legs[side].get_node("Mesh") as MeshInstance3D
@@ -81,7 +84,7 @@ func run() -> void:
 					worst.x = maxi(worst.x, ridge(image, WIDTH / 2))
 					worst.y = maxi(worst.y, ridge(image, 3 * WIDTH / 2))
 					samples[side] += 1
-		var ok: bool = samples.min() > 0 and worst.x <= 4 and worst.y <= 4
+		var ok: bool = support.all(func(v): return v) and swing.all(func(v): return v) and samples.min() > 0 and worst.x <= 4 and worst.y <= 4
 		failed = failed or not ok
 		print("PASS " if ok else "FAIL ", id, " rear and outer seam (mm) ", worst, " samples ", samples)
 		actor.free()
