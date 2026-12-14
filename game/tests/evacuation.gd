@@ -113,6 +113,11 @@ func run() -> void:
 	field.tick(.04,night.round,Gang.POST,false)
 	check(field.objective.is_equal_approx(Gang.POST) and not field.verb.is_empty(),"A clear ramp gives the rope back to the keeper")
 	var offset: Vector3 = gang.boat.to_local(team.cot.global_position)
+	var deck_gap := .0
+	for person in team.pair:
+		var shoe: Vector3 = person._boots[0].to_global(Vector3(0,-.05,-.049))
+		deck_gap = maxf(deck_gap,absf(gang.boat.to_local(shoe).y-1.869))
+	check(deck_gap<.032,"The porters set down on the planks within %.3fm of deck height" % deck_gap)
 	var swayed := 0.
 	field.tick(2.,night.round,field.objective,true)
 	for i in 585:

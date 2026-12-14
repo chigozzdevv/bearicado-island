@@ -110,7 +110,9 @@ func sail(site,dt: float) -> bool:
 		loop.position += Vector3(-1.87,.661-8.73*_elapsed,.12)*dt
 		loop.rotation.z += 2.67*dt
 		loop.visible = _elapsed<.924
-	if _elapsed<1.: return false
+	if _elapsed<1.:
+		if _deck and boat: _deck.global_transform = boat.global_transform
+		return false
 	if not _horn:
 		_horn = true
 		if _deck: _deck.queue_free()

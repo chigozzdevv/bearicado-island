@@ -97,7 +97,13 @@ func _height(x: float, deck: float) -> float:
 	var step := .093*smoothstep(-21.26,-20.71,x)
 	var y := .093-step
 	if x<Gang.HINGE.x:
-		y = lerpf(.118,deck,clampf((Gang.HINGE.x-x)/Gang.SPAN,0.,1.))
+		var end := Gang.HINGE.x-Gang.SPAN
+		if x>end:
+			y = lerpf(.118,deck,(Gang.HINGE.x-x)/Gang.SPAN)
+		else:
+			var normal := _boat.global_basis.y
+			var edge := _boat.to_global(Vector3(0,1.868,0))
+			y = edge.y-(normal.x*(x-edge.x)+normal.z*(TRACK+_offset-edge.z))/normal.y
 	return y
 
 
@@ -115,6 +121,7 @@ func _pose(deck: float, amount: float) -> void:
 		var who = pair[i]
 		var grip: Vector3 = cot.transform*Vector3((-1. if i==0 else 1.)*Litter.GRIP,0,0)
 		who.position = Vector3(grip.x,a if i==0 else b,grip.z)
+		who.follow_ground(grip.x> -22.1 and grip.x< -19.98)
 		who.set_motion(_speed)
 		who.set_pose("walk" if _speed>.06 else "idle")
 	_breathe()

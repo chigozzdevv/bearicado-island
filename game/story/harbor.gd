@@ -368,7 +368,7 @@ func _build_kestrel(s: Sculpt) -> void:
 	_deckhand = Deckhand.new()
 	_deckhand.name = "Deckhand"
 	_deckhand.role = "runner"
-	_deckhand.position = Vector3(0.46, 0.76, 1.72)
+	_deckhand.position = Vector3(0.46, 0.735, 1.72)
 	_ship.add_child(_deckhand)
 	var bight := Sculpt.joint(_deckhand.left_mitten(), Vector3(0, -0.39, -0.005), "HeavingLine")
 	bight.rotation.z = 1.26
