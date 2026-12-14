@@ -48,6 +48,8 @@ var _blocked:=0.
 var _detour:=Vector3.ZERO
 var _detour_time:=0.
 
+const Contact := preload("res://raids/night/contact.gd")
+
 func _ready() -> void:
 	motion_mode=MOTION_MODE_FLOATING
 	collision_mask=1|2|4|8
@@ -72,9 +74,7 @@ func _ready() -> void:
 	_dust.scale_amount_max=1.15
 	var flake:=BoxMesh.new()
 	flake.size=Vector3(.061,.026,.047)
-	var powder:=StandardMaterial3D.new()
-	powder.albedo_color=Color("#d8e1e6")
-	flake.material=powder
+	flake.material = Contact.particle(Color("#d8e1e6"))
 	_dust.mesh=flake
 	_blood.emitting = false
 	_blood.one_shot = true
@@ -87,15 +87,12 @@ func _ready() -> void:
 	_blood.initial_velocity_min = 1.1
 	_blood.initial_velocity_max = 2.7
 	_blood.scale_amount_min = 0.42
-	var blood := StandardMaterial3D.new()
-	blood.albedo_color = Color("#531f24")
-	blood.roughness = 0.91
 	var drop := SphereMesh.new()
 	drop.radial_segments = 5
 	drop.rings = 2
 	drop.radius = 0.019
 	drop.height = 0.045
-	drop.material = blood
+	drop.material = Contact.particle(Color("#531f24"))
 	_blood.mesh = drop
 	add_child(_blood)
 	var patch := PlaneMesh.new()
