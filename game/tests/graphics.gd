@@ -34,7 +34,12 @@ func _breakable_scenery() -> void:
 	winter.impact_gate(0.25)
 	check(not gate.visible and plank.visible and plank.transform != winter._gate_rest[0], "Separate boards bend on impact")
 	winter.impact_gate(1.0)
-	check(plank.position.y < 0.2, "Broken gate falls")
+	for i in 10:
+		var timber := winter._gate_pieces[i]
+		var height := timber.position.y
+		var limit := 0.25 if i >= 2 and i <= 7 else 0.4
+		check(height >= 0.07 and height < limit and absf(timber.basis.y.y) < 0.22 and timber.position.z < -0.5,
+			"Gate plank %d settles on the village side with a low passage through the middle" % i)
 	winter.reset_gate()
 	check(gate.visible and not plank.visible and plank.transform == winter._gate_rest[0], "Rebuilt gate restores the original boards")
 	var posts := preload("res://raids/night/posts.gd").new()

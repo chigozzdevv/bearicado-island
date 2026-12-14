@@ -1,6 +1,7 @@
 extends Node3D
 ## The two night obstacles sit in the openings of the existing winter palisade.
 
+const Breach := preload("res://raids/night/breach.gd")
 const Geometry := preload("res://world/geometry.gd")
 const Sculpt := preload("res://characters/visuals/mesh.gd")
 const GATE := Vector3(0, 0, 10.05)
@@ -22,7 +23,8 @@ var wicket: Node3D
 var _intact: MeshInstance3D
 var _slats: Array[Node3D] = []
 var _rest: Array[Transform3D] = []
-var _crossrails: Node3D
+var _crossrails: Array[Node3D] = []
+var _rail_rest: Array[Transform3D] = []
 var _cracks := {}
 var _bar := {}
 var _markers_enabled := true
@@ -108,23 +110,8 @@ func can_restore(post: String) -> bool:
 
 func _stop_fall(post: String) -> void:
 	if _falls.has(post):
-		_falls[post].kill()
+		_falls[post].stop()
 		_falls.erase(post)
-
-func _fall(parts: Array[Node3D], starts: Array[Transform3D], post: String) -> void:
-	var tumble := create_tween().set_parallel(true)
-	_falls[post] = tumble
-	for index in parts.size():
-		var piece := parts[index]
-		var landed := piece.transform
-		piece.transform = starts[index]
-		tumble.tween_method(_tumble_piece.bind(piece, starts[index], landed, index), 0.0, 1.0, 0.48 + (index % 4) * 0.054)
-
-func _tumble_piece(weight: float, piece: Node3D, start: Transform3D, rest: Transform3D, index: int) -> void:
-	var drop := weight * weight
-	piece.transform = start.interpolate_with(rest, drop)
-	piece.position.y += sin(PI * weight) * (0.12 + (index % 3) * 0.11)
-	piece.rotation.y += sin(PI * weight) * (0.35 - (index % 4) * 0.18)
 
 func sync(health: Dictionary) -> void:
 	if not _active:
@@ -135,16 +122,10 @@ func sync(health: Dictionary) -> void:
 		if hp == old:
 			continue
 		_stop_fall(post)
-		var pieces: Array[Node3D] = []
+		var pieces: Array[Node3D] = _gate_parts if post=="gate" else _slats + _crossrails
 		var starts: Array[Transform3D] = []
 		if hp == 0 and old > 0:
-			if post == "gate":
-				pieces.assign(_gate_parts)
-			else:
-				pieces.assign(_slats)
-				pieces.append(_crossrails)
-			for piece in pieces:
-				starts.append(piece.transform)
+			for piece in pieces: starts.append(piece.transform)
 		_hp[post] = hp
 		if post == "gate":
 			_winter.call("impact_gate", 1.0 - float(hp) / maximum[post])
@@ -155,8 +136,12 @@ func sync(health: Dictionary) -> void:
 			if old > hp:
 				_dust.restart()
 				_dust.emitting = true
-		if not starts.is_empty():
-			_fall(pieces,starts,post)
+		if hp == 0:
+			_falls[post] = Breach.new()
+			_falls[post].break_open(self,post,pieces,starts)
+		elif old > hp:
+			_falls[post] = Breach.new()
+			_falls[post].jolt(self,pieces,float(old-hp)/maximum[post])
 		for index in _cracks[post].size():
 			var crack: Node3D = _cracks[post][index]
 			crack.visible = float(hp) / maximum[post] < 0.79 - index * 0.12 and (post == "river" or hp > 0)
@@ -209,7 +194,7 @@ func _intact_wicket(grain: ShaderMaterial, cached: bool) -> void:
 	if not library.has("bridge/wicket"):
 		var craft := SurfaceTool.new()
 		craft.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for piece: Node3D in _slats + [_crossrails]:
+		for piece: Node3D in _slats + _crossrails:
 			craft.append_from(piece.get_node("Mesh").mesh,0,piece.transform)
 		library["bridge/wicket"] = craft.commit()
 	_intact = MeshInstance3D.new()
@@ -253,11 +238,18 @@ func _make_river() -> void:
 			_cracks.river.append(_split(craft,board,Vector3(0,0.91,0),0.087))
 		_slats.append(board)
 		_rest.append(board.transform)
-	_crossrails = Sculpt.joint(wicket,Vector3.ZERO,"PinnedRails")
-	for y: float in [0.38, 0.90]:
-		craft.box(_crossrails,Vector3(0,y,-0.117),Vector3(2.98,0.115,0.105),OAK.darkened(0.19))
-	var diagonal := Vector3(1.36,0.87,0.096) - Vector3(-1.36,0.39,0.096)
-	craft.box(_crossrails,Vector3(0,0.68,0.096),Vector3(diagonal.length(),0.14,0.075),OAK,Vector3(0,0,atan2(diagonal.y,diagonal.x)))
+	for i in 2:
+		var centre := Vector3(0,.38+.52*i,-.133)
+		var bar := Sculpt.joint(wicket,centre,"Pin"+str(i))
+		craft.box(bar,Vector3.ZERO,Vector3(2.867,.115,.105),OAK.darkened(.19))
+		_crossrails.append(bar)
+	var brace := Sculpt.joint(wicket,Vector3(0,.68,.122),"Brace")
+	var diagonal := Vector2(2.72,.48)
+	brace.rotation.z = diagonal.angle()
+	craft.box(brace,Vector3.ZERO,Vector3(diagonal.length(),.14,.075),OAK)
+	_crossrails.append(brace)
+	for beam in _crossrails:
+		_rail_rest.append(beam.transform)
 	craft.bake(_river)
 	var grain := ShaderMaterial.new()
 	grain.shader = preload("res://story/crossing/surface.gdshader")
@@ -313,22 +305,22 @@ func _river_damage(hp: int) -> void:
 	var strain := 1.0 - float(hp) / float(maximum.river)
 	if _intact:
 		_intact.visible = strain == 0.
-		_crossrails.visible = not _intact.visible
+		for beam in _crossrails: beam.visible = not _intact.visible
 	for index in _slats.size():
 		var board := _slats[index]
 		if _intact: board.visible = not _intact.visible
+		if hp == 0: continue
 		board.transform = _rest[index]
-		var sign_x := -1.0 if index < 4 else 1.0
-		if hp == 0:
-			board.position.x = sign_x * (0.6 + (index % 4) * 0.23)
-			board.position.z = 0.33 + 0.12 * (index % 3)
-			board.rotation = Vector3(1.44 + sin(index) * 0.12, sign_x * 0.36, sign_x * 0.25)
-		else:
-			board.rotation.x = strain * (0.13 + sin(index * 3.4) * 0.14)
-			board.rotation.z = strain * sin(index * 1.6) * 0.07
-			if hp < 40 and index in [2,6]:
-				board.rotation.x += 0.29
-	_crossrails.rotation = Vector3(1.55,0.09,0) if hp == 0 else Vector3(strain * 0.08,0,strain * 0.035)
+		board.rotation.x = -strain * (.134 + sin(index * 3.4) * .069)
+		board.rotation.z = strain*sin(index*1.6)*.07
+		if strain>.6 and index in [2,6]:
+			board.rotation.x -= .26*smoothstep(.6,.81,strain)
+	if hp == 0: return
+	for i in _crossrails.size():
+		var beam := _crossrails[i]
+		beam.transform = _rail_rest[i]
+		beam.rotation.x -= strain*.09
+		beam.position.z -= beam.position.y*.134*strain
 
 func _make_bar(post: String, at: Vector3) -> void:
 	var bar := Marker3D.new()

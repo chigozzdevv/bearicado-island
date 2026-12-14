@@ -511,14 +511,14 @@ func _build_palisade() -> void:
 			"pale" if index % 3 == 1 else "log")
 		_register_gate_piece(plank)
 	for side in [-1.0, 1.0]:
-		var brace := _box(_gate, Vector3(side * 0.91, 0.68, -0.112), Vector3(2.1, 0.14, 0.174), "dark")
+		var brace := _box(_gate, Vector3(side * 0.91, 0.68, -0.16), Vector3(1.936, 0.14, 0.174), "dark")
 		brace.rotation.z = side * 0.37
 		_register_gate_piece(brace)
 	for level in [0.57, 2.09]:
-		var rail := _box(_gate, Vector3(0, level, -0.141), Vector3(3.76, 0.107, 0.13), "iron")
+		var rail := _box(_gate, Vector3(0, level, -0.333), Vector3(3.60, 0.107, 0.13), "iron")
 		_register_gate_piece(rail)
 		for x in [-1.61, -0.35, 0.35, 1.61]:
-			var rivet := _sphere(_gate, Vector3(x, level, -0.22), Vector3(0.052, 0.052, 0.035), "cut")
+			var rivet := _sphere(_gate, Vector3(x, level, -0.412), Vector3(0.052, 0.052, 0.035), "cut")
 			_register_gate_piece(rivet)
 
 
@@ -537,19 +537,15 @@ func impact_gate(ratio: float) -> void:
 		_gate_dust.restart()
 		_gate_dust.emitting = true
 	_last_gate_damage = damage
+	if damage>=.999:
+		preload("res://raids/night/breach.gd").rest("gate",_gate_pieces)
+		return
 	for index in _gate_pieces.size():
-		var piece := _gate_pieces[index]
-		var resting := _gate_rest[index]
-		var skew := sin(float(index) * 13.1)
-		if damage >= 0.999:
-			piece.position = resting.origin + Vector3(skew * 0.82, -resting.origin.y + 0.12, -0.64 - absf(skew))
-			piece.rotation.x = PI * 0.46 + skew * 0.10
-			piece.rotation.z = skew * 0.32
-		else:
-			piece.transform = resting
-			piece.position.z -= damage * (0.18 + absf(skew) * 0.31)
-			piece.rotation.x = damage * skew * 0.23
-			piece.rotation.z += damage * skew * 0.10
+		var bend := -.116*damage
+		if index<10:
+			bend -= damage*sin(float(index)*13.1)*.063
+		var tilt := Transform3D(Basis(Vector3.RIGHT,bend),Vector3.ZERO)
+		_gate_pieces[index].transform = tilt*_gate_rest[index]
 
 
 func reset_gate() -> void:
