@@ -9,6 +9,8 @@ var point := Vector3.ZERO
 var stance := Vector3.INF
 var pivot := Vector3.INF
 var grip_axis := Vector3.ZERO
+var _forearm: Node3D
+var _wrist := Vector3.ZERO
 var requested := false
 var contact := false
 var mode := ""
@@ -28,6 +30,7 @@ var _blocked := false
 var _align := false
 
 func release() -> void:
+	_forearm = null
 	# Hand and posture return through advance(), the view is free immediately.
 	requested = false
 	contact = false
@@ -49,6 +52,10 @@ func reset() -> void:
 	weight = 0.0
 	grasp = 0.0
 	lean = Vector3.ZERO
+
+func support(forearm: Node3D, wrist: Vector3) -> void:
+	_forearm = forearm
+	_wrist = wrist
 
 func look_input(movement: Vector2) -> void:
 	if movement.is_zero_approx(): return
@@ -80,7 +87,7 @@ func request(player: CharacterBody3D, target: Vector3, kind: String, align := tr
 		# Frame the spindle while the hand follows a moving handle.
 		_focus = pivot
 		pivot = Vector3.INF
-	elif _time == 0.0 or kind == "push" or (not contact and _manual<=0 and weight<=0.01):
+	elif _time == 0.0 or kind in ["push","assist"] or (not contact and _manual<=0 and weight<=0.01):
 		_focus = target
 	_align = align
 	requested = true
@@ -129,6 +136,7 @@ func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
 			var aim := _focus.lerp(point,_framing) - player.global_position - Vector3.UP*1.65 - lean
 			var yaw := atan2(-aim.x,-aim.z) - (0.0 if _pivoting else 0.095)
 			var framing := 0.38 if mode=="push" else (0.32 if mode=="pull" else -0.070)
+			if mode=="assist": framing = .235
 			if _pivoting: framing = 0.0
 			var pitch := clampf(atan2(aim.y,Vector2(aim.x,aim.z).length())+framing,-1.10,0.30)
 			player._yaw_goal = rotate_toward(player._yaw_goal,yaw,dt * 5.8)
@@ -174,6 +182,7 @@ func palm() -> Vector3:
 
 func apply(camera: Camera3D, left: Node3D, right: Node3D, curl: float, night: bool) -> float:
 	if weight <= 0: return curl
+	if mode=="assist" and is_instance_valid(_forearm): point = _forearm.to_global(_wrist)
 	var local := camera.to_local(point)
 	if local.z >= -0.035: return curl
 	var mix := smoothstep(0,1,weight)

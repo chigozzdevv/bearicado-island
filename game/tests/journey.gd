@@ -285,6 +285,10 @@ func play(night):
 	var fence_contact := false
 	var feed_delta := 0.
 	var seen_split := false
+	var reaching: bool = night.journey=="guide" or (district=="harbour" and not medic)
+	var contact_frames := 0
+	var lift := 0.
+	var grip_error := 0.
 	if night.journey == "guide" or medic:
 		escort = PhysicsShapeQueryParameters3D.new()
 		escort.collision_mask = 1
@@ -293,6 +297,12 @@ func play(night):
 	interact.physical_keycode = KEY_E
 	for i in (9600 if night.pack.worksite else 18000):
 		await physics_frame
+		if reaching and field.stage==0 and hero.reach.contact and hero.reach.mode=="assist" and field.work>0.:
+			var patient = field.tova if night.journey=="guide" else field._worker
+			var palm: Vector3 = hero._hands._arms[0].to_global(hero.reach.palm())
+			contact_frames+=1
+			lift = maxf(lift,1.-patient._kneel)
+			grip_error = maxf(grip_error,palm.distance_to(field.hand_position(hero.position)))
 		if district and field.stage not in stages:
 			stages.append(field.stage)
 			if night.pack.worksite: print("STAGE ",district," ",field.stage," ",i/60.0," ",hero.position," ",field.instruction)
@@ -433,6 +443,9 @@ func play(night):
 		check(field.found and field.objective==field.tova.position and state._work_step==3, "All three signals lead to the missing patrol")
 	if night.journey == "winch":
 		check(field.cargo.ashore and field.cargo.iven.global_position.x < 13.4, "The rescue completes on the bank")
+	if reaching and state.held:
+		check(contact_frames>45 and lift>.95 and grip_error<.006,
+			"The keeper supports a moving wrist through the rise (%d frames, %.3f m)" % [contact_frames,grip_error])
 	if night.journey == "guide":
 		check(clear_path, "Tova clears the trees, signal fires and moving gate")
 		check(field.tova.position.z < 8.5 and field._opening == 1.0, "Tova makes it through the gate before the trail clears")

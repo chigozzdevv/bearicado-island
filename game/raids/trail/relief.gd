@@ -110,9 +110,14 @@ func advance(delta: float, state, player, use: bool) -> void:
 		"harbour":
 			if stage == 0:
 				_hold = "help " + _worker.identity + " up"
-				if _charge(delta,close and use,1.55):
+				_worker.offer_wrist(close or work>0.)
+				if work<.04 and feet.distance_squared_to(_worker.position)<16.:
+					Villagers.face(_worker,feet,delta)
+				var steady := _charge(delta,close and use,1.55)
+				if work>.29 or steady: _worker.set_pose("limp")
+				if steady:
+					_worker.offer_wrist(false)
 					stage = 1
-					_worker.set_pose("limp")
 			elif stage == 1:
 				var moving := not endangered and feet.distance_squared_to(_worker.position) <= 4.2 * 4.2
 				if not moving:
@@ -233,7 +238,7 @@ func hand_position(at: Vector3) -> Vector3:
 	if _completed: return Vector3.INF
 	match task:
 		"harbour":
-			if stage==0: return _worker._elbows[1].to_global(Vector3(0,-0.19,0))
+			if stage==0: return _worker._elbows[0].to_global(Human.WRIST)
 			if stage==2: return _fires[0].rim(at)
 		"ridge":
 			if stage < _fires.size(): return _fires[stage].rim(at)

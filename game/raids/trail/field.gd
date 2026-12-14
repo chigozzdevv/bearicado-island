@@ -145,7 +145,7 @@ func hand_position(at: Vector3) -> Vector3:
 			if stage == 0: return Rescue.RELAY+Vector3(0.24,0.873,0)
 			if stage == 1: return cargo.crank.to_global(Vector3(0,0.32,0.91))
 		"guide":
-			if stage == 0: return tova._elbows[0].to_global(Vector3(0,-0.185,0))
+			if stage == 0: return tova._elbows[0].to_global(Human.WRIST)
 		"last":
 			if objective==PASSAGE or _waiting_to_refuel(): return Vector3.INF
 			if not loaded: return wood.handle()
@@ -209,9 +209,15 @@ func advance(delta: float, state, player, holding: bool) -> void:
 		"guide":
 			objective = tova.position
 			if stage == 0:
-				if _charge(delta, use, 1.8):
-					tova.set_pose("limp")
-					_rising = 0.5
+				tova.offer_wrist(_within_reach(feet) or work>0.)
+				if work<.04 and feet.distance_squared_to(tova.position)<16.:
+					Villagers.face(tova,feet,delta)
+				# Rise under the keeper's pull, while the two hands are together.
+				var steady := _charge(delta, use, 1.65)
+				if work>.29 or steady: tova.set_pose("limp")
+				if steady:
+					tova.offer_wrist(false)
+					_rising = .26
 			elif stage <= PATH.size():
 				var target: Vector3 = PATH[stage-1]
 				var separated := feet.distance_to(tova.position) > ESCORT_RANGE

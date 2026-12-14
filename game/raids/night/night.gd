@@ -377,7 +377,13 @@ func advance(delta: float) -> void:
 			else:
 				var pressing: bool = field.task in ["lamps","ridge","harbour"] or (field.task=="last" and field.loaded) or (field.task=="river" and stage==2)
 				gesture = "press" if pressing else "grip"
+			var assist = null
+			if stage==0:
+				if journey=="guide": assist = field.tova
+				elif field is Relief and district=="harbour": assist = field._worker
+			if assist: gesture = "assist"
 			using = _player.hold_point(point,gesture)
+			if assist: _player.reach.support(assist._elbows[0],assist.WRIST)
 		else:
 			using = false
 		field.advance(delta, round, _player, using)

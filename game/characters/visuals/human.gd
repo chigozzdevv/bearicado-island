@@ -17,6 +17,7 @@ const BOOT_SHADOW = preload("res://characters/visuals/contact.gdshader")
 const THIGH := 0.426
 const SHIN := 0.424
 const SOLE_HEIGHT := 0.050
+const WRIST := Vector3(0,-.254,-.01)
 const WORK_DURATION := 0.61
 const SOOT := Color("222b34")
 const LEATHER := Color("483628")
@@ -115,6 +116,8 @@ var _exhale := 0.0
 var _talking := 0.0
 var _jaw := -1
 var _kneel := 0.0
+var _offer := 0.
+var _assisted := false
 var _load := 0.0
 var _limp := 0.0
 var _brows: Node3D
@@ -230,6 +233,11 @@ func balance_on_raft(list_angle: float, pull: float, hold: Vector3) -> void:
 
 func cargo_socket() -> Node3D:
 	return _duty.cargo
+
+func offer_wrist(needed: bool) -> void:
+	# Solve the offered arm before the keeper's glove is placed this frame.
+	process_priority = -1
+	_assisted = needed
 
 func follow_ground(enabled: bool) -> void:
 	if enabled and not _grade: _grade = Stride.Grade.new()
@@ -356,6 +364,7 @@ func _process(delta: float) -> void:
 	_motion.lower(_pose in ["injured","stranded","tend"],delta)
 	_helping = move_toward(_helping, float(_pose=="tend"), delta*1.35)
 	_kneel = _motion.kneel
+	_offer = move_toward(_offer,float(_assisted),delta*3.4)
 	_limp = lerpf(_limp, float(_pose=="limp"), blend)
 	_talking = lerpf(_talking, float(_pose=="brief"), blend)
 	_brake(delta)
@@ -483,6 +492,9 @@ func _process(delta: float) -> void:
 			_tend(i)
 		if recovery: recovery.place(_arms[i],_elbows[i],i)
 		if patrol: patrol.place(self,i)
+		if _offer>0. and i==0:
+			var offered := Vector3(-.136,.334+.142*_kneel,-.488)
+			Duties.reach(_arms[i],_elbows[i],offered,-1.,_offer)
 		alarm.shield(_arms[i],_elbows[i],i)
 		if rail_load:
 			var grip := _body.to_local(rail_load.to_global(rail_grips[i]))
