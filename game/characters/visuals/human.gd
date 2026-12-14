@@ -64,6 +64,8 @@ var _eye_glance_number := 0
 var _eyes: MeshInstance3D
 var _backpack: Node3D
 var _tin: Node3D
+const Stocking := preload("res://characters/visuals/stocking.gd")
+var stocking: Stocking
 var _skin: ShaderMaterial
 
 var _body: Node3D
@@ -358,6 +360,7 @@ func _process(delta: float) -> void:
 	_duty.advance(_pose,_weight,delta)
 	if recovery: recovery.advance(delta, maxf(alarm.bend,alarm.flinch))
 	if patrol: patrol.advance(self,delta,maxf(alarm.bend,alarm.flinch))
+	if stocking: stocking.advance(delta)
 	_work_left = maxf(0.0, _work_left - delta)
 	var blend := 1.0 - exp(-delta * 12.0)
 	_motion.lower(_pose in ["injured","stranded","tend"],delta)
@@ -442,9 +445,10 @@ func _process(delta: float) -> void:
 	if _braking > 0.0: torso += _motion.brake_angle
 	if recovery: torso += recovery.torso()
 	if patrol: torso += patrol.torso()
+	if stocking: torso += stocking.torso()
 	_body.rotation = torso
 	_drape(delta)
-	_update_face(delta, run)
+	_update_face(delta, run, stocking.glance() if stocking else Vector2.ZERO)
 	if _pose == "stranded":
 		_duty.rail = _coat_inverse*_duty.anchor
 	if _backpack:
@@ -502,6 +506,7 @@ func _process(delta: float) -> void:
 	if patrol: patrol.hang(self,delta)
 	if _tin and _tin.visible:
 		_steady_tin(run)
+		if stocking: stocking.place(self,_tin)
 	_clear_knees(run)
 	if _distance: _distance.follow(self)
 	if _lantern:

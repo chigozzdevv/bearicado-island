@@ -163,7 +163,7 @@ func _framing(page: String) -> void:
 		if map: world.get_node("WinterDusk").environment.fog_density = 0.002
 		if not map:
 			world.get_node("Snowfall").position = Vector3(-4,9,2)
-			if page == "home": _village._villagers.begin_watch()
+			if page == "home": _village._villagers.begin_watch(true)
 	if map:
 		_overlook.projection = Camera3D.PROJECTION_ORTHOGONAL
 		# Keep the overhead map legible even during a blizzard, without changing field visibility.
@@ -184,9 +184,14 @@ func _framing(page: String) -> void:
 
 
 func _pan_camera() -> void:
-	# Pan between the stall and the bell, keeping the title clear of the sign.
-	_overlook.position = Vector3(-3.65+sin(_pan*0.095)*0.32, 2.80+sin(_pan*0.125)*0.12, 7.42+cos(_pan*0.085)*0.15)
-	_overlook.look_at(Vector3(0.8,1.74,-5.4+sin(_pan*0.095)*0.48))
+	# Frame the courier at the storehouse on wide and narrow displays.
+	var sway := sin(_pan*.146)
+	_overlook.position = Vector3(3.21+.068*sway,1.52+.04*sin(_pan*.237),7.27+.11*cos(_pan*.18))
+	_overlook.fov = 43.
+	_overlook.look_at(Vector3(2.7,1.25,5.35))
+	var screen := get_viewport().get_visible_rect().size
+	var aspect := minf(2.36,screen.x/maxf(1.,screen.y))
+	_overlook.rotate_y(atan(.37*aspect*tan(deg_to_rad(_overlook.fov*.5))))
 
 
 func _process(delta: float) -> void:

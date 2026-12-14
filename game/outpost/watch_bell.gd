@@ -89,7 +89,8 @@ static func supply_tin() -> Node3D:
 	sculpt.box(tin, Vector3.ZERO, Vector3(0.225, 0.127, 0.100), enamel)
 	sculpt.box(tin, Vector3(0, 0.067, 0), Vector3(0.232, 0.019, 0.107), Color("#858e76"))
 	for side in [-1.0, 1.0]:
-		sculpt.box(tin, Vector3(side * 0.083, 0.027, -0.055), Vector3(0.018, 0.050, 0.010), Color("#b59b72"))
+		for x: float in [-0.083,0.083]:
+			sculpt.box(tin, Vector3(x, 0.027, side * 0.055), Vector3(0.018, 0.050, 0.010), Color("#b59b72"))
 		sculpt.box(tin, Vector3(0, 0.002, side * 0.052), Vector3(0.079, 0.019, 0.005), Color("#e4dbba"), Vector3(0, 0, 0.43))
 		sculpt.box(tin, Vector3(0, 0.002, side * 0.053), Vector3(0.077, 0.019, 0.005), Color("#e4dbba"), Vector3(0, 0, -0.43))
 	sculpt.strand(tin, [Vector3(-0.046, 0.076, 0), Vector3(-0.040, 0.117, 0), Vector3(0.040, 0.117, 0), Vector3(0.046, 0.076, 0)], 0.006, Color("#534b40"))

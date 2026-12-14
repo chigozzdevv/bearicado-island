@@ -9,7 +9,7 @@ const Watch := preload("res://outpost/watch_crew.gd")
 const Bell := preload("res://outpost/watch_bell.gd")
 const STORE := Vector3(4.08, 0.0, -1.03)
 const RUNNER_START := Vector3(1.26, 0.0, 1.80)
-const HANDOFF := Vector3(2.70, 0.0, 5.35)
+const HANDOFF := Vector3(2.56, 0.0, 5.35)
 const LOOKOUT_POST := Vector3(4.46, 0.0, 4.67)
 const BELL_POST := Vector3(5.79, 0.0, 4.42)
 const STORE_BELL := Vector3(7.08, 0.0, 4.42)
@@ -102,6 +102,7 @@ func reset() -> void:
 	_strikes = 0
 	_bell_delay = 0.0
 	_watch_target = Vector3.ZERO
+	runner.stocking = null
 	runner.position = RUNNER_START
 	runner.rotation.y = PI + 0.37
 	runner.set_motion(0.0)
@@ -115,8 +116,16 @@ func reset() -> void:
 	_bell.set_swing(0.0)
 
 
-func begin_watch() -> void:
-	duty = Duty.FETCH
+func begin_watch(home := false) -> void:
+	if not home:
+		duty = Duty.FETCH
+		return
+	if duty == Duty.STANDBY and _spare.visible: return
+	reset()
+	duty = Duty.STANDBY
+	runner.position = Vector3(2.04,0,3.98)
+	runner.rotation.y = -2.72
+	_spare.show()
 
 
 func spot(post: String, threat: Vector3) -> void:
@@ -169,10 +178,17 @@ func advance(delta: float, prep: bool, supply_ready: bool, player_position: Vect
 			if walk(runner, RUNNER_START, 2.2, delta, "walk", player_position):
 				duty = Duty.STANDBY if duty == Duty.OUTBOUND else Duty.RETURN
 		Duty.STANDBY:
-			if supply_ready: duty = Duty.DELIVER
-			elif not _watch_target.is_zero_approx(): duty = Duty.INBOUND
-			elif walk(runner, HANDOFF, 1.78, delta, "walk", player_position):
-				face(runner, scout.position, delta)
+			if supply_ready or not _watch_target.is_zero_approx():
+				runner.stocking = null
+				duty = Duty.DELIVER if supply_ready else Duty.INBOUND
+			elif runner.stocking or walk(runner, HANDOFF, 1.78, delta, "walk", player_position):
+				var night = get_parent().get("_night")
+				if prep and is_instance_valid(night) and is_instance_valid(night.storehouse) and night.storehouse.shelf:
+					face(runner,HANDOFF+Vector3(1.,0,.37),delta)
+					if not runner.stocking:
+						runner.stocking = runner.Stocking.new(night.storehouse.shelf.global_position)
+				else:
+					face(runner, scout.position, delta)
 		Duty.HOME:
 			var greeting := prep and runner.position.distance_squared_to(player_position) < 7.0
 			face(runner, player_position if greeting else RUNNER_START, delta)

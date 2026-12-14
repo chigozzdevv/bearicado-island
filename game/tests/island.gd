@@ -31,6 +31,45 @@ func hold_at(where: Vector3, frames := 75) -> void:
 	for frame in frames: await physics_frame
 	for frame in 3: await physics_frame
 
+func check_supplies(title: bool) -> void:
+	var runner = game._villagers.runner
+	var shelf: Vector3 = game._night.storehouse.shelf.global_position
+	var tin: Node3D = game._villagers._spare
+	var handle_error := 0.
+	var contact := INF
+	var settled := 0.
+	var clear := true
+	var warmed := false
+	var reached := false
+	var expect: float = 9. if title else 2.92
+	for i in 825:
+		await physics_frame
+		var stock = runner.stocking
+		if not stock: continue
+		var delta := tin.global_position - shelf
+		if stock.age < 1.45:
+			var palm: Vector3 = runner._elbows[0].to_global(stock.PALM)
+			handle_error = maxf(handle_error,palm.distance_to(tin.to_global(stock.HANDLE)))
+			if stock.age < 1.16:
+				var half := Vector3(.116,.071,.054)
+				var pose := tin.global_basis
+				var extent := pose.x.abs()*half.x + pose.y.abs()*half.y + pose.z.abs()*half.z
+				clear = clear and (delta.x + extent.x < -.166 or delta.y - extent.y > 0. or delta.y + extent.y < -.058)
+		if stock.age > 1.27:
+			settled = maxf(settled,delta.distance_to(stock.BASE))
+		if stock.age > 1.51 and stock.age < 1.79:
+			var right: Vector3 = runner._elbows[1].to_global(stock.PALM)
+			contact = minf(contact,right.distance_to(tin.to_global(Vector3(-.083,.042,.062))))
+		if stock.warm > .95:
+			warmed = true
+		if stock.age > expect:
+			reached = true
+			break
+	check(reached and tin.visible and (warmed or not title),"Edda stocks the shelf on the title screen and in the village")
+	check(handle_error < .004 and contact < .035 and clear,"Her mittens hold the handle and close the clasp above the boards")
+	check(settled < .002,"The case stays on the shelf once released")
+
+
 func run() -> void:
 	app = Island.instantiate()
 	root.add_child(app)
@@ -48,11 +87,12 @@ func run() -> void:
 		await physics_frame
 		flex = maxf(flex,absf(runner._knees[0].rotation.x-knee))
 	check(start.distance_to(runner.position)>.35 and flex>.25,"Edda takes animated steps on the title screen")
+	await check_supplies(true)
 	var sweep_clear := true
 	var clearance := PhysicsShapeQueryParameters3D.new()
 	clearance.shape = SphereShape3D.new()
 	clearance.shape.radius = 0.42
-	clearance.collision_mask = 1
+	clearance.collision_mask = 1 | 4
 	var start_pan: float = app._pan
 	for second in range(75, -1, -1):
 		app._pan = float(second)
@@ -69,6 +109,7 @@ func run() -> void:
 	check(not runner.can_process() and not game._crew.can_process(),"Pause stops all village movement")
 	check(contains("Island map") and contains("Resume") and not contains("Crew") and contains("Trading Post"),"Trading Post is available from pause during preparation")
 	app._resume()
+	await check_supplies(false)
 	for station in ["timber","stock"]:
 		var at := Vector3(-5.7,0.06,5.44) if station=="timber" else Vector3(4.6,0.04,-0.21)
 		await hold_at(at)

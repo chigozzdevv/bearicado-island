@@ -1,6 +1,7 @@
 extends Node3D
 
 const CENTER := Vector3(4.65, 0.02, 4.85)
+const Dressings := preload("res://world/scenery/dressings.gd")
 const ENTRY := CENTER + Vector3(0, 0, 1.22)
 const BOARD_HP := [90, 70, 57, 44, 34, 30, 21, 14, 8, 0]
 var integrity := 100
@@ -11,6 +12,7 @@ var _walls: StaticBody3D
 var _tag: Label3D
 var _sign: MeshInstance3D
 var _whole: MeshInstance3D
+var shelf: Node3D
 
 func build(materials: Dictionary) -> void:
 	position = CENTER
@@ -52,6 +54,13 @@ func build(materials: Dictionary) -> void:
 	_tag.outline_size = 6
 	_tag.modulate = Color("#ffe2a5")
 	_sign.add_child(_tag)
+	if materials.has("scenery"):
+		shelf = Dressings.mount(self,materials)
+		var ledge := CollisionShape3D.new()
+		ledge.shape = BoxShape3D.new()
+		ledge.shape.size = Vector3(.336,.364,1.065)
+		ledge.position = shelf.position + Vector3(0,-.182,.146)
+		_walls.add_child(ledge)
 	if materials.has("facade"):
 		_whole = preload("res://outpost/mobile_scenery.gd").fittings(self,materials,"fixed/storehouse")
 
@@ -68,6 +77,7 @@ func damage_to(health: int) -> void:
 			_release(_pieces[i], kick, i)
 	_tag.text = "STOREHOUSE   %d%%" % health if health > 0 else "STOREHOUSE LOST"
 	if health == 0 and previous > 0:
+		if shelf: shelf.hide()
 		_walls.set_deferred("collision_layer", 0)
 		_release(_sign, Vector3(0.3, 0.3, 0.9), 9)
 		for i in _roof.size():
