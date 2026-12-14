@@ -27,6 +27,7 @@ func run() -> void:
 	prep = game.preparation
 	player.footstep.connect(func(at: Vector3): prints.append(at))
 	await walk()
+	await turn_wheel()
 	await collect("timber",Vector3(-5.7,0.03,5.44),0.1)
 	await collect("stock",Vector3(4.6,0.03,-0.21),-0.4)
 	await collect("bell",Vector3(5.8,0.03,3.15),PI)
@@ -61,6 +62,29 @@ func walk() -> void:
 	player.touch_input = Vector2.ZERO
 	for i in 45: await physics_frame
 	check(player.gait.offset.length()<0.002,"Weight settles back to centre when stopped")
+
+func turn_wheel() -> void:
+	var standing := Vector3(-1,0.01,6.42)
+	var pivot := standing+Vector3(0,.92,-.722)
+	var acquired := 0
+	var drift := 0.0
+	for stop in 8:
+		player.reach.reset()
+		player.position = standing
+		player.velocity = Vector3.ZERO
+		player.set_view(1.48 if stop%2 else -1.48)
+		var handle := pivot + Vector3.RIGHT.rotated(Vector3.BACK,stop*TAU/8.)*.34
+		for tick in 50:
+			player.reach.pivot = pivot
+			player.reach.stance = standing
+			player.hold_point(handle,"grip")
+			await physics_frame
+		if player.reach.contact and player.view_camera().is_position_in_frustum(handle):
+			acquired += 1
+			var arm: Node3D = player._hands._arms[0]
+			drift=maxf(drift,arm.to_global(player.reach.palm()).distance_to(handle))
+	check(acquired==8 and drift<.015, "The hand can regain the stopped lift at %d/8 angles with %.4f m drift" % [acquired,drift])
+	player.reach.reset()
 
 func collect(key: String, start: Vector3, yaw: float) -> void:
 	var item: Node3D = game._villagers._bell.cord if key=="bell" else prep._pickups[key]

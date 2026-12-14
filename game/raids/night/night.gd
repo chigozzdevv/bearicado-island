@@ -365,7 +365,7 @@ func advance(delta: float) -> void:
 			if field is Field and field.task=="winch" and stage==1:
 				_player.reach.stance = field.objective+Vector3(0,0,1.49)
 			if field is Iron and stage==0 and point.is_finite():
-				_player.reach.stance = field._drum.global_position+Vector3(0,0,1.04)
+				_player.reach.stance = field._drum.global_position+Vector3(0,0,1.16)
 			if field is Site: _player.reach.pivot = field.focus()
 			var gesture: String
 			if field is Site and not field is Iron:

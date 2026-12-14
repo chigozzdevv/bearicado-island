@@ -16,6 +16,7 @@ var weight := 0.0
 var grasp := 0.0
 var lean := Vector3.ZERO
 var _focus := Vector3.ZERO
+var _pivoting := false
 var _time := 0.0
 var _close := false
 var _manual := 0.0
@@ -49,7 +50,8 @@ func request(player: CharacterBody3D, target: Vector3, kind: String, align := tr
 	point = target
 	# The bar moves with the trolley. Keep looking over it as it rolls
 	# instead of turning back toward the place where the hand first landed.
-	if pivot.is_finite():
+	_pivoting = pivot.is_finite()
+	if _pivoting:
 		# Frame the spindle while the hand follows a moving handle.
 		_focus = pivot
 		pivot = Vector3.INF
@@ -88,14 +90,16 @@ func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
 		_time += dt
 		# Lean from the waist for a low case. Keep the eye on the player's
 		# side of the target and avoid following every turn of a crank.
-		var depth := clampf(dist - 0.62,0.0,0.245) if not _blocked else 0.0
+		var towards := (_focus-player.global_position)*Vector3(1,0,1) if _pivoting else flat
+		var depth := clampf(towards.length() - (0.72 if _pivoting else 0.62),0.0,0.245) if not _blocked else 0.0
 		var bend := clampf(player.global_position.y + 1.45 - _focus.y,0.0,0.56)
-		goal = direction * depth + Vector3.DOWN * bend * (0.25 if mode=="push" else 0.90)
+		goal = towards.normalized() * depth + Vector3.DOWN * bend * (0.25 if mode=="push" else 0.90)
 		goal *= 1.0-smoothstep(1.05,1.65,dist)
 		if _manual <= 0 and _align and dist > 0.10 and not _blocked:
 			var aim := _focus - player.global_position - Vector3.UP*1.65 - lean
-			var yaw := atan2(-aim.x,-aim.z) - 0.095
+			var yaw := atan2(-aim.x,-aim.z) - (0.0 if _pivoting else 0.095)
 			var framing := 0.38 if mode=="push" else (0.32 if mode=="pull" else -0.070)
+			if _pivoting: framing = 0.0
 			var pitch := clampf(atan2(aim.y,Vector2(aim.x,aim.z).length())+framing,-1.10,0.30)
 			player._yaw_goal = rotate_toward(player._yaw_goal,yaw,dt * 5.8)
 			player._pitch_goal = move_toward(player._pitch_goal,pitch,dt*3.6)
