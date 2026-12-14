@@ -60,8 +60,8 @@ func build(site) -> void:
 	curtain.position = CELLAR+Smoker.DOOR+Vector3.UP*2.174
 	site.add_child(curtain)
 	_clear.shape = BoxShape3D.new()
-	_clear.shape.size = SIZE+Vector3(.087,0,.026)
-	_clear.transform.origin = SLOT
+	_clear.shape.size = SIZE+Vector3(.485,0,.026)
+	_clear.transform.origin = SLOT+Vector3.RIGHT*.193
 	_clear.collision_mask = 2|8
 	lower(site,0.)
 

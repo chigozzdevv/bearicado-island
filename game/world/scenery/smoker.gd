@@ -20,16 +20,32 @@ static func install(w, parent: Node3D, at: Vector3) -> void:
 	Batch.mount(parent,w._materials,"SmokeRoom",room).position = at
 	w._solid(parent,at+BASE+Vector3.UP*.648,Vector3(1.,1.296,1.041))
 	w._solid(parent,at+BASE+Vector3(.53,.57,-.633),Vector3(.231,1.31,.53))
+	# The curing bed reaches the racks. Nothing can slip behind the
+	# shutter from the sides and attack from inside the sealed shed.
+	w._solid(parent,at+Vector3(1.263,.29,.012),Vector3(2.48,.615,3.124))
+	for s in [-1,1]:
+		w._solid(parent,at+Vector3(.998,1.207,1.643*s),Vector3(3.094,2.426,.125))
 
 
 static func room(g: Batch) -> void:
 	for s in [-1,1]:
 		var sill := DOOR + Vector3(.01,1.18,1.463*s)
+		for j in 11:
+			var stain := "blue_boards" if j%4 else "dark"
+			g.board(Vector3(1.,.112+j*.217,1.643*s),Vector3(3.041,.182,.113),stain)
+		for x in [.2,1.97]:
+			g.board(Vector3(x,1.207,s*1.711),Vector3(.112,2.378,.083),"log")
+		g.beam(Vector3(.295,.44,1.72*s),Vector3(1.883,1.833,1.72*s),.159,"wood")
+		for high in [1.681,2.176]: g.board(Vector3(.936,high,s*1.721),Vector3(2.807,.067,.117),"pale")
 		g.board(sill,Vector3(.138,2.4,.091),"iron")
 		g.board(sill+Vector3(-.07,0,0),Vector3(.085,2.41,.054),"pale")
 		var bracket := DOOR + Vector3(.212,2.24,1.51*s)
 		g.board(bracket,Vector3(.642,.552,.119),"dark")
 		g.pole(bracket-Vector3.BACK*.125,bracket+Vector3.BACK*.125,.124,.124,COPPER,10)
+	for i in 7:
+		var p := Vector3(1.268,.566,-1.322+i*.445)
+		g.board(p,Vector3(2.459,.079,.394),"dark")
+		g.board(Vector3(.109,.246,p.z),Vector3(.119,.528,.406),"wood")
 	for i in 2:
 		var x := -.136+i*.49
 		g.board(DOOR+Vector3(x,2.386,0),Vector3(.139,.538,3.04),"blue_boards")

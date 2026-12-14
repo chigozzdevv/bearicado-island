@@ -52,6 +52,10 @@ func fishing(prior: Array) -> void:
 	bear.position.x-=3.
 	await physics_frame
 	check(cove.smoker.passage(),"The door is clear after the bear leaves")
+	var interior := Vector3(27.114,.188,-7.344)
+	var chamber := PhysicsRayQueryParameters3D.create(interior+Vector3.UP,interior,1)
+	var solid: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(chamber)
+	check(not solid.is_empty() and solid.position.y>.54,"No hidden space behind the drying racks")
 	check(not round.objective_done,"Food theft cannot complete a mission")
 	cove.complete = true
 	catchment.advance(2.4,cove)
