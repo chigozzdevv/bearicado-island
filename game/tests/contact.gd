@@ -87,6 +87,17 @@ func turn_wheel() -> void:
 			drift=maxf(drift,arm.to_global(player.reach.palm()).distance_to(handle))
 	check(acquired==8 and drift<.015, "The hand can regain the stopped lift at %d/8 angles with %.4f m drift" % [acquired,drift])
 	player.reach.reset()
+	# A switch stopped at the far end of its arc can be outside the
+	# view as the keeper turns back from defending the machine.
+	player.set_view(-.54,-.1)
+	var trip := standing+Vector3(.08,.98,-.77)
+	for tick in 78:
+		player.reach.pivot=standing+Vector3(-.69,.784,-1.067)
+		player.reach.stance=standing
+		player.hold_point(trip,"grip")
+		await physics_frame
+	check(player.reach.contact and player.view_camera().is_position_in_frustum(trip),"A distant trip lever returns to view after an interrupted pull")
+	player.reach.reset()
 
 func collect(key: String, start: Vector3, yaw: float) -> void:
 	var item: Node3D = game._villagers._bell.cord if key=="bell" else prep._pickups[key]

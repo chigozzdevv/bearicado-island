@@ -17,6 +17,7 @@ var grasp := 0.0
 var lean := Vector3.ZERO
 var _focus := Vector3.ZERO
 var _pivoting := false
+var _framing := 0.
 var _time := 0.0
 var _close := false
 var _manual := 0.0
@@ -31,6 +32,7 @@ func release() -> void:
 	requested = false
 	contact = false
 	_align = false
+	_framing = 0.
 	_recover = 0.0
 	_time = 0.0
 	_look_stroke = Vector2.ZERO
@@ -120,7 +122,11 @@ func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
 		goal = towards.normalized() * depth + Vector3.DOWN * bend * (0.25 if mode=="push" else 0.90)
 		goal *= 1.0-smoothstep(1.05,1.65,dist)
 		if _manual <= 0 and _align and dist > 0.10 and not _blocked:
-			var aim := _focus - player.global_position - Vector3.UP*1.65 - lean
+			# Recover a stopped lever near the edge of its arc. Ease toward
+			# the grip until it fits, then keep the view steady through contact.
+			if _pivoting and _close and _time>.28 and not contact and not player.view_camera().is_position_in_frustum(point):
+				_framing = move_toward(_framing,1.,dt*3.15)
+			var aim := _focus.lerp(point,_framing) - player.global_position - Vector3.UP*1.65 - lean
 			var yaw := atan2(-aim.x,-aim.z) - (0.0 if _pivoting else 0.095)
 			var framing := 0.38 if mode=="push" else (0.32 if mode=="pull" else -0.070)
 			if _pivoting: framing = 0.0
@@ -134,6 +140,7 @@ func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
 			if player._pitch_goal < -0.17:
 				player._pitch_goal = move_toward(player._pitch_goal,-0.17,dt*2.35)
 		_time = 0.0
+		_framing = 0.
 		_look_stroke = Vector2.ZERO
 		_close = false
 	lean = lean.lerp(goal,1.0-exp(-12.0*dt))
