@@ -266,6 +266,11 @@ func _follow_ground(delta: float, movement: Vector3) -> void:
 			low_step=bool(floor_hit.collider.collision_layer & _coast.STEP)
 			if low_step or floor_hit.normal.y<.995:
 				pelt.terrain.active=.46
+			elif pelt.terrain.active<=0. and movement.length_squared()>1.:
+				# The leading paw can cross a lip before the chest reaches it.
+				var next := _ground(at + movement.normalized()*(1.12*size+.11*movement.length()))
+				if not next.is_empty() and next.normal.y>.71 and absf(next.position.y-floor_hit.position.y)>.038:
+					pelt.terrain.active=.45
 	if is_finite(_floor_y) and absf(global_position.y - _floor_y) > .0001:
 		var climb := maxf(1.65,movement.length()*.82) if low_step else 1.65
 		global_position.y = move_toward(global_position.y, _floor_y, climb*delta)
