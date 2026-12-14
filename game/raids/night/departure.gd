@@ -9,12 +9,17 @@ var _rest: Transform3D
 var _hinge: Vector3
 var _swing := 0.0
 var _shut := false
+var _opening: Array[Node] = []
 
 
 func _init(winter: Node3D, posts, east: bool) -> void:
 	crossing = east
 	_door = posts.wicket if east else winter.get_node("GateFront")
 	_rest = _door.transform
+	# Route through the opening while the boards are still swinging.
+	# Movement and contact keep using the real collision shapes.
+	_opening = _door.find_children("*","CollisionObject3D",true,false)
+	for barrier in _opening: barrier.add_to_group(&"opening_gate")
 	_hinge = Vector3.RIGHT * (1.23 if east else -1.865)
 
 
@@ -50,6 +55,7 @@ func advance(night, delta: float) -> void:
 	if before == 0. or before == 1.: night._cue("gate",_door.global_position,-7.)
 	var rotation := Basis(Vector3.UP,(-PI if crossing else PI)*.5*smoothstep(0.,1.,_swing))
 	_door.transform = _rest * Transform3D(rotation,_hinge - rotation*_hinge)
+	if _swing == 0. or _swing == 1.: _finish_turn()
 	if _swing == 0.: _shut = true
 
 
@@ -59,5 +65,12 @@ func guide(hud, camera: Camera3D) -> void:
 	hud.guide(camera,goal+Vector3.UP*1.35)
 
 
+func _finish_turn() -> void:
+	for barrier in _opening:
+		if is_instance_valid(barrier): barrier.remove_from_group(&"opening_gate")
+	_opening.clear()
+
+
 func close() -> void:
+	_finish_turn()
 	if is_instance_valid(_door): _door.transform = _rest

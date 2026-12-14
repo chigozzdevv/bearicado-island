@@ -74,7 +74,7 @@ func run():
 		await gather("timber",Vector3(-5.70,0,5.4))
 		await gather("stock",Vector3(4.55,0,-0.25))
 		var before_bell := bells
-		await gather("bell",Vector3(5.1,0,3.15))
+		await gather("bell",game._villagers.bell_position() + Vector3.FORWARD)
 		check(bells > before_bell, "Early start sounds the bell")
 		check(game._night.departure and game._night.departure.travelling and game._passage==0 and
 			game._player.position.distance_to(game._villagers.bell_position()) < 2.,

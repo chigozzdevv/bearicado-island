@@ -149,6 +149,8 @@ func advance(delta: float, space: PhysicsDirectSpaceState3D, at: Vector3, target
 	for body: CollisionObject3D in tree.get_nodes_in_group(&"walking_crew"):
 		if body.collision_layer & _clearance.collision_mask:
 			nearby.append(body.get_rid())
+	for gate: CollisionObject3D in tree.get_nodes_in_group(&"opening_gate"):
+		nearby.append(gate.get_rid())
 	_clearance.exclude = nearby
 	next_point = goal
 	_route = PackedVector2Array([pos,goal])

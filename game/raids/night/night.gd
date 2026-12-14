@@ -100,15 +100,14 @@ func configure(player: Node3D, hud: CanvasLayer, winter: Node3D, spec: Dictionar
 	add_child(action)
 	add_child(posts)
 	add_child(_surface)
+	storehouse = Storehouse.new()
+	storehouse.name = "Storehouse"
+	add_child(storehouse)
+	storehouse.build(winter._materials)
 	if visiting:
 		add_child(_pulse)
 		return
 	posts.configure(winter)
-	if not _hunt:
-		storehouse = Storehouse.new()
-		storehouse.name = "Storehouse"
-		add_child(storehouse)
-		storehouse.build(winter._materials)
 	var script := load("res://raids/night/pack/pack.gd") as Script
 	pack = script.new()
 	add_child(pack)
