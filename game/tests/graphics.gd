@@ -9,6 +9,16 @@ func _breakable_scenery() -> void:
 	var winter := preload("res://outpost/winter.gd").new()
 	winter._mobile = true
 	root.add_child(winter)
+	var lamp := winter.get_node("Lodge/Lantern")
+	var light: OmniLight3D
+	for child in lamp.get_children():
+		if child is OmniLight3D: light = child
+	var whole: MeshInstance3D = winter.get_node("Lodge/Fittings")
+	var finishes: PackedVector2Array = whole.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	var glow := false
+	for finish in finishes:
+		if finish.x == 6.: glow = true
+	check(glow and light and winter._flames.is_empty(),"Mobile lanterns share the facade surface and retain working lights")
 	var stone: StandardMaterial3D = winter._materials.stone
 	var slate: StandardMaterial3D = winter._materials.slate
 	check(not stone.normal_texture and not slate.normal_texture,"Performance avoids loading unused normal maps")

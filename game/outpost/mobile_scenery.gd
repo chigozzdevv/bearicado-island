@@ -8,15 +8,17 @@ const WATCH_SKY := "res://assets/textures/watch-sky.jpg"
 
 # Keep the original colliders and moving parts. A breakable assembly can
 # swap the single intact mesh for its separate boards on the first hit.
-static func fittings(site: Node3D, palette: Dictionary, key: String, moving: Array = []) -> MeshInstance3D:
+static func fittings(site: Node3D, palette: Dictionary, key: String) -> MeshInstance3D:
 	var library := Geometry.library()
 	var finish := {}
 	for name: String in Architecture.PAINT:
 		finish[palette[name]] = name
+	for name: String in ["ember","core"]:
+		if palette.has(name): finish[palette[name]] = name
 	var parts: Array[MeshInstance3D] = []
 	for mesh: MeshInstance3D in site.find_children("*","MeshInstance3D",true,false):
 		if not mesh.visible or mesh.mesh is not PrimitiveMesh: continue
-		if mesh.get_child_count() > 0 or mesh in moving: continue
+		if mesh.get_child_count() > 0: continue
 		if finish.has(mesh.get_active_material(0)):
 			parts.append(mesh)
 	if parts.is_empty(): return null
@@ -33,14 +35,19 @@ static func fittings(site: Node3D, palette: Dictionary, key: String, moving: Arr
 			var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			var coords: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-			var kind := Architecture.MeshBatch.finish(id)
+			var glow := id in ["ember","core"]
+			var kind := 6. if glow else Architecture.MeshBatch.finish(id)
+			var color: Color = palette[id].albedo_color if glow else Architecture.PAINT[id]
+			if glow: color.a = .5
 			var scale_uv := Vector2(pose.basis.x.length(), pose.basis.y.length())
 			var offset := Vector2(pose.origin.x,pose.origin.z)*0.41
 			for i in positions.size():
 				var n := (normal_matrix*normals[i]).normalized()
 				surface.set_normal(n)
-				surface.set_color(Architecture.PAINT[id])
-				surface.set_uv(coords[i]*scale_uv+offset)
+				surface.set_color(color)
+				# Keep the flame's local height and a phase for each lantern.
+				var tex := Vector2(positions[i].y*scale_uv.y,offset.x+offset.y) if glow else coords[i]*scale_uv+offset
+				surface.set_uv(tex)
 				surface.set_uv2(Vector2(kind,n.y))
 				surface.add_vertex(pose*positions[i])
 			if arrays[Mesh.ARRAY_INDEX] == null:
@@ -58,30 +65,30 @@ static func fittings(site: Node3D, palette: Dictionary, key: String, moving: Arr
 	return combined
 
 
-static func batch(winter: Node3D, moving: Array[Node3D], palette: Dictionary) -> void:
+static func batch(winter: Node3D, palette: Dictionary) -> void:
 	var parts: Array[Node] = []
 	for branch in ["Lodge","Palisade","FrozenRiver","Bearicado","WorkingYard"]:
 		var group := winter.get_node(branch) as Node3D
-		fittings(group,palette,"fixed/"+branch,moving)
+		fittings(group,palette,"fixed/"+branch)
 		parts.append_array(group.find_children("*","MeshInstance3D",true,false))
-	_batch_parts(winter,parts,moving)
+	_batch_parts(winter,parts)
 
 
 # Keep moving assemblies separate so the batch inherits its pivot. Direct
 # children exclude the handles and ropes that animate under their own nodes.
 static func rigid(parent: Node3D, recursive := false) -> void:
 	var parts: Array[Node] = parent.find_children("*","MeshInstance3D",true,false) if recursive else parent.get_children()
-	_batch_parts(parent,parts,[])
+	_batch_parts(parent,parts)
 
 
-static func _batch_parts(winter: Node3D, parts: Array[Node], moving: Array[Node3D]) -> void:
+static func _batch_parts(winter: Node3D, parts: Array[Node]) -> void:
 	var geometry := {}
 	var buckets := {}
 	var inverse := winter.global_transform.affine_inverse()
 	for node in parts:
 		var part := node as MeshInstance3D
 		if not part: continue
-		if not part.visible or part in moving or part.get_child_count() > 0 or part.material_override == null:
+		if not part.visible or part.get_child_count() > 0 or part.material_override == null:
 			continue
 		var source := part.mesh
 		var kind: String

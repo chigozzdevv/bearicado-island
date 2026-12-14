@@ -73,7 +73,7 @@ func _ready() -> void:
 	add_child(_drift)
 	_play_wind()
 	if _mobile:
-		MobileScenery.batch(self,_flames,_materials)
+		MobileScenery.batch(self,_materials)
 		_gate_whole = MobileScenery.fittings(_gate,_materials,"fixed/gate")
 	apply_graphics()
 	get_viewport().size_changed.connect(_graphics.resize)
@@ -130,7 +130,7 @@ func _process(delta: float) -> void:
 		if not _lamps[index].visible: continue
 		var phase := _embers_time * 2.4 + index * 2.1
 		_lamps[index].light_energy = (1.82 if _night_watch else 0.96) + sin(phase) * 0.07 + sin(phase * 5.2) * 0.03
-		_flames[index].scale = Vector3(0.124, 0.197 + sin(phase * 3.5) * 0.017, 0.119)
+		if not _mobile: _flames[index].scale = Vector3(0.124, 0.197 + sin(phase * 3.5) * 0.017, 0.119)
 
 
 func _update_nearest_lights() -> void:
@@ -1132,7 +1132,7 @@ func _lantern(parent: Node3D, point: Vector3) -> void:
 	light.omni_attenuation = 1.5
 	lantern.add_child(light)
 	_lamps.append(light)
-	_flames.append(flame)
+	if not _mobile: _flames.append(flame)
 
 
 func _material(color: Color, roughness := 0.84, emission := 0.0) -> StandardMaterial3D:

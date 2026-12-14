@@ -21,7 +21,11 @@ void vertex() {
 	stain = assembled ? COLOR.rgb : base_color.rgb;
 	float up = assembled ? UV2.y : normalize(mat3(MODEL_MATRIX) * NORMAL).y;
 	shelter = (0.62 + 0.38*smoothstep(-0.15,0.57,world.y)) * (0.89 + 0.11*up);
-	if (finish < 1.5) {
+	if (finish > 5.5 && finish < 6.5 && COLOR.a < .75) {
+		float beat = sin(8.4*TIME+UV.y);
+		VERTEX.y += UV.x*.086*beat;
+		stain *= 1.0+.043*beat;
+	} else if (finish < 1.5) {
 		UV = UV * vec2(0.84,0.59) + MODEL_MATRIX[3].xz * vec2(0.216,0.317);
 	} else if (finish < 2.5) {
 		vec3 n = abs(normalize(mat3(MODEL_MATRIX)*NORMAL));
