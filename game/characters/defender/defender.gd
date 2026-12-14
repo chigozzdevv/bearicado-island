@@ -24,6 +24,7 @@ var _tap_window := 0.0
 var _sidestep_wait := 0.0
 var _lean := 0.0
 var aim_scale := 1.0
+var focused := false
 var _impact_left := 0.0
 var _impact_strength := 0.0
 var touch_input := Vector2.ZERO
@@ -216,6 +217,7 @@ func _surface_under_boot() -> String:
 
 func _process(delta: float) -> void:
 	_impact_left = maxf(0.0,_impact_left-delta)
+	aim_scale = move_toward(aim_scale,.62 if focused else 1.,delta*5.7)
 	var turn := wrapf(_yaw_goal - _yaw, -PI, PI)
 	var ease := 1.0 - exp(-30.0 * delta)
 	var swivel := turn * ease
@@ -325,6 +327,7 @@ func night_weapon(enabled: bool, rifle: bool, animate_switch := false) -> void:
 	if not enabled:
 		_impulse = Vector3.ZERO
 	aim_scale = 1.0
+	focused = false
 	_hands.night_weapon(enabled,rifle,animate_switch)
 
 func impact(strength: float) -> void:

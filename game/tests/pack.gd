@@ -153,6 +153,8 @@ func run() -> void:
 	var behind:=Vector3(0,.9,8.8)
 	var exposed:=b.position+Vector3(0,1.0,2.5)
 	var torso:=b.position+Vector3.UP*1.0
+	check(not pack.on_target(behind,behind.direction_to(torso),45.,false) and not pack.on_target(behind,behind.direction_to(torso),3.6,true),"The reticle never lights through the intact gate")
+	check(pack.on_target(exposed,exposed.direction_to(torso),2.32,true) and pack.on_target(exposed,exposed.direction_to(torso),45.,false) and b.hp==100,"A visible coat lights the reticle without touching the bear")
 	check(not pack.shoot(behind,behind.direction_to(torso),50,50) and not pack.strike(behind,behind.direction_to(torso),3.6,34),"sword and rifle respect actual timber cover")
 	check(pack.shoot(exposed,exposed.direction_to(torso),45,50) and b.hp==50,"exposed grizzly takes one rifle round and flinches")
 	check(b.pelt._flinch==1.0 and b._blood.emitting,"contact flinch and localized particles start with the hit")
@@ -161,6 +163,7 @@ func run() -> void:
 	check(not pack.shoot(exposed,Vector3.UP,45,50),"misses do not reduce bear health")
 	var edge := b.pelt.shape.entry(b.to_local(exposed)/b.size,b.global_basis.inverse()*Vector3(0,-.09,-1).normalized()/b.size,3.)
 	check(absf(edge-1.007)<.035,"The contact surface follows the back of the standing grizzly")
+	check(not pack.on_target(exposed,exposed.direction_to(torso),edge-.04,true),"The reticle stays clear until the swing can reach the coat")
 	check(not pack.strike(exposed,exposed.direction_to(torso),edge-.04,34) and b.hp==50,"A swing short of the coat misses")
 	exposed = torso + Vector3(0, 0.19, 1.65)
 	check(pack.strike(exposed,exposed.direction_to(torso),2.32,34) and b.hp==16 and b.state=="stagger","close direct blade contact deals 34 and staggers the bear")
@@ -435,6 +438,9 @@ func challenge() -> void:
 	boss.pelt.shape.dirty = true
 	var distance := boss.pelt.shape.entry(head+Vector3.LEFT*3.,Vector3.RIGHT,5.)
 	check(distance>2. and distance<3.,"Contact follows the raised head")
+	var raised := boss.pelt.to_global(head)
+	var across := raised + Vector3.LEFT*3.0
+	check(pack.on_target(across,Vector3.RIGHT,45.,false) and not pack.on_target(across+Vector3.UP*2.,Vector3.RIGHT,45.,false),"The reticle follows the head through the rise")
 	await simulate(8,{})
 	check(scout.state=="flank","The smaller animal gives the charge room")
 	var line := boss.committed

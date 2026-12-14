@@ -1027,63 +1027,45 @@ func _impact(b: Bear, amount: int, origin: Vector3, contact: Vector3, stagger :=
 		self.confirmed.emit(contact, float(b.hp)/maxi(1,b.initial_hp))
 	if b.hp==0:defeated.emit(b.id,b.kind)
 
-func shoot(from:Vector3,dir:Vector3,reach:float,amount:int) -> bool:
-	var forward:=dir.normalized()
-	if forward.is_zero_approx() or amount<=0:return false
-	var nearest:Bear
-	var best:=reach
-	for b in bears:
-		if b.hp<=0:continue
-		var origin:=b.pelt.to_local(from)
-		var ray:Vector3=b.global_basis.inverse()*forward/b.size
-		var t:=b.pelt.shape.entry(origin,ray,best)
-		if t<best:
-			best=t
-			nearest=b
-	if nearest==null or not _visible_line(from,from+forward*best):return false
-	_impact(nearest, amount, from, from + forward * best)
-	return true
 
-func _sweep(from:Vector3,dir:Vector3,reach:float,degrees:float) -> Bear:
-	var forward:=dir.normalized()
-	var nearest:Bear
-	var best:=reach*reach
-	for b in bears:
-		if b.hp<=0:continue
-		var target:=b.global_position+Vector3.UP*1.11*b.size
-		var diff:=target-from
-		var d:=diff.length_squared()
-		if d<best and forward.dot(diff.normalized())>=cos(deg_to_rad(degrees)) and _visible_line(from,target):
-			best=d
-			nearest=b
-	return nearest
+func shoot(from:Vector3,dir:Vector3,reach:float,amount:int) -> bool:
+	return amount>0 and _trace(from,dir,reach,false,amount)
 
 func strike(from:Vector3,dir:Vector3,radius:float,amount:int) -> bool:
-	if amount<=0:return false
-	var forward := dir.normalized()
-	var sweep := forward.cross(Vector3.UP).normalized()
-	var target: Bear
-	var distance := radius
-	var contact := Vector3.ZERO
-	var clean := false
-	for angle: float in [0.0, 12.0, -12.0, 23.0, -23.0, 34.0, -34.0]:
-		var stroke := (forward + sweep * tan(deg_to_rad(angle)) - Vector3.UP * 0.09).normalized()
-		for b in bears:
-			if b.hp <= 0:
-				continue
-			var origin := b.pelt.to_local(from)
-			var ray := b.global_basis.inverse() * stroke / b.size
-			var depth := b.pelt.shape.entry(origin,ray,distance)
-			if depth < distance and _visible_line(from, from + stroke * depth):
-				distance = depth
-				contact = from + stroke * depth
-				clean = absf(angle) <= 23.0 and depth <= radius * 0.88
-				target = b
-	if not target:
-		return false
-	_impact(target, amount if clean else roundi(amount * 0.68), from, contact, clean)
-	return true
+	return amount>0 and _trace(from,dir,radius,true,amount)
 
-func closest_in_cone(from:Vector3,dir:Vector3,distance:float,angle_degrees:float) -> Vector3:
-	var b:=_sweep(from,dir,distance,angle_degrees)
-	return b.global_position+Vector3.UP*1.11*b.size if b else Vector3.INF
+func on_target(from: Vector3, dir: Vector3, reach: float, swing: bool) -> bool:
+	return _trace(from,dir,reach,swing,0)
+
+const LINE := [0.]
+const STROKES := [0.,12.,-12.,23.,-23.,34.,-34.]
+
+# Reticle and contact read the same moving joints and the same cover.
+func _trace(from: Vector3, dir: Vector3, reach: float, swing: bool, amount: int) -> bool:
+	if dir.is_zero_approx(): return false
+	var forward := dir.normalized()
+	var sweep := forward.cross(Vector3.UP).normalized() if swing else Vector3.ZERO
+	var target: Bear
+	var distance := reach
+	var contact := Vector3.ZERO
+	var clean := true
+	for b in bears:
+		if b.hp<=0: continue
+		var origin := b.pelt.to_local(from)
+		var inverse := b.global_basis.inverse().scaled(Vector3.ONE/b.size)
+		if swing and (origin-Vector3.UP).length() > 2.1 + distance/b.size: continue
+		for angle: float in (STROKES if swing else LINE):
+			var stroke := forward
+			if swing: stroke = (forward + sweep * tan(deg_to_rad(angle)) - Vector3.UP*.09).normalized()
+			var depth := b.pelt.shape.entry(origin, inverse*stroke, distance)
+			if depth >= distance: continue
+			var point := from+stroke*depth
+			if not _visible_line(from,point): continue
+			if amount == 0: return true
+			distance = depth
+			contact = point
+			clean = not swing or (absf(angle)<=23. and depth<=reach*.88)
+			target = b
+	if not target: return false
+	_impact(target, amount if clean else roundi(amount*.68), from, contact, swing and clean)
+	return true
