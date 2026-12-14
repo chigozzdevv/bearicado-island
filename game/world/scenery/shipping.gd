@@ -13,22 +13,28 @@ const FRAMES := [
 	Vector3(0,2.4,1.72), Vector3(3.21,2.37,1.83),Vector3(4.85,1.97,2.03),
 	Vector3(6.51,.94,2.54),Vector3(7.46,.035,2.89)
 ]
-var _swell := 0.0
+const BERTH := Vector3(-34.48,WATERLINE,6.11)
+var _swell := 0.
+var voyage := 0.
 
 
 static func alongside(parent: Node3D, palette: Dictionary) -> void:
 	var vessel := new() as Node3D
 	vessel.name = "Coaster"
 	parent.add_child(vessel)
-	vessel.position = Vector3(-34.48,WATERLINE,6.11)
+	vessel.position = BERTH
 	vessel.rotation.y = .058
 	Batch.mount(vessel,palette,"Freighter",_freighter)
 	Batch.mount(parent,palette,"WharfIronwork",_ironwork)
+	Batch.mount(parent,palette,"MooringLines",ties)
 
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
 	_swell = fmod(_swell+delta,TAU*100.)
+	position.x = BERTH.x - voyage*(.79+.41*voyage)
+	position.z = BERTH.z + voyage*(.32+.51*voyage)
+	rotation.y = .058-smoothstep(.35,6.11,voyage)*.84
 	position.y = WATERLINE + .079*sin(_swell*1.72) + .038*sin(_swell*2.7+.61)
 	rotation.x = .012*sin(_swell*1.26)
 	rotation.z = .026*sin(_swell*1.43+.8)
@@ -65,9 +71,13 @@ static func _hull(g: Batch, paint: Color, abandoned := false) -> void:
 				g.beam(a,b,.12,"iron")
 				g.panel(Vector3(0,a.y,a.z),a,b,Vector3(0,b.y,b.z),Vector3.UP,Color("#76694d"),Batch.WOOD)
 				if not abandoned or i%3!=0:
-					g.pole(a+down,a+Vector3.UP*.69,.044,.036,TAR,5)
-					g.pole(a+Vector3.UP*.68,b+Vector3.UP*.68,.03,.03,TAR,5)
-					g.cable(a+Vector3.UP*.39,b+Vector3.UP*.39,.057,.015,TAR,5)
+					# Keep the gangway clear between the last two rail sections.
+					var start := a.lerp(b,.308) if s>0 and i==5 and not abandoned else a
+					var end := a.lerp(b,.581) if s>0 and i==4 and not abandoned else b
+					g.pole(start+down,start+Vector3.UP*.69,.044,.036,TAR,5)
+					if end!=b: g.pole(end+down,end+Vector3.UP*.69,.044,.036,TAR,5)
+					g.pole(start+Vector3.UP*.68,end+Vector3.UP*.68,.03,.03,TAR,5)
+					g.cable(start+Vector3.UP*.39,end+Vector3.UP*.39,.057,.015,TAR,5)
 				if i<4 and not abandoned:
 					for k in 2:
 						var pintle := a.lerp(b,k*.44+.23)
@@ -115,14 +125,23 @@ static func _freighter(g: Batch) -> void:
 		var y := 3.81+1.76*i
 		g.board(Vector3(0,y,-3.73),Vector3(3.99,.16,3.78),"iron")
 		g.board(Vector3(0,y+.11,-3.73),Vector3(3.97,.086,3.77),"snow")
-	for i in 2:
-		var a := Vector3(0,1.82,-.66+2.6*i)
-		g.board(a+Vector3.UP*.39,Vector3(3.54,.99,2.46),"iron")
-		g.board(a+Vector3.UP*.91,Vector3(3.64,.15,2.51),"dark")
-		g.board(a+Vector3.UP*.99,Vector3(3.62,.08,2.36),"snow")
-		for s: float in [-1,1]:
-			for z: float in [-.79,.79]:
-				g.beam(a+Vector3(1.95*s,-.09,z),a+Vector3(s*1.64,.97,z),.096,"cloth")
+	var hatch := Vector3(0,1.82,-.389)
+	g.board(hatch+Vector3.UP*.39,Vector3(3.54,.99,2.88),"iron")
+	g.board(hatch+Vector3.UP*.91,Vector3(3.64,.15,2.94),"dark")
+	g.board(hatch+Vector3.UP*.99,Vector3(3.62,.08,2.86),"snow")
+	for s: float in [-1,1]:
+		for z: float in [-.93,.93]:
+			g.beam(hatch+Vector3(1.95*s,-.09,z),hatch+Vector3(s*1.64,.97,z),.096,"cloth")
+	for i in 14:
+		g.board(Vector3(0,1.817,1.31+i*.204),Vector3(4.09,.104,.198),"pale" if i%4==0 else "wood")
+	# The cot feet rest on the two deck cradles once the carriers kneel.
+	for x in [-.908,.794]:
+		var bed := Vector3(x,2.286,2.94)
+		g.board(bed,Vector3(.158,.088,.883),"red_boards")
+		for s in [-1,1]:
+			var foot := bed+Vector3(0,0,s*.341)
+			g.beam(foot+Vector3.DOWN*.435,foot,.095,"iron")
+			g.board(foot+Vector3.UP*.046,Vector3(.178,.043,.144),"cut")
 	var mast := Vector3(0,1.93,4.43)
 	g.pole(mast,mast+Vector3.UP*5.58,.15,.082,Color("#af692c"))
 	g.beam(mast+Vector3(0,4.63,0),mast+Vector3(.61,4.06,-4.3),.15,"cloth")
@@ -176,8 +195,8 @@ static func _ironwork(g: Batch) -> void:
 			var pin := Vector3(x,4.31,6.65)
 			g.pole(pin+Vector3.RIGHT*.24,pin-Vector3.RIGHT*.24,.243,.243,TAR,12)
 			g.ring(pin+Vector3.RIGHT*.25,Vector3.RIGHT,.183,.026,ROPE,12)
-		var rim := Vector3(-29.77,.093,6.65+s*2.43)
-		g.pole(rim+Vector3.DOWN*2.68,rim+Vector3.UP*.45,.174,.141,Color("#524234"),9,Batch.WOOD)
-		g.pole(rim+Vector3.UP*.43,rim+Vector3.UP*.52,.157,.147,Color("#dce6ea"),8,Batch.SNOW)
-		g.cable(rim+Vector3.UP*.17,Vector3(-32.71,-.11,6.63+s*5.16),.15,.039,ROPE)
 		g.board(Vector3(-25.45,4.55,6.65+.29*s),Vector3(8.81,.18,.091),"cloth")
+
+static func ties(g: Batch) -> void:
+	g.cable(Vector3(-29.779,.695,4.228),Vector3(-32.71,-.11,1.47),.17,.032,ROPE,12)
+	g.cable(Vector3(-29.95,.258,9.756),Vector3(-32.91,-.155,11.43),.12,.032,ROPE,12)

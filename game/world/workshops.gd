@@ -112,6 +112,7 @@ static func _salt_works(w,site,batch) -> void:
 
 static func _gantry(w,site,batch) -> void:
 	preload("res://world/scenery/shipping.gd").alongside(site,w._materials)
+	preload("res://world/scenery/gangway.gd").install(w,site)
 	# A flush, walkable board deck. Keep the inshore lane open to the yard.
 	var center := LOAD.lerp(DROP,0.5)
 	for i in 36:
@@ -148,5 +149,5 @@ static func _gantry(w,site,batch) -> void:
 	for end in [LOAD,DROP]:
 		for z in [-0.71,0.71]:
 			batch.box(Transform3D.IDENTITY,end+Vector3.BACK*z,Vector3(1.48,0.05,0.07),"cloth")
-	w._crate(site,center+Vector3(-3.92,0,1.94),0.82)
+	w._crate(site,center+Vector3(-1.59,0,-2.914),0.74)
 	w._crate(site,center+Vector3(1.21,0,-2.04),0.8)

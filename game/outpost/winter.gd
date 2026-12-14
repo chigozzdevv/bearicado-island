@@ -189,6 +189,7 @@ func _palette() -> void:
 	_materials.scenery = facade.duplicate()
 	_materials.scenery.set_shader_parameter("slate",preload("res://assets/textures/basalt.jpg"))
 	_materials.scenery.set_shader_parameter("rime",RIME)
+	_materials.scenery.set_shader_parameter("weave",preload("res://assets/textures/garments/weave.png"))
 	if _mobile:
 		_materials.facade = facade
 		_materials.ocean.set_shader_parameter("ripples",CHOP)

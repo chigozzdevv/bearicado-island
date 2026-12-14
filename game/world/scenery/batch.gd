@@ -3,7 +3,7 @@ extends RefCounted
 ## carries the finish and the slope, leaving the colour free for weathering.
 const Architecture := preload("res://outpost/architecture.gd")
 const Geometry := preload("res://world/geometry.gd")
-enum { PAINT, WOOD, STONE, BASALT, SNOW, ICE, LIGHT }
+enum { PAINT, WOOD, STONE, BASALT, SNOW, ICE, LIGHT, WOOL }
 var boards := Architecture.MeshBatch.new({},true)
 var face := SurfaceTool.new()
 var rng := RandomNumberGenerator.new()

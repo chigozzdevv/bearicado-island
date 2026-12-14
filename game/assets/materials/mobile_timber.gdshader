@@ -5,6 +5,7 @@ uniform vec4 base_color : source_color;
 uniform bool assembled = false;
 uniform sampler2D grain : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D masonry : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D weave : repeat_enable, filter_linear_mipmap;
 uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D rime : repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow_scan : source_color, repeat_enable, filter_linear_mipmap;
@@ -28,6 +29,8 @@ void vertex() {
 		UV *= 0.48;
 	} else if (finish < 4.5) {
 		UV = world.xz * 0.61;
+	} else if (finish>6.5) {
+		UV = (VERTEX.xy+VERTEX.z*vec2(.19,.81))*5.7;
 	} else {
 		UV = UV * vec2(.236,.14);
 	}
@@ -53,6 +56,9 @@ void fragment() {
 			color *= .37+.81*sheet+.67*edge+.23*glaze.b;
 			EMISSION = stain*vec3(.072,.111,.156)*(.21+.68*sheet+.61*edge);
 		}
+	} else if (finish>6.5) {
+		vec3 yarn = texture(weave,UV).rgb;
+		color *= .57+.86*yarn.r+.19*(yarn.g-.5);
 	} else if (finish > 5.5) {
 		EMISSION = stain*1.56;
 	}
