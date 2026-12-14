@@ -68,6 +68,10 @@ func _clothing_distance() -> void:
 	check(outline.active, "Small camera movements do not switch outfits")
 	outline.select(13*13,0)
 	check(not outline.active and actor._face.visible, "Facial animation returns at close range")
+	var coat := actor._body.get_node("Mesh") as MeshInstance3D
+	check(coat.lod_bias < actor._face.lod_bias, "The coat simplifies before the face on Performance")
+	outline.select(2, 2)
+	check(is_equal_approx(coat.lod_bias, 1.0), "High restores garment detail")
 	actor.free()
 
 
