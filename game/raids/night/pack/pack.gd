@@ -422,10 +422,24 @@ func _visible_line(a:Vector3,b:Vector3,allow:String="",person:Node3D=null) -> bo
 	if person and person.is_ancestor_of(obstacle.collider): return true
 	return allow!="" and obstacle.collider.get_meta("night_post","")==allow
 
-func _can_swipe(b:Bear,player:Node3D,reach:float) -> bool:
-	var at:=player.global_position
-	var origin:=b.global_position+Vector3.UP*.91*b.size
-	return b.global_position.distance_squared_to(at)<reach*reach and _visible_line(origin,at+Vector3.UP*.84)
+var _landing := PhysicsShapeQueryParameters3D.new()
+
+func _can_swipe(b:Bear,player:Node3D,reach:float,need_space:=true) -> bool:
+	var at := player.global_position
+	var offset := at-b.global_position
+	if offset.length_squared()>=reach*reach: return false
+	var origin := b.global_position+Vector3.UP*.91*b.size
+	if not _visible_line(origin,at+Vector3.UP*.84): return false
+	var contact := 1.56*b.size+.66
+	if not need_space or offset.length_squared()<=contact*contact: return true
+	# Sight through a gap between bollards does not mean the shoulders
+	# can follow. Test the body at the nearest point of contact.
+	var mid := at-offset.normalized()*(contact-.12)
+	var turn := Basis(Vector3.UP,atan2(-offset.x,-offset.z))
+	_landing.shape = b._shape
+	_landing.collision_mask = 1 | 4
+	_landing.transform = Transform3D(turn,mid)*b._body.transform
+	return get_world_3d().direct_space_state.intersect_shape(_landing,1).is_empty()
 
 func _make_room(b: Bear, at: Vector3) -> bool:
 	# Two animals cannot land on the same patch of snow. When one has
@@ -659,7 +673,7 @@ func _read_pack(player: Node3D) -> void:
 		var at := b.global_position
 		var gap := at.distance_to(point)
 		var keeper := at.distance_to(player.global_position)
-		if keeper + 0.65 < gap and keeper < 6.0 and _can_swipe(b,player,6.0): continue
+		if keeper + 0.65 < gap and keeper < 6.0 and _can_swipe(b,player,6.0,false): continue
 		if gap > 17.0: continue
 		var score := gap - (1.4 if b.id == _chaser else 0.0) - (1.5 if b.assignment=="intercept" else 0.0)
 		if score >= closest: continue
@@ -677,7 +691,7 @@ func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 			b.snagged=true
 			b.startle(away)
 			return
-	if (is_instance_valid(escort) or convoy or b.crossed or worksite) and _time < b.provoked_until and _can_swipe(b,player,8.0):
+	if (is_instance_valid(escort) or convoy or b.crossed or worksite) and _time < b.provoked_until and _can_swipe(b,player,8.0,false):
 		if _can_swipe(b,player,2.55): _attack(b,"player",player.global_position)
 		else: _pursue(b,player,delta)
 		return
@@ -706,7 +720,7 @@ func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 			_engaged[civilian.get_instance_id()] = true
 			return
 	if hunt or (b.crossed and _open(opened, "storehouse")):
-		if b.kind == "old_red" and hunt and b.charge_rest <= 0.0 and at.distance_squared_to(player.global_position)>22.0 and _can_swipe(b,player,10.6):
+		if b.kind == "old_red" and hunt and b.charge_rest <= 0.0 and at.distance_squared_to(player.global_position)>22.0 and _can_swipe(b,player,10.6,false):
 			# Pick one line in open ground. No retargeting when the player moves.
 			_attack(b, "player", player.global_position)
 			b.state = "brace"

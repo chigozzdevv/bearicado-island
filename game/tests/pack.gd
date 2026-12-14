@@ -373,6 +373,15 @@ func river_paths(island: Winter) -> void:
 	check(pack.paths._checked == 0, "A cub taking the open flank needs no grid survey")
 	await pursue_from(14, "cub", start)
 	check(pack.paths.recoveries > 0, "The opposite flank recovers at the bridge rope")
+	cart._ramp()
+	player.position = Vector3(15.41,.06,-4.72)
+	var gap := Vector3(14.346,.018,-2.247)
+	var hits_before := player_hits
+	await pursue_from(19,"grizzly",gap)
+	var animal := pack.bears[0]
+	check(animal.position.distance_to(gap)>1.,"A grizzly goes around a gap narrower than its shoulders")
+	await simulate(120,{})
+	check(player_hits==hits_before+1,"The bear can reach a keeper sheltering beside the ramp")
 	pack.convoy = null
 	pack.delivery_safe = false
 	cart.free()
