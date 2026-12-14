@@ -7,6 +7,9 @@ var lamp: MeshInstance3D
 var _wick: OmniLight3D
 var _time := 0.
 var _reply := 5.
+var _flare := 2.
+var _answering := false
+var shield := 1.
 var _searching := false
 var _amplitude := 0.
 var _swing := Vector2.ZERO
@@ -34,8 +37,18 @@ func equip(person, palette: Dictionary) -> void:
 
 func answer(last: bool) -> void:
 	_searching = last
+	_answering = last
+	if last: _flare = 0.
 	_amplitude = 1. if last else .78
 	_reply = 0.
+
+
+# A single flash at the top of the first real lift. Later waves of the
+# lamp help the keeper find her, but the bears have seen it by then.
+func flash() -> Vector3:
+	if not _answering or lift<.64 or _flare>1.45: return Vector3.INF
+	_answering = false
+	return _wick.global_position
 
 
 func found() -> void:
@@ -45,9 +58,11 @@ func found() -> void:
 func advance(person, delta: float, danger: float) -> void:
 	_time += delta
 	_reply += delta
+	_flare = minf(2.,_flare+delta)
+	shield = 1.-smoothstep(.0,.42,_flare)*(1.-smoothstep(1.16,1.94,_flare))
 	if _searching and _reply>4.66: _reply = 0.
 	var up := smoothstep(.16,.88,_reply)*(1.-smoothstep(2.42,3.54,_reply))
-	var safe := 1.-clampf(danger,0.,1.)
+	var safe := 1.-clampf(danger,0.,1.)*shield
 	_quiet = lerpf(_quiet,safe,1.-exp(-10.*delta))
 	_guiding = lerpf(_guiding,float(person._pose=="limp"),1.-exp(-5.*delta))
 	lift = lerpf(lift,up*_quiet*_amplitude,1.-exp(-12.*delta))
@@ -79,7 +94,7 @@ func place(person, i: int) -> void:
 		var hand: Vector3 = person._body.transform*rest.lerp(walk,_guiding)
 		# Brace the lamp during the forward bend, then lower it into the gait.
 		var lift_clear := smoothstep(.015,.39,_guiding)*smoothstep(.0,.52,person._kneel)
-		hand.y = lerpf(hand.y,.698,lift_clear)
+		hand.y = maxf(.607,lerpf(hand.y,.698,lift_clear))
 		var aim: Vector3 = person._body.transform.affine_inverse()*hand
 		Duties.reach(arm,elbow,aim.lerp(reply,lift),1.,1.)
 	else:
@@ -104,6 +119,8 @@ func hang(person, delta: float) -> void:
 			left -= dt
 		_speed = speed
 	_pivot = pivot
-	_wick.light_energy = .89+.35*lift+.079*cos(_time*14.27)
+	var pulse := smoothstep(.49,.73,_flare)*(1.-smoothstep(.73,1.37,_flare))
+	_wick.light_energy = .89+.35*lift+.079*cos(_time*14.27)+1.88*pulse
+	_wick.omni_range = 2.92+2.25*pulse
 	var base: Basis = person._body.basis * person._arms[1].basis * person._elbows[1].basis
 	lamp.basis = base.inverse() * Basis(Vector3.RIGHT,_swing.x) * Basis(Vector3.BACK,_swing.y) * Basis(Vector3.UP,.587)

@@ -493,7 +493,7 @@ func _process(delta: float) -> void:
 		if _offer>0. and i==0:
 			var offered := Vector3(-.136,.334+.142*_kneel,-.488)
 			Duties.reach(_arms[i],_elbows[i],offered,-1.,_offer)
-		alarm.shield(_arms[i],_elbows[i],i)
+		alarm.shield(_arms[i],_elbows[i],i,patrol.shield if patrol and i==1 else 1.)
 		if rail_load:
 			var grip := _body.to_local(rail_load.to_global(rail_grips[i]))
 			Duties.reach(_arms[i],_elbows[i],grip,-1. if i==0 else 1.,rail_weight)

@@ -43,8 +43,9 @@ func step(actor: Node3D,delta:float) -> void:
 		turn=move_toward(turn,clampf(desired,-1.35,1.35),delta*5.8)
 	focus=lerpf(focus,float(watching),1.0-exp(-delta*(16.0 if watching else 4.8)))
 
-func shield(arm:Node3D,elbow:Node3D,index:int) -> void:
-	if shelter<=0: return
+func shield(arm:Node3D,elbow:Node3D,index:int,weight:=1.) -> void:
+	var pose := shelter*weight
+	if pose<=0: return
 	var near_side := (_side>0)==(index==0)
-	arm.rotation=arm.rotation.lerp(Vector3(1.26 if near_side else 0.66,0.23*_side,-0.28 if index==0 else 0.28),shelter)
-	elbow.rotation.x=lerpf(elbow.rotation.x,1.42 if near_side else 1.08,shelter)
+	arm.rotation=arm.rotation.lerp(Vector3(1.26 if near_side else 0.66,0.23*_side,-0.28 if index==0 else 0.28),pose)
+	elbow.rotation.x=lerpf(elbow.rotation.x,1.42 if near_side else 1.08,pose)

@@ -412,10 +412,14 @@ func advance(delta: float) -> void:
 			# A burst of heat buys breathing room. Old Red stands his ground.
 			pack.scatter(field.FIRE,6.8)
 			round.player_health=mini(100,round.player_health+10)
-		if journey=="lamps" and field.stage>stage:
-			var lit: Vector3 = field.LIGHTS[stage]
-			pack.scatter(lit,5.6)
-			_cue("aurora",lit,-11.0,0.87)
+		if journey=="lamps":
+			if field.stage>stage:
+				var lit: Vector3 = field.LIGHTS[stage]
+				pack.scatter(lit,5.6)
+				_cue("aurora",lit,-11.0,0.87)
+			if field.stage==field.LIGHTS.size():
+				var light: Vector3 = field.tova.patrol.flash()
+				if light.is_finite(): pack.ward_scout(light)
 		if district: round.work_changed(field.stage,round.objective_done)
 		elif journey in ["lamps","guide","winch"]: round.work_changed(field.ambush_step(),round.objective_done)
 		if operating and stage == field.stage:

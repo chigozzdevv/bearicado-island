@@ -542,6 +542,24 @@ func scatter(at: Vector3, radius: float) -> void:
 		if offset.length()>radius or offset.length()<0.12 or not _exposed(b,at): continue
 		b.startle(offset.normalized())
 
+func ward_scout(light: Vector3) -> void:
+	if not is_instance_valid(escort): return
+	for b in bears:
+		if b.hp<=0 or b.kind=="old_red" or b.state not in ["approach","flank","warn"]: continue
+		if b.id!=_chaser and b.victim!=escort: continue
+		var eyes := b.global_position + Vector3.UP*(1.16*b.size)
+		var away := eyes-light
+		away.y = 0.
+		if away.length_squared()>22. or not _visible_line(eyes,light,"",escort): continue
+		b.startle(away.normalized())
+		b.break_until = _time+4.4
+		b.target = ""
+		b.victim = null
+		_chaser = -1
+		_consider_at = 0.
+		break
+
+
 func beacon(origin: Vector3, direction: Vector3) -> void:
 	# The first sweep buys a moment on the jetty. A bear that has seen
 	# the light before will keep coming on the next revolution.

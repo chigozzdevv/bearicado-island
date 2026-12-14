@@ -119,14 +119,32 @@ func scout(winter) -> void:
 	var low := INF
 	var peak_step := 0.
 	var previous := Vector3.INF
+	var pack := preload("res://raids/night/pack/pack.gd").new()
+	root.add_child(pack)
+	pack.escort = tova
+	var animal := pack._new_bear()
+	var close := tova.to_global(Vector3(0,0,-1.84))
+	var flashes := 0
 	for f in 480:
-		if f==60: tova.patrol.answer(true)
+		if f==60:
+			tova.patrol.answer(true)
+			animal.deploy(1,"grizzly","gate",0,close,close.direction_to(tova.position),0)
+			animal.victim = tova
+			pack._attack(animal,"person",tova.position)
+			tova.watch_pack(close,true)
+		if f==124: tova.watch_pack(Vector3.INF,false)
 		if f==216: tova.patrol.found()
 		if f==280:
 			tova.set_pose("limp")
 			tova.set_motion(.71)
 		tova._process(1./60.)
 		if f<56: continue
+		var light := tova.patrol.flash()
+		if light.is_finite():
+			flashes += 1
+			pack.ward_scout(light)
+			check(f>92 and f<122 and animal.state=="stagger" and not animal.victim,
+				"Tova turns the first bear away as the lamp rises")
 		if f==58:
 			var front := tova._boots[0].to_global(Vector3(0,-Crew.SOLE_HEIGHT,-.05))
 			check(absf(front.y)<.015 and tova._contacts.visible_instance_count==4,
@@ -137,6 +155,8 @@ func scout(winter) -> void:
 		grip = maxf(grip,lamp.global_position.distance_to(tova._elbows[1].to_global(Duties.PALM)))
 		if previous.is_finite(): peak_step = maxf(peak_step,previous.distance_to(lamp.global_position))
 		previous = lamp.global_position
+	check(flashes==1,"Only her first flash stops an attack")
+	pack.free()
 	check(lift>.16,"Tova raises the lamp above her head by %.3f m" % lift)
 	check(grip<.003 and low>.16 and tilt>.89,"The lamp swings from the mitten and clears the snow (%.3f m, %.3f m, %.3f)" % [grip,low,tilt])
 	check(peak_step<.083,"The lamp follows her through standing and limping (%.3f m per frame)" % peak_step)
