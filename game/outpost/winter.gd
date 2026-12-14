@@ -1247,6 +1247,8 @@ func _solid(parent: Node3D, pos: Vector3, size: Vector3) -> StaticBody3D:
 	body.add_child(collision)
 	parent.add_child(body)
 	body.position = pos
+	if size.y>.54 and maxf(size.x,size.z)<.47:
+		body.set_meta(&"upright",true)
 	return body
 
 

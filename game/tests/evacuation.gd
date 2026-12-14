@@ -42,6 +42,25 @@ func run() -> void:
 		await physics_frame
 		if keeper.position.x>-28.9: break
 	check(keeper.position.x>-29.5,"A keeper can walk back ashore from the ship at %.2f" % keeper.position.x)
+	# Coming back from the rail, the straight line to the bollard
+	# passes through the crane support.
+	var passed := 0
+	var gap := INF
+	var upright := Vector3(-29.11,.092,5.17)
+	for j in 15:
+		var side: float = [-.11,-.05,0.,.04,.17][j%5]
+		keeper.position = upright+Vector3(side,.042,1.278)
+		keeper.velocity = Vector3.ZERO
+		for i in 115:
+			var delta: Vector3 = Gang.POST+Vector3(.89,0,.03)-keeper.position
+			delta.y = 0.
+			keeper.touch_input = Vector2(delta.x,delta.z).normalized()*[.55,.78,1.][j/5]
+			if delta.length()<.24:
+				passed+=1
+				break
+			await physics_frame
+			gap = minf(gap,keeper.position.distance_to(upright))
+	check(passed==15 and gap>.34,"Reach the mooring from %d/15 approaches without clipping the crane, nearest %.3fm" % [passed,gap])
 	keeper.touch_input=Vector2.ZERO
 	keeper.position=Vector3(-26.,.172,6.41)
 	keeper.velocity=Vector3.ZERO

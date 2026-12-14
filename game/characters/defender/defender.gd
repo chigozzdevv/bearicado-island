@@ -117,27 +117,39 @@ func _sidestep(target: Vector3, delta: float) -> void:
 		_last_side = side
 		_tap_window = 0.28
 
-# A moving villager can meet the player head-on in a narrow lane. Keep
-# both capsules solid and use the free tangent when a normal slide stalls.
-func _pass_villager(target: Vector3) -> Vector3:
+# Follow the near side of a post or passer-by when a head-on slide
+# stalls. Broad walls, barriers and opponents never steer the keeper.
+func _pass_obstacle(target: Vector3) -> Vector3:
 	if target.length_squared()<0.12: return target
 	for i in get_slide_collision_count():
 		var collision := get_slide_collision(i)
-		var body := collision.get_collider() as AnimatableBody3D
-		if not body or body.name != &"VillagerBody": continue
+		var body := collision.get_collider() as PhysicsBody3D
+		if not body: continue
+		var post := body.has_meta(&"upright")
+		if not post and body.name!=&"VillagerBody": continue
 		var normal := collision.get_normal()
 		normal.y = 0
 		normal = normal.normalized()
 		if normal.dot(target.normalized()) > -0.68: continue
 		var tangent := normal.cross(Vector3.UP)
-		if tangent.dot(target)<-0.001: tangent = -tangent
-		if test_move(global_transform,tangent*0.09): tangent = -tangent
+		var side := tangent.dot(global_position-body.global_position)
+		var heading := tangent.dot(target.normalized())
+		if post and absf(heading)>.48: continue
+		if post and absf(side)>.058 and absf(heading)<.14:
+			if side<0.: tangent = -tangent
+		elif heading<-.001: tangent = -tangent
+		# Keep the check above uneven snow to avoid treating a gentle
+		# uphill tangent as another obstruction.
+		var probe := global_transform.translated(Vector3.UP*.039)
+		if test_move(probe,tangent*.09):
+			tangent = -tangent
+			if test_move(probe,tangent*.09): return target
 		return (target*0.4+tangent*target.length()*0.77).limit_length(target.length())
 	return target
 
 func _physics_process(delta: float) -> void:
 	if at_helm: return
-	var target := _pass_villager(reach.advance(self,_movement_target(),delta))
+	var target := _pass_obstacle(reach.advance(self,_movement_target(),delta))
 	var planar := Vector3(velocity.x, 0.0, velocity.z) - _impulse
 	_sidestep(Vector3.ZERO if reach.weight>0 else target, delta)
 	var rate := 47.0 if in_night else BRAKING
