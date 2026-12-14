@@ -28,8 +28,7 @@ static func _post(w, site, batch, foot: Vector3, height: float, width := 0.18) -
 	w._solid(site,axis,Vector3(width,height,width))
 
 static func _sawmill(w, site, batch) -> void:
-	# A load slides uphill into the stacker. The centre of the trestle
-	# remains open so the player can walk through it after delivery.
+	preload("res://world/scenery/mill.gd").install(w,site,MILL)
 	for sign_x in [-1.0,1.0]:
 		var side: Vector3 = Vector3.RIGHT*sign_x
 		batch.box(Transform3D.IDENTITY,RAIL.lerp(MILL,0.5)+side*0.54+Vector3.UP*0.062,Vector3(0.08,0.075,7.28),"iron")

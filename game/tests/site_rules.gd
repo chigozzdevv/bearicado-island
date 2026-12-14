@@ -27,6 +27,17 @@ func run():
 	var night=game._night
 	var logs=night.field
 	check(night.district=="pine" and logs.capacity==100,"No timber leaves the load unreinforced")
+	logs.cart.position = logs.Works.MILL
+	check(logs._logs.size()==5 and absf(logs._logs[2].position.z)<.01,"Stacker starts with five logs")
+	var clearance := INF
+	for frame in 300:
+		logs._stack(1./60.)
+		for i in range(1,logs._logs.size()):
+			var spacing: float = logs._logs[i-1].position.distance_to(logs._logs[i].position)
+			clearance = minf(clearance,spacing)
+	check(clearance>.387,"Separate logs throughout the transfer (%.3f m)" % clearance)
+	check(logs._logs.back().position.z < -1.2 and logs.cargo.z < logs.cart.position.z-1.6,"Loaded rollers become the defence point")
+	check(absf(logs._deck.rotation.x)<.001 and logs._load.position.y<.34,"The empty trolley lowers")
 	var balance := Profile.timber()
 	logs.strike(99)
 	check(logs.strength==1 and night.round.phase!="complete","The last point of cargo strength still matters")

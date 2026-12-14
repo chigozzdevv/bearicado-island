@@ -1,6 +1,8 @@
 extends "res://raids/sites/site.gd"
 ## Walk behind a log trolley. Stay at the crossbar to push, break off to
 ## intercept a raider, then catch the bar wherever the cart rolled to rest.
+const Batch := preload("res://world/scenery/batch.gd")
+const Mill := preload("res://world/scenery/mill.gd")
 const START := Vector3(-19.13,0.11,-2.01)
 const LOCK := Works.RAIL + Vector3(-1.34,0,0.24)
 const BRAKE := Works.MILL + Vector3(1.28,0,1.56)
@@ -14,30 +16,35 @@ var _load: StaticBody3D
 var _track := PhysicsShapeQueryParameters3D.new()
 var blocked := false
 var _rattle := 0.0
+var _deck: MeshInstance3D
+var _chock: MeshInstance3D
+var _fly: MeshInstance3D
+var _logs: Array[MeshInstance3D] = []
+var _transfer := 0.0
 
 func build() -> void:
 	cart = world._branch(self,"LogTrolley",Works.RAIL)
-	world._box(cart,Vector3.UP*0.374,Vector3(1.5,0.15,1.49),"dark")
+	var mat: Dictionary = world._materials
+	Batch.mount(cart,mat,"RailBed",Mill.rail_bed)
+	_deck = Batch.mount(cart,mat,"TimberDeck",Mill.deck)
+	_deck.position = Mill.HINGE
+	_chock = Batch.mount(cart,mat,"LogChock",Mill.chock)
+	_chock.position = Mill.HINGE
+	_fly = Batch.mount(self,mat,"MillWheel",Mill.wheel)
+	_fly.position = Works.MILL + Mill.FLY
 	_load = world._solid(cart,Vector3.UP*0.69,Vector3(1.56,1.11,1.48))
 	_track.shape = _load.get_child(0).shape
 	_track.collision_mask = 8
 	for s in [-1.0,1.0]:
 		for z in [-0.56,0.56]:
-			var tire: MeshInstance3D = world._cylinder(cart,Vector3(0.54*s,0.227,z),0.175,0.175,0.137,"iron",16)
-			tire.rotation.z=PI*0.5
-			world._box(tire,Vector3(0,-0.075*s,0),Vector3(0.21,0.019,0.032),"cut")
+			var tire := Batch.mount(cart,mat,"RailWheel",Mill.rail_wheel)
+			tire.position = Vector3(.54*s,.227,z)
 			_wheels.append(tire)
-		for x in [-0.57,0.57]:
-			world._box(cart,Vector3(x,0.89,0.74*s),Vector3(0.095,1.01,0.075),"iron")
-		world._beam(cart,Vector3(0.53*s,0.4,0.64),Vector3(0.53*s,1.15,0.99),0.044,"iron")
-	world._beam(cart,Vector3(-0.58,1.15,0.99),Vector3(0.58,1.15,0.99),0.064,"pale")
 	for i in 5:
-		var row := 0 if i < 3 else 1
-		var center := Vector3(0.06*sin(i*5.4),0.669+0.365*row,[0.43,0.0,-0.43,0.215,-0.215][i])
-		world._beam(cart,center-Vector3.RIGHT*0.86,center+Vector3.RIGHT*0.86,0.217,"log")
-		for x in [-0.871,0.871]:
-			world._cylinder(cart,center+Vector3.RIGHT*x,0.181,0.184,0.022,"cut",14).rotation.z=PI*0.5
-		if row==1: world._sphere(cart,center+Vector3.UP*0.193,Vector3(1.67,0.08,0.23),"snow")
+		var timber := Batch.mount(cart,mat,"PineLog",Mill.log_roll)
+		timber.position = _rest(i)
+		timber.rotation.x = i*1.35
+		_logs.append(timber)
 	_catch = _lever(LOCK)
 	_hook = _lever(BRAKE)
 	defend(Works.RAIL,"logs")
@@ -52,7 +59,9 @@ func _lever(spot: Vector3) -> Node3D:
 	return lever
 
 func tick(delta:float,state,at:Vector3,using:bool) -> void:
-	if complete: return
+	if complete:
+		_stack(delta)
+		return
 	if stage == 0 or stage == 2:
 		var arm := _catch if stage==0 else _hook
 		var latched := progress(delta,using,1.5)
@@ -92,6 +101,40 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 	if distance >= length-0.001:
 		speed = 0.0
 		step(BRAKE,"Lock the trolley","lock the brake")
+
+func _rest(i: int) -> Vector3:
+	# The logs leave in the order they roll off the front of the tipped load.
+	return Vector3(.048*sin(i*5.4),.656+.363*(i%2),-.427+.214*i)
+
+
+func _stack(delta: float) -> void:
+	if _transfer>=4.76: return
+	var old := _transfer
+	_transfer += delta
+	var opening := smoothstep(0.,.44,_transfer)
+	_chock.rotation.x = -1.64*opening
+	_deck.rotation.x = -.27*(smoothstep(.37,1.81,_transfer)-smoothstep(3.21,4.59,_transfer))
+	_fly.rotation.x -= delta*4.85*(opening-smoothstep(3.,4.76,_transfer))
+	for i in _logs.size():
+		var roll := .43+.39*i
+		var t := clampf((_transfer-roll)/1.44,0.,1.)
+		var p := _rest(i)
+		var start := Mill.HINGE + _deck.basis*(p-Mill.HINGE)
+		var dest := Vector3(p.x,.498+.03*i,-3.058+.445*i)
+		var log_pose := start.lerp(dest,t*t*(1.72-.72*t))
+		# The upper row settles onto the metal rollers as it leaves the bed.
+		var settle := smoothstep(.16,.71,t)
+		var rail := .705+.068*log_pose.z
+		log_pose.y = lerpf(log_pose.y,maxf(dest.y,rail),settle)
+		_logs[i].position = log_pose
+		_logs[i].rotation.x = i*1.35+(log_pose.z-p.z)/.206
+		if old<roll+1.44 and _transfer>=roll+1.44:
+			cue.call("board_step",_logs[i].global_position,-6.,.71+i*.047)
+	if old<3.48 and _transfer>=3.48:
+		cargo = Works.MILL + Vector3.FORWARD*1.87
+		_load.position.y = .307
+		_track.shape.size.y = .49
+
 
 func draw_status(hud,camera:Camera3D,feet:Vector3) -> void:
 	super.draw_status(hud,camera,feet)
