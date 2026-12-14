@@ -9,6 +9,8 @@ var _service: Vector3
 var _unloading := 0.0
 const LANDING := Vector3(-21.65,-0.06,24.01)
 var _rounded := false
+signal swept(origin: Vector3, direction: Vector3)
+var _beam_tick := 0.0
 
 func build() -> void:
 	port.water = world._materials.ocean
@@ -21,6 +23,11 @@ func build() -> void:
 
 func tick(delta:float,state,at:Vector3,using:bool) -> void:
 	port.advance(delta)
+	if stage >= 2:
+		_beam_tick -= delta
+		if _beam_tick <= 0.0:
+			_beam_tick += .074
+			swept.emit(port._shutter.global_position,-port._shutter.global_basis.z)
 	match stage:
 		0:
 			if progress(delta,using,1.32):

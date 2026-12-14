@@ -246,6 +246,7 @@ func _build_beacon(s: Sculpt) -> void:
 	port.add_child(_fitted_cartridge)
 	_shutter = Sculpt.joint(tower, Vector3.UP*2.45, "RotatingReflector")
 	s.oval(_shutter, Vector3(0, 0, 0.19), Vector3(0.39, 0.40, 0.088), BRASS)
+	_light_cone()
 	_lamp = OmniLight3D.new()
 	_lamp.position.y = 2.46
 	_lamp.light_color = Color("#ffce80")
@@ -256,6 +257,30 @@ func _build_beacon(s: Sculpt) -> void:
 	_bell.position = Vector3(1.02, 0.0, -0.04)
 	_bell.rotation.y = 0.30
 	tower.add_child(_bell)
+
+
+func _light_cone() -> void:
+	# A single translucent shell catches the mist along the rotating beam.
+	var mist := SurfaceTool.new()
+	mist.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const LAYERS := [Vector3(.34,.168,.56),Vector3(2.6,.59,.22),Vector3(8.8,1.98,.058),Vector3(16.,3.5,0.)]
+	for i in 18:
+		for n in LAYERS.size()-1:
+			for corner in [0,1,2,2,1,3]:
+				var level: Vector3 = LAYERS[n+corner/2]
+				var angle := TAU*float(i+corner%2)/18.
+				mist.set_normal(Vector3(sin(angle),cos(angle),.22-.175*cos(angle)).normalized())
+				mist.set_color(Color(1.,.79,.44,level.z))
+				mist.add_vertex(Vector3(level.y*sin(angle),level.y*cos(angle)-level.x*.175,-level.x))
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/materials/beacon.gdshader")
+	mist.set_material(mat)
+	mist.index()
+	var cone := MeshInstance3D.new()
+	cone.name = "Sweep"
+	cone.mesh = mist.commit()
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shutter.add_child(cone)
 
 
 func _build_mooring(s: Sculpt) -> void:

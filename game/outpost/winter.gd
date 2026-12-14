@@ -928,6 +928,7 @@ func _crate(parent: Node3D, pos: Vector3, size: float) -> void:
 
 func _build_distance() -> void:
 	preload("res://world/scenery/headlands.gd").build(self,_materials)
+	preload("res://world/scenery/shipping.gd").wreck(get_node("Terrain"),_materials)
 	var clearing := StaticBody3D.new()
 	clearing.name = "SouthClearing"
 	add_child(clearing)

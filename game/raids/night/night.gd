@@ -135,6 +135,7 @@ func configure(player: Node3D, hud: CanvasLayer, winter: Node3D, spec: Dictionar
 		if field is Site and (spec.has("route") or district in Territories.FRONTIER):
 			pack.worksite = field
 			field.startled.connect(pack.scatter)
+			if district == "harbour": field.swept.connect(pack.beacon)
 	elif Field.START.has(journey):
 		field = Field.new()
 		add_child(field)

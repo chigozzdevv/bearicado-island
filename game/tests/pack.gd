@@ -211,6 +211,16 @@ func pack_reactions() -> void:
 	pack.spawn_wave(["gate"],["grizzly"])
 	check(lead.pelt._favour==0 and lead.pelt._wounded==0 and lead.flank_until==0, "A fresh animal inherits no injury or flank cooldown")
 
+	lead.position=Vector3(0,.02,20)
+	var lamp := Vector3(0,2.4,14)
+	pack.beacon(lamp,Vector3.RIGHT)
+	check(lead.state=="approach","Bears outside the beacon's sweep keep moving")
+	pack.beacon(lamp,Vector3.BACK)
+	check(lead.state=="stagger","A passing beam briefly breaks the first approach")
+	lead.state="approach"
+	pack.beacon(lamp,Vector3.BACK)
+	check(lead.state=="approach","The next revolution does not trap the same bear")
+
 
 func bridge_footing() -> void:
 	var bear := pack.bears[0]

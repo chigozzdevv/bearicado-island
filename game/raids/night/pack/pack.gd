@@ -59,6 +59,7 @@ var _store:=Vector3.ZERO
 var _crew:Dictionary={}
 var _crew_cleared:Dictionary={}
 var _absent := {}
+var _saw_beacon := {}
 var _old_scars:=0
 var _next_id:=0
 var _crowd_time:=0.0
@@ -125,6 +126,7 @@ func clear() -> void:
 	_chaser = -1
 	_consider_at = 0.0
 	_absent.clear()
+	_saw_beacon.clear()
 	for v in _voice:v.stop()
 
 func alive() -> int:
@@ -465,6 +467,22 @@ func scatter(at: Vector3, radius: float) -> void:
 		offset.y=0
 		if offset.length()>radius or offset.length()<0.12 or not _exposed(b,at): continue
 		b.startle(offset.normalized())
+
+func beacon(origin: Vector3, direction: Vector3) -> void:
+	# The first sweep buys a moment on the jetty. A bear that has seen
+	# the light before will keep coming on the next revolution.
+	for b in bears:
+		if b.hp<=0 or b.kind=="old_red" or _saw_beacon.has(b.id): continue
+		if b.state not in ["approach","flank","warn","rest"]: continue
+		var point := b.global_position+Vector3.UP*(1.16*b.size)
+		var offset := point-origin
+		offset.y = 0.0
+		if offset.length_squared()>169. or offset.length_squared()<1.0: continue
+		if offset.normalized().dot(direction)<.977: continue
+		if not _visible_line(origin,point): continue
+		_saw_beacon[b.id] = true
+		b.startle(offset.normalized())
+
 
 func _exposed(b: Bear, point: Vector3) -> bool:
 	# Test to the near face of the load. A wall or stack of logs between
