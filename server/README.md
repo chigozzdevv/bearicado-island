@@ -1,10 +1,12 @@
 # Bearicado Island API
 
-The game, Android widget and alerts share one SOL/USD feed. The service also verifies wallet signatures, reads territory deeds and updates the island standings.
+The server shares one SOL/USD feed across the game, widget and alerts. It checks mission results, co-signs Devnet deeds and verifies past mainnet activity for [Trading Post rewards](../README.md#redeem-defi-rewards).
+
+The [Android app](../android/README.md) uses the hosted service by default. Running your own server is only necessary for backend development.
 
 ## Run locally
 
-Use Node.js 22.18 or later. From the repository root, start the service with the example settings.
+Use Node.js 22.18 or later. From the repository root, run these commands.
 
 ```sh
 cd server
@@ -13,45 +15,60 @@ cp -n .env.example .env
 npm start
 ```
 
-In a fresh setup, `GET /health` at `http://127.0.0.1:8080` reports `training`. Open `GET /replays/sol` for a practice encounter without a database or API key. Live prices and wallet verification require live mode.
+In another terminal, check the local service.
 
-## Live mode
+```sh
+curl http://127.0.0.1:8080/health
+curl http://127.0.0.1:8080/replays/sol
+```
 
-Set the [training flag](.env.example#L5) to `0` in your local `.env`, configure the service and restart it. Keep credentials on the server.
+The [example configuration](.env.example) starts in training mode. The health check returns `{"ok":true,"mode":"training"}`. The replay endpoint serves a practice encounter without a database or API key.
+
+## Live service
+
+Set `BEARRICADE_TRAINING_ONLY=0` in your local `.env` and restart the server after configuration. Keep credentials and signing files outside the repository.
 
 | Setting | Purpose |
 | --- | --- |
-| `MONGODB_URI` | Connect to MongoDB Atlas or a replica set with transaction support. |
-| `BEARICADO_ORIGIN` | Set the HTTPS origin used in wallet messages, without a trailing slash. |
-| `COINGECKO_PLAN`, `COINGECKO_KEY` | Use `demo` for snapshots or `pro` with a key for streaming. |
-| `SOLANA_DEVNET_RPC`, `SOLANA_MAINNET_RPC` | Optionally override the RPC endpoints for deeds and mainnet checks. |
-| `ISLAND_ISSUER` | Path to the dedicated Devnet Ed25519 PEM file matching the public issuer in the shipped deed layouts. Required to co-sign new claims. |
-| `ISLAND_SENDER` | Optionally point to a Firebase sender credential for Android alerts. |
+| `MONGODB_URI`, `MONGODB_DB` | MongoDB Atlas or a replica set with transaction support |
+| `BEARICADO_ORIGIN` | HTTPS origin for wallet sign-in, without a trailing slash |
+| `COINGECKO_PLAN`, `COINGECKO_KEY` | `demo` for snapshots or `pro` with a server-side key for streaming |
+| `COINGECKO_PRO_UNTIL` | Optional UTC expiry for temporary Pro access |
+| `ISLAND_ISSUER` | Path to the Devnet issuer PEM matching the public key in the [deed layouts](../game/world/deeds.json) |
+| `ISLAND_SENDER` | Optional path to the Firebase sender credential |
+| `SOLANA_DEVNET_RPC`, `SOLANA_MAINNET_RPC` | Optional RPC overrides for deeds and mainnet checks |
 
-On the Pro plan, the [price service](src/market/stream.ts) shares one CoinGecko subscription across connected games. Market snapshots supply the 24-hour range and cover stream interruptions. For time-limited access, set `COINGECKO_PRO_UNTIL` to the UTC expiry. The service then switches to public snapshots.
+The [price relay](src/market/stream.ts) shares a single subscription. Snapshots supply the 24-hour range and cover stream interruptions. When temporary Pro access ends, the service switches to public snapshots.
 
-## Game endpoints
+## Routes
 
 | Request | Result |
 | --- | --- |
-| `GET /island/current` | SOL price, 24-hour range, observation time and river conditions |
-| `WSS /island/stream` | Current reading followed by new observations |
-| `POST /island/request` and `/island/confirm` | Wallet challenge, signature verification and session |
-| `POST /island/watch` and `/island/checkpoint` | Record the beginning and first completed wave of a section |
-| `POST /island/qualify` | Validate the recorded sections and bind the result to one signed-in wallet |
-| `POST /island/plan` | Check the win and connecting territory, then co-sign a fixed Devnet deed |
-| `POST /island/sync` | Refresh finalized deeds for the linked wallet |
-| `GET /island/standings` | Rank wallets by verified area |
-| `POST /nights/rewards/request` and `/nights/rewards/confirm` | Verify a linked wallet’s mainnet receipt |
+| `GET /island/current` | SOL price, 24-hour range and observation time |
+| `WSS /island/stream` | Current reading and subsequent updates |
+| `POST /island/request` and `/island/confirm` | Issue a wallet challenge and verify the signature |
+| `POST /island/watch` and `/island/checkpoint` | Record the start and first completed wave of a section |
+| `POST /island/qualify` | Check the mission record and bind it to a wallet |
+| `POST /island/plan` | Check the connecting territory and co-sign a Devnet deed |
+| `POST /island/sync` | Refresh finalized holdings |
+| `GET /island/standings` | Rank wallets by verified land area |
+| `POST /nights/rewards/request` and `/nights/rewards/confirm` | Verify wallet ownership and a finalized DeFi receipt |
 
-## Deed verification
+## What the server verifies
 
-The game can start before wallet sign-in. Unclaimed watch records expire after 30 days. The verifier checks server timestamps, client-reported objectives and the expected pack for the reported conditions. It does not simulate the entire fight. The wallet pays the Devnet rent and fee. The issuer signs only the fixed transaction assembled from [the shared layouts](../game/world/deeds.json).
+**Mission results.** The [verifier](src/island/runs.ts) compares client-reported objectives and wave totals with the expected route and server timestamps. Watch records expire after 30 days.
 
-The server derives a separate mint for each wallet and parcel. Solana requires both signatures to create it. The game recognizes only finalized Token-2022 balances with the expected owner, metadata and revoked authorities. The issuer private key stays off both clients.
+**Territory deeds.** Each wallet and territory pair has its own mint. The server and wallet sign the same transaction. The wallet covers Devnet rent and fees. [Ownership checks](src/island/chain.ts) require a finalized Token-2022 balance, matching metadata and revoked authorities.
+
+**DeFi rewards.** The [receipt verifier](src/rewards/receipts.ts) checks the mainnet transaction’s signer, program instruction and balance changes. Signing the verification message moves no funds.
 
 ## Tests
 
-Run `npm run typecheck` and `npm test` from this directory. To include the database integration tests, point the [test connection variable](src/db/store.test.ts#L11) at an isolated MongoDB replica set.
+```sh
+npm run typecheck
+npm test
+```
 
-[Game overview](../README.md) · [HTTP routes](src/http.ts) · [Deployment files](deploy/)
+For database tests, set `BEARRICADE_TEST_MONGO_URI` to an isolated MongoDB replica set. The suite creates and drops temporary databases.
+
+[Game overview](../README.md) · [HTTP handlers](src/http.ts) · [Deployment files](deploy/)
