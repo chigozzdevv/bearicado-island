@@ -14,7 +14,7 @@ const MISSIONS := {
 	"pass": "The village needs iron for the gate. Raise the ore, fire up the forge and guard it while you cast the iron.",
 	"pine": "The north fence is down. Get the trolley to the mill and cut boards to close the gap.",
 	"cove": "Bring both nets to the smokehouse. Bears can steal the fish until you shut the door.",
-	"flats": "The salt pans are freezing over. Open both sluices, light the kiln and keep the bears away.",
+	"flats": "Bears are crossing the ice. Heat both salt pans and open the river gate to break their path.",
 	"wharf": "Cargo hangs over open water. Raise the load and follow it along the wharf. Lower it onto the dock."
 }
 var _key := ""

@@ -27,6 +27,7 @@ var _coat: ShaderMaterial
 var _mark_joint := -1
 var _mark := Vector3.ZERO
 var _spread := 0.0
+var _soaked := 0.
 static var _eye_mesh:SphereMesh
 
 func _ready() -> void:
@@ -104,7 +105,16 @@ func _follow_mark() -> void:
 	_coat.set_shader_parameter("mark",Vector4(spot.x,spot.y,spot.z,_spread))
 
 
+func enter_water(depth: float) -> void:
+	wading = depth
+	position.y = -.499*depth*stride_scale
+	if depth>.07 and depth>_soaked+.034:
+		_soaked = depth
+		_coat.set_shader_parameter("soaked",.16+.543*depth)
+
 func dress(kind:String,scars:int) -> void:
+	_soaked = 0.
+	_coat.set_shader_parameter("soaked",0.)
 	_elapsed=0.0
 	_frost.clear()
 	_mark_joint = -1

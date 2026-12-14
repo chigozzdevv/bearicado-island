@@ -113,6 +113,9 @@ func _waiting_for_load() -> bool:
 	if _workplace=="pine":
 		if wave_number==wave_count: return _work_step<6
 		if wave_number==wave_count-1 and wave_number>1: return _work_step<4
+	if _workplace=="flats":
+		if wave_number==wave_count: return _work_step<5
+		if wave_number==3: return _work_step<2
 	if _workplace=="cove":
 		if wave_number==wave_count: return _work_step<5
 		if wave_number==3: return _work_step<3

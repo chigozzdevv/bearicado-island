@@ -167,4 +167,38 @@ func run():
 	check(field.grip_key()!=grip,"The second valve requires its own tap")
 	field.tick(2.8,state,field.objective,true)
 	check(field.stage==2 and not state.objective_done and not land.practice_can_claim("flats"),"Reopening both feeds still requires the kiln")
+	field.tick(2.6,state,field.objective,true)
+	field.strike(11)
+	var damaged: int = field.strength
+	field.tick(8.35,state,field.objective,false)
+	var gate: Vector3 = field.GATE
+	var shore := Vector3(15.96,0,17.46)
+	var river := Vector3(19.01,0,17.46)
+	check(field.stage==4 and field.cargo==gate and field.strength==damaged and not state.objective_done,
+		"The spillway inherits damage to the salt works")
+	var ray := PhysicsRayQueryParameters3D.create(gate+Vector3(-1.45,1.52,0),river+Vector3.UP*.78,1)
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	check(not space.intersect_ray(ray).is_empty() and field.tide.depth(shore)==0., "Before release the shutter is solid and the stream is frozen")
+	var grip_at: Vector3 = field.tide.grip()
+	field.tick(1.05,state,gate,true)
+	field.tick(.11,state,gate,true)
+	check(field.stage==4 and field.tide.grip().distance_to(grip_at)>.20 and field.tide.opened==0.,
+		"The lever swings before the spillway opens")
+	field.tick(.94,state,gate,true)
+	field.tick(field.melt_time*.472,state,gate,false)
+	await physics_frame
+	check(space.intersect_ray(ray).is_empty() and field.tide.depth(shore)>.73 and field.tide.depth(river)==0.,
+		"The shutter clears the view as the thaw moves from west to east")
+	var raider=game._night.pack.Bear.new()
+	field.add_child(raider)
+	raider.deploy(782,"grizzly","gate",2,river,Vector3.LEFT,0)
+	field.wade(raider)
+	check(raider.pelt.position.y==0. and not state.objective_done,"The far bank is still frozen during the rush")
+	field.tick(field.melt_time*.56,state,gate,false)
+	field.wade(raider)
+	check(raider.pelt.position.y<-.4 and field.stage==6 and field.tide.depth(gate)==0.,
+		"A bear at the far bank begins to wade but the gate stays dry")
+	raider.position=gate
+	field.wade(raider)
+	check(raider.pelt.position.y==0. and raider.pelt.wading==0.,"Stepping ashore restores dry footing")
 	await finish()

@@ -158,6 +158,7 @@ func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3
 	provoked_until = 0.0
 	break_until = 0.0
 	ice_run = false
+	pelt.wading = 0.
 	charge_rest = 0.0
 	flank_until = 0.0
 	warning_time = 0.0
@@ -175,6 +176,7 @@ func face(direction:Vector3,rate:float) -> void:
 		rotation.y=rotate_toward(rotation.y,atan2(-direction.x,-direction.z),rate)
 
 func travel_to(goal:Vector3,speed:float,delta:float,use_avoidance:bool=true) -> void:
+	speed *= 1.-.56*pelt.wading
 	var heading:=goal-global_position
 	heading.y=0
 	var dist:=heading.length()
@@ -267,7 +269,7 @@ func plant() -> void:
 func hit(amount: int, origin: Vector3, contact: Vector3, stagger: bool) -> void:
 	hp = maxi(0, hp - amount)
 	var direction := (contact - origin).normalized()
-	var local := to_local(contact) / size
+	var local := pelt.to_local(contact)
 	var side := direction.dot(global_basis.x)
 	if absf(side) < 0.20:
 		side = -local.x if absf(local.x) > 0.05 else sway_side
@@ -355,14 +357,14 @@ func settle(delta: float) -> void:
 		var tilt := 1.56*roll - .093*rebound
 		var height := lerpf(.90 - .10*fold, .507, roll) + .045*rebound
 		pelt.rotation.z = -_fall_side * tilt
-		pelt.position = Vector3((.42*roll-.9*sin(tilt))*_fall_side, height-.9*cos(tilt), .09*fold) * size
+		pelt.position = Vector3((.42*roll-.9*sin(tilt))*_fall_side, height-.9*cos(tilt)-.499*pelt.wading, .09*fold) * size
 		if before < .40 and _fall_age >= .40:
 			_dust.position = Vector3(.48 * _fall_side, .09, -.21) * size
 			landed.emit(_dust.global_position, size)
 			_dust.restart()
 			_dust.emitting = true
-		if before < .52 and _fall_age >= .52:
-			collision_layer = 0
+		if before < .52 and _fall_age >= .52: collision_layer = 0
+		if before < .52 and _fall_age >= .52 and pelt.wading < .09:
 			var ground := _ground(to_global(Vector3(.18 * _fall_side, 0, -.65) * size))
 			if not ground.is_empty() and ground.normal.y > .71:
 				var frame := Basis(Quaternion(Vector3.UP, ground.normal)) * global_basis

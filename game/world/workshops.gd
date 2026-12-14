@@ -85,6 +85,7 @@ static func _smokehouse(w, site, batch) -> void:
 
 static func _salt_works(w,site,batch) -> void:
 	preload("res://world/scenery/brine.gd").install(w,site,PANS,KILN)
+	preload("res://world/scenery/spillway.gd").install(w,site)
 	for pan: Vector3 in PANS:
 		# Raised masonry edges and an inset crust keep working brine distinct
 		# from the flat snow, even in a whiteout.

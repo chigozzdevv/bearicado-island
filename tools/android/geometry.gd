@@ -67,6 +67,7 @@ func build() -> void:
 	preload("res://world/scenery/smoker.gd").prepare(island,island._materials)
 	preload("res://world/scenery/mill.gd").prepare(island,island._materials)
 	preload("res://world/scenery/sawmill.gd").prepare(island,island._materials)
+	preload("res://world/scenery/spillway.gd").prepare(island,island._materials)
 	if not store._whole or not island._gate_whole:
 		push_error("Missing intact village buildings")
 		quit(1)

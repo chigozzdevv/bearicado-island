@@ -29,6 +29,7 @@ var stride_scale := 1.0
 var head_lead := 0.0
 var _look_ahead := 0.0
 var _speed := 0.0
+var wading := 0.
 var _pace := 0.0
 var weight_shift := 1.0
 var _bank := 0.0
@@ -273,7 +274,7 @@ func _animate(delta: float) -> void:
 		.77*twist+.12*_bank,.86*twist+.12*_bank+.065*swing*_pace*weight_shift-.2*_recoil-.1*limp)
 	_look_ahead = lerpf(_look_ahead, head_lead*(1.0-_collapse), 1.0-exp(-delta*10.0))
 	var tracking := .062*sin(_age*1.09+breath_offset)*(1.0-_pace)*(1.0-_collapse)+_look_ahead*0.54
-	_rotate(_neck,-.116*_head_lag+.026*breathing+.054*swing*_pace-.15*_coil-.08*_swipe-.18*_rush+.18*_stagger-.546*_feeding,
+	_rotate(_neck,.195*wading-.116*_head_lag+.026*breathing+.054*swing*_pace-.15*_coil-.08*_swipe-.18*_rush+.18*_stagger-.546*_feeding,
 		tracking-.53*twist-.35*_recoil+.20*_bank-.47*_collapse*fall_side,.13*_recoil)
 	_rotate(_head,.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+(.10+.26*_high_hit)*recoil+.10*_rush-.10*_collapse+.22*_coil-_feeding*(.21+.047*sin(_age*15.65)),
 		tracking*.5-.32*twist,hand*.07*_coil-.047*swing*_pace-.22*_collapse*fall_side)
@@ -298,6 +299,7 @@ func _animate(delta: float) -> void:
 			step_weight *= 1.0 - smoothstep(0.0, .55, _coil+_swipe)
 		var track := Stride.paw(cycle,stance,stride,sprint,fore)*step_weight
 		var offset := Vector2(track.x,track.y)
+		if fore: offset.y *= 1.+.74*wading
 		var paw_roll := track.z
 		var anchor: Vector3 = _legs[i].anchor
 		# The rear paws pass inside the forelegs as the stride gathers.

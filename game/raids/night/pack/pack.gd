@@ -232,7 +232,7 @@ func _trail_route(b: Bear) -> void:
 				b.ice_run = true
 				raider = b.kind=="cub" or b.global_position.x>27.0
 			"pass": raider = b.kind=="grizzly" and b.id%2==1
-			"flats": raider = b.global_position.z>24
+			"flats": raider = b.slot%2==0 if worksite.stage>=5 else b.global_position.z>24
 			"wharf": raider = b.global_position.z<2.0
 		if paths: b.global_position=paths.spawn(b.global_position)
 		if freeze in ["frost","red","storm"] and b.kind=="cub": raider=true
@@ -881,6 +881,7 @@ func advance(delta:float,player:Node3D,opened:Dictionary) -> void:
 	var eye:=camera.global_position if camera else player.global_position+Vector3.UP*1.60
 	for b in bears:
 		if b.hp<=0:continue
+		if worksite and route_name=="flats": worksite.wade(b)
 		_step(b,delta,player,opened)
 		if b.state=="out":continue
 		var on_screen:=not camera or camera.is_position_in_frustum(b.global_position+Vector3.UP*b.size)
@@ -910,7 +911,7 @@ func shoot(from:Vector3,dir:Vector3,reach:float,amount:int) -> bool:
 	var best:=reach
 	for b in bears:
 		if b.hp<=0:continue
-		var origin:=b.to_local(from)/b.size
+		var origin:=b.pelt.to_local(from)
 		var ray:Vector3=b.global_basis.inverse()*forward/b.size
 		var t:=b.pelt.shape.entry(origin,ray,best)
 		if t<best:
@@ -947,7 +948,7 @@ func strike(from:Vector3,dir:Vector3,radius:float,amount:int) -> bool:
 		for b in bears:
 			if b.hp <= 0:
 				continue
-			var origin := b.to_local(from) / b.size
+			var origin := b.pelt.to_local(from)
 			var ray := b.global_basis.inverse() * stroke / b.size
 			var depth := b.pelt.shape.entry(origin,ray,distance)
 			if depth < distance and _visible_line(from, from + stroke * depth):

@@ -1,6 +1,11 @@
 extends "res://raids/sites/site.gd"
 ## Both feeds must run together before the first freezes. Partial thaw is
 ## recoverable. The pair latches once pressure builds at the evaporator.
+const Water := preload("res://raids/sites/tide.gd")
+const GATE := Water.GATE
+const CROSS := [Vector3(22.7,.06,14.01),Vector3(24.77,.06,20.17),Vector3(26.63,.06,17.06),Vector3(20.96,.06,21.5)]
+var tide := Water.new()
+var melt_time := 5.2
 const START := Vector3(4.52,0.11,17.05)
 const WINDOW := 14.0
 const Fire := preload("res://raids/trail/signals.gd")
@@ -20,9 +25,12 @@ const Vapour := preload("res://characters/visuals/expression.gd")
 
 func supply(spec: Dictionary) -> void:
 	super.supply(spec)
+	melt_time = float({"storm":7.2,"red":6.45,"frost":5.87,"thaw":3.8}.get(spec.get("conditions","offline"),5.2))
 	freeze_time = float({"storm":10.0,"red":11.5,"frost":12.5,"thaw":19.0}.get(spec.get("conditions","offline"),WINDOW))
 
 func build() -> void:
+	add_child(tide)
+	tide.build(self)
 	for i in 2:
 		var pan: Vector3 = Works.PANS[i]
 		var control: Vector3 = Works.VALVES[i]
@@ -71,7 +79,20 @@ func build() -> void:
 	_heat.build(world,Works.KILN)
 	goal(Works.VALVES[0],"Open either sluice","open the sluice")
 
+func advance(delta: float, state, player, use: bool) -> void:
+	super.advance(delta,state,player,use)
+	tide.wade(player)
+
+func approaches(lanes: Array) -> Array:
+	return CROSS if stage>=5 else lanes
+
+func wade(bear) -> void:
+	var depth := tide.depth(bear.global_position)
+	bear.pelt.enter_water(depth)
+	if depth>.04: tide.stroke(bear,bear.size,bear.pelt._speed)
+
 func tick(delta:float,state,at:Vector3,using:bool) -> void:
+	tide.advance(delta,world._channel,1. if stage>4 else (work if stage==4 else 0.),melt_time)
 	if stage==0 and work==0 and at.distance_to(Works.VALVES[1-active])+0.8<at.distance_to(objective):
 		active=1-active
 		objective=Works.VALVES[active]
@@ -119,10 +140,21 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 			step(Works.KILN,"Guard the kiln")
 			pulse(Works.KILN,5.8)
 			for vent in _steam: vent.emitting=true
-	else:
+	elif stage==3:
 		_head=minf(1.0,_head+delta/8.0)
 		for pool in _water: pool.position.y=lerpf(0.198,0.082,_head)
-		if _head>=1: earned(state,"Guard the SOLdium",10)
+		if _head>=1:
+			cargo=GATE
+			cargo_name="river gate"
+			step(GATE,"Release the hot brine","pull the gate lever")
+	elif stage==4:
+		if progress(delta,using,1.73):
+			tide.release()
+			cue.call("ice",GATE,-5,.74)
+			step(GATE,"Hold the river gate")
+	elif stage==5 and tide.opened>=1.:
+		cue.call("ice",GATE+Vector3.RIGHT*6.,-9,1.1)
+		earned(state,"Hold the river gate",10)
 
 # A hot pan buys one opening before it needs to build steam again.
 func vent(at: Vector3) -> Vector3:
@@ -130,7 +162,7 @@ func vent(at: Vector3) -> Vector3:
 	for i in 2:
 		if _vent_at[i]>clock: continue
 		var distance: Vector3 = at-Works.PANS[i]
-		if absf(distance.x)>1.16 or absf(distance.z)>2.24: continue
+		if absf(distance.x)>2.04 or absf(distance.z)>3.23: continue
 		_vent_at[i] = clock+7.0
 		blowouts += 1
 		var jet := _spouts[i]
@@ -156,12 +188,15 @@ func focus() -> Vector3:
 	return wheel_center(_drums[active]) if stage<2 else Vector3.INF
 
 func hand_position(at:Vector3) -> Vector3:
+	if stage>=4: return tide.grip()
 	return wheel_grip(_drums[active]) if stage<2 else _heat.rim(at)
 
 func stance(at:Vector3) -> Vector3:
+	if stage>=4: return GATE+Vector3.LEFT*1.417
 	if stage < 2: return wheel_stance(_drums[active], at, -1.0 if active == 0 else 1.0)
 	return Works.KILN + Vector3.FORWARD * 0.92
 
 func draw_status(hud,camera:Camera3D,feet:Vector3) -> void:
 	super.draw_status(hud,camera,feet)
+	if stage>=5 and feet.distance_squared_to(GATE)<12.25: hud.clear_guide()
 	if stage==1: hud._condition.text += "  ·  %ds" % ceili(window)

@@ -34,6 +34,7 @@ var _pitch_goal := 0.0
 var _sensitivity := 1.0
 var _eye_height := 0.0
 var _speed := 0.0
+var wading := 0.0
 var gait := preload("res://characters/defender/gait.gd").new()
 var reach := preload("res://characters/defender/reach.gd").new()
 var footing := "snow"
@@ -216,7 +217,7 @@ func _movement_target() -> Vector3:
 		stick.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
 		stick = stick.limit_length()
 		speed = RUN_SPEED if Input.is_physical_key_pressed(KEY_SHIFT) else WALK_SPEED
-	return Basis(Vector3.UP, _yaw) * Vector3(stick.x, 0.0, stick.y) * speed
+	return Basis(Vector3.UP, _yaw) * Vector3(stick.x, 0.0, stick.y) * speed * (1.-.49*wading)
 
 
 func set_sensitivity(multiplier: float) -> void:
@@ -261,7 +262,7 @@ func set_view(yaw_radians: float, pitch_radians: float = 0.0, snap: bool = true)
 
 func _apply_view() -> void:
 	_head.position = Basis(Vector3.UP,_yaw)*gait.offset + reach.lean
-	_head.position.y += EYE_HEIGHT + clampf(_eye_height - global_position.y, -0.15, 0.15)
+	_head.position.y += EYE_HEIGHT - .411*wading + clampf(_eye_height - global_position.y, -0.15, 0.15)
 	_head.rotation.y = _yaw
 	var envelope := _impact_left/.16
 	_camera.rotation.x = _pitch - sin(envelope*PI)*_impact_strength*envelope
