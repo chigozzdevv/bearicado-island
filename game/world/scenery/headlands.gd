@@ -20,6 +20,7 @@ const CREST := [
 
 static func build(world: Node3D, palette: Dictionary) -> void:
 	var land := world.get_node("Terrain")
+	preload("res://world/scenery/lookout.gd").install(world,land,palette)
 	# Preserve the actual slope for feet and line of sight.
 	for model in [
 		Batch.mount(land,palette,"Quarry",_escarpment.bind(FACES,9416)),

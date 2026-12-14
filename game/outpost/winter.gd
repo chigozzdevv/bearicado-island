@@ -712,6 +712,8 @@ func set_landing(claimed: bool, den: bool) -> void:
 
 
 func set_ridge(claimed: bool, den: bool) -> void:
+	var windows := get_node_or_null("Terrain/RidgeLookout/Windows") as Node3D
+	if windows: windows.visible = claimed
 	var site := get_node_or_null("PineRidge") as Node3D
 	if not site and not claimed and not den:
 		return
