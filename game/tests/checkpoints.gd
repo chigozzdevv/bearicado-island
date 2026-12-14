@@ -87,6 +87,7 @@ func check_wood(field,keeper) -> void:
 	var last: Vector3 = field.FIRE+Vector3.UP*wood.HEIGHT
 	for side in [1,0]:
 		var station: Vector3 = field.PILES[side]
+		await leave_fire(keeper,station,field.FIRE)
 		for log_index in wood.SIZE:
 			wood.choose(station)
 			var point: Vector3 = wood.handle()
@@ -105,6 +106,23 @@ func check_wood(field,keeper) -> void:
 	check(distinct,"Each rack allows all six handles to be collected in place")
 	check(delivered,"Bundles leave the stack, reach the hearth and burn away")
 	check(wood.empty() and not wood.handle().is_finite(),"Exhausted stock cannot be gathered again")
+
+
+func leave_fire(keeper, station: Vector3, fire: Vector3) -> void:
+	var reached := 0
+	keeper.set_view(0.,0.,true)
+	for offset: float in [-.392,-.196,0.,.196,.392]:
+		keeper.position = fire+Vector3(-signf(station.x)*.89,.025,offset)
+		keeper.velocity = Vector3.ZERO
+		for i in 145:
+			var to_stock: Vector3 = station-keeper.position
+			keeper.touch_input = Vector2(to_stock.x,to_stock.z).normalized()
+			await physics_frame
+			if keeper.position.distance_to(station)<1.9:
+				reached+=1
+				break
+	keeper.touch_input=Vector2.ZERO
+	check(reached==5,"The next firewood run clears the basket from %d/5 angles" % reached)
 
 
 func carry_to_fire(keeper, station: Vector3, fire: Vector3) -> void:

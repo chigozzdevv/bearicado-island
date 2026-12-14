@@ -26,7 +26,7 @@ func build(winter, at: Vector3) -> void:
 	_flame.material_override = mat
 	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_flame)
-	winter._solid(self, Vector3.UP*0.51, Vector3(0.59,1.02,0.59))
+	winter._solid(self, Vector3.UP*0.51, Vector3(0.59,1.02,0.59)).set_meta(&"upright",true)
 	_light = OmniLight3D.new()
 	_light.light_color = Color("#ffac64")
 	_light.omni_range = 8.0
