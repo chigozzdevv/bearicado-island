@@ -619,6 +619,12 @@ func _read_pack(player: Node3D) -> void:
 
 
 func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
+	if worksite and route_name=="flats" and not b.snagged and b.kind!="old_red":
+		var away: Vector3 = worksite.vent(b.global_position)
+		if not away.is_zero_approx():
+			b.snagged=true
+			b.startle(away)
+			return
 	if (is_instance_valid(escort) or convoy or b.crossed or worksite) and _time < b.provoked_until and _can_swipe(b,player,8.0):
 		if _can_swipe(b,player,2.55): _attack(b,"player",player.global_position)
 		else: _pursue(b,player,delta)

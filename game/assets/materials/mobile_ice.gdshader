@@ -3,6 +3,7 @@ render_mode cull_back, diffuse_lambert, vertex_lighting;
 
 uniform sampler2D snow_scan : source_color, repeat_enable, filter_linear_mipmap;
 uniform bool brine = false;
+uniform float heat = 0.0;
 uniform float flow : hint_range(0.0, 1.0) = 0.0;
 varying vec2 river;
 varying vec2 local;
@@ -30,6 +31,9 @@ void fragment() {
 		float spray = rings*(1.0-smoothstep(.04,1.18,wave));
 		float wet = smoothstep(.02,.66,flow-(edge+rime*.28)*.39);
 		vec3 spring = mix(vec3(.016,.14,.157),vec3(.045,.46,.39),moving) + vec3(.32,.43,.42)*spray;
+		float hot = heat * (1.-.86*edge) * (.58+.33*rings+.21*moving);
+		spring = mix(spring,vec3(.73,.88,.69),hot);
+		wet = max(wet,hot);
 		ALBEDO = mix(ALBEDO, spring, wet);
 		EMISSION = spring * wet * (.22+.23*spray);
 		ROUGHNESS = mix(ROUGHNESS, .12, wet);

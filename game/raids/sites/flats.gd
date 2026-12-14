@@ -12,6 +12,8 @@ var _stream: Array[MeshInstance3D] = []
 var _drums: Array[Node3D] = []
 var _heat := Fire.new()
 var _head := 0.0
+var _vent_at := Vector2.ZERO
+var blowouts := 0
 var _steam: Array[CPUParticles3D] = []
 var _spouts: Array[CPUParticles3D] = []
 const Vapour := preload("res://characters/visuals/expression.gd")
@@ -88,11 +90,14 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 		var pool := _water[i]
 		var filling := feed and stage<3 and pool.position.y<0.192
 		_stream[i].visible = filling
-		_spouts[i].emitting = filling
+		var venting := stage>=3 and _vent_at[i]-clock>6.36
+		_spouts[i].emitting = filling or venting
 		var liquid := clampf((pool.position.y-.046)/.152,0.,1.)
 		if feed and stage==1: liquid *= smoothstep(0.,4.,window)
 		var surface := pool.material_override as ShaderMaterial
 		surface.set_shader_parameter("flow",liquid)
+		if stage>=3:
+			surface.set_shader_parameter("heat",smoothstep(.0,.32,_head)*(1.-smoothstep(.0,6.6,_vent_at[i]-clock)))
 		pool.position.y = move_toward(pool.position.y,0.198 if feed else 0.046,delta*0.057)
 		if filling: _stream[i].scale.x = 1.14+0.16*cos(clock*19)
 	if stage<2:
@@ -118,6 +123,31 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 		_head=minf(1.0,_head+delta/8.0)
 		for pool in _water: pool.position.y=lerpf(0.198,0.082,_head)
 		if _head>=1: earned(state,"Guard the SOLdium",10)
+
+# A hot pan buys one opening before it needs to build steam again.
+func vent(at: Vector3) -> Vector3:
+	if stage<3 or _head<.19: return Vector3.ZERO
+	for i in 2:
+		if _vent_at[i]>clock: continue
+		var distance: Vector3 = at-Works.PANS[i]
+		if absf(distance.x)>1.16 or absf(distance.z)>2.24: continue
+		_vent_at[i] = clock+7.0
+		blowouts += 1
+		var jet := _spouts[i]
+		jet.position = at+Vector3.UP*.15
+		jet.gravity = Vector3(.35,2.1,.03)
+		jet.scale_amount_min = 2.
+		jet.scale_amount_max = 4.7
+		jet.initial_velocity_min=.9
+		jet.initial_velocity_max=1.6
+		jet.emitting=true
+		jet.restart()
+		cue.call("ice",at,-9.0,1.3)
+		cue.call("snow",at,-6.0,.62)
+		var direction := at-Works.KILN
+		direction.y=0
+		return direction.normalized()
+	return Vector3.ZERO
 
 func grip_key() -> String:
 	return "work-sluice%d" % active if stage<2 else super.grip_key()

@@ -1,6 +1,7 @@
 extends "res://tests/journey.gd"
 ## Runs the actual play action and frame loop on each parcel. Only the
 ## incoming proof is a fixture. Movement, reach and attacks use game input.
+const Works := preload("res://world/workshops.gd")
 const Deeds := preload("res://tests/deeds.gd")
 const ORDER := ["river","ridge","harbour","pass","pine","cove","flats","wharf"]
 
@@ -56,7 +57,15 @@ func run():
 		check(night.pack.worksite.capacity>100 and not night.braces.active,"Delivered timber protects the work site")
 		if id!="harbour":
 			check(game.get_node("Winter/Settlements/"+id).visible,"Work site present before the deed")
+		var field = night.field
+		if id=="flats":
+			check(field.vent(Works.PANS[0]).is_zero_approx(),"Cold pans leave the crossing open")
 		await play(night)
+		if id=="flats" and night.round.held:
+			field.clock += 8.0
+			check(field.vent(Works.KILN).is_zero_approx(),"Dry ground does not vent")
+			check(field.vent(Works.PANS[0]).x < 0 and field.vent(Works.PANS[0]).is_zero_approx(),"Steam only forces one retreat before cooling")
+			check(field.vent(Works.PANS[1]).x > 0,"The second pan stays hot")
 		for frame in 110: await physics_frame
 		check(menu.page=="village" and land.pending_plot()==id and not land.practice_owned(id),"Only a wallet can claim "+id)
 		app._leave()
