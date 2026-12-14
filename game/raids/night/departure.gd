@@ -24,7 +24,11 @@ func _init(winter: Node3D, posts, east: bool) -> void:
 
 
 func _bridge(at: Vector3) -> Vector3:
-	# Leave the bell on its north side and go around the crate at the bridge.
+	# Dusk can catch the keeper west of the storehouse, well short of the bell.
+	if at.x < 2.92 and at.z > 3.4 and at.z < 6.42:
+		return Vector3(2.36,0,6.82) if at.z >= 4.85 else Vector3(2.36,0,3.05)
+	if at.x < 7.35 and at.z >= 6.42: return Vector3(8.46,0,6.76)
+	if at.x >= 7.35 and at.x < 9.91 and at.z > 2.45: return Vector3(9.05,0,1.96)
 	if at.x < 7.07 and at.z > 3.91: return Vector3(7.46,0,4.71)
 	if at.x < 9.91 and at.z > 2.45: return Vector3(8.41,0,1.96)
 	if at.x < 12.02: return Vector3(13.45,.12,2.03)
