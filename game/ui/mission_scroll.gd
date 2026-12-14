@@ -15,7 +15,7 @@ const MISSIONS := {
 	"pine": "The north fence is down. Get the trolley to the mill and cut boards to close the gap.",
 	"cove": "Bring both nets to the smokehouse. Bears can steal the fish until you shut the door.",
 	"flats": "Bears are crossing the ice. Heat both salt pans and open the river gate to break their path.",
-	"wharf": "Cargo hangs over open water. Raise the load and follow it along the wharf. Lower it onto the dock."
+	"wharf": "The ferry brought our winter stores. Unload the cargo and protect the stretcher until the crew gets aboard."
 }
 var _key := ""
 var _title := Label.new()

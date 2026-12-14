@@ -32,6 +32,9 @@ var _duty := Duties.new()
 const Recovery := preload("res://characters/visuals/recovery.gd")
 var recovery: Recovery
 var patient: Node3D
+var rail_weight := 1.
+var rail_load: Node3D
+var rail_grips := PackedVector3Array()
 var _helping := 0.0
 const Motion := preload("res://characters/visuals/motion.gd")
 var _motion := Motion.new()
@@ -323,11 +326,11 @@ func _process(delta: float) -> void:
 			var distance := camera.global_position.distance_squared_to(global_position)
 			var far := distance > 144.0
 			var visible_here := camera.is_position_in_frustum(global_position + Vector3.UP)
-			var period := 0.125 if not visible_here else (0.065 if far else 0.0)
+			var period := 0.125 if not visible_here else (0.065 if far and not rail_load else 0.0)
 			if _pose_time < period: return
 			delta = _pose_time
 			_pose_time = 0.0
-			if _distance: _distance.select(distance,mode)
+			if _distance: _distance.select(0. if rail_load else distance,mode)
 	_clock += delta
 	alarm.step(self,delta)
 	_duty.advance(_pose,_weight,delta)
@@ -406,6 +409,7 @@ func _process(delta: float) -> void:
 	# Attention reaches the ribcage after the neck. Keep hands anchored on duty.
 	var still := relaxed*(1.-_duty.grip)*(1.-_duty.labour)*(1.-_duty.escape)
 	torso.y += .23*_head.rotation.y*_notice*still
+	if rail_load: torso.x -= .081+.023*cos(_cycle*TAU*2.)*_pace
 	torso.x -= 0.24*alarm.flinch
 	torso.x -= _helping*(.04+.03*sin(_clock*4.2))
 	torso.y += alarm.turn*alarm.focus*0.29
@@ -462,6 +466,9 @@ func _process(delta: float) -> void:
 			_tend(i)
 		if recovery: recovery.place(_arms[i],_elbows[i],i)
 		alarm.shield(_arms[i],_elbows[i],i)
+		if rail_load:
+			var grip := _body.to_local(rail_load.to_global(rail_grips[i]))
+			Duties.reach(_arms[i],_elbows[i],grip,-1. if i==0 else 1.,rail_weight)
 		_update_boot_contact(i)
 	if _tin and _tin.visible:
 		_steady_tin(run)

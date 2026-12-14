@@ -233,7 +233,7 @@ func _trail_route(b: Bear) -> void:
 				raider = b.kind=="cub" or b.global_position.x>27.0
 			"pass": raider = b.kind=="grizzly" and b.id%2==1
 			"flats": raider = b.slot%2==0 if worksite.stage>=5 else b.global_position.z>24
-			"wharf": raider = b.global_position.z<2.0
+			"wharf": raider = b.slot!=1 if worksite.stage==4 else b.global_position.z<2.0
 		if paths: b.global_position=paths.spawn(b.global_position)
 		if freeze in ["frost","red","storm"] and b.kind=="cub": raider=true
 		if b.kind!="old_red" and (raider or b.id==1): b.assignment="raider"
@@ -530,6 +530,7 @@ func _exposed(b: Bear, point: Vector3) -> bool:
 	var to := point + Vector3.UP*0.84
 	var ray := PhysicsRayQueryParameters3D.create(from,to,1|4)
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if worksite and route_name=="wharf" and worksite.stage==4 and not hit.is_empty() and worksite.carriers.is_ancestor_of(hit.collider): return true
 	return hit.is_empty() or hit.position.distance_to(to)<1.03
 
 func _raid(b: Bear, delta: float, player: Node3D) -> bool:

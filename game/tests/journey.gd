@@ -9,7 +9,7 @@ const FOUNDING := {
 	"pine":{"stages":[0,1,2,3,4,5,6],"holds":[0,1,2,3,4,5],"timber":8},
 	"cove":{"stages":[0,1,2,3,4,5,6],"holds":[0,1,2,3,4,5],"timber":10},
 	"flats":{"stages":[0,1,2,3,4,5,6],"holds":[0,1,2,4],"timber":10},
-	"wharf":{"stages":[0,1,2,3],"holds":[0,2],"timber":12}
+	"wharf":{"stages":[0,1,2,3,4,5,6,7],"holds":[0,2,3,5],"timber":12}
 }
 const RELIEF := {
 	"harbour": {"stages":[0,1,2], "holds":[0,2], "timber":8},
@@ -237,6 +237,12 @@ func site_goal(field,feet:Vector3) -> Vector3:
 			return point+Vector3(0,0,-1.02)
 		"wharf":
 			if field.stage==1: return point
+			if field.stage==3:
+				if feet.z>7.44 and feet.x>-24.9: return Vector3(-24.47,.1,6.99)
+				return point+Vector3(.95,0,.02)
+			if field.stage==4: return Vector3(-26.52,.1,7.13)
+			if field.stage==5: return point+Vector3(.891,0,.031)
+			if field.stage>5: return Vector3(-25.67,.1,6.64)
 			return point+Vector3(0,0,0.83)
 	return point+Vector3(1.12,0,0.55)
 
