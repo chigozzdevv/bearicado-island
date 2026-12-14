@@ -9,6 +9,8 @@ coroutines = "1.10.2"
 godot = "4.6.1.stable"
 mwa = "2.1.1"
 multimult = "0.2.6"
+bcprov = "1.79"
+junit = "4.13.2"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
@@ -20,6 +22,8 @@ coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutin
 godot = { group = "org.godotengine", name = "godot", version.ref = "godot" }
 mwa = { group = "com.solanamobile", name = "mobile-wallet-adapter-clientlib-ktx", version.ref = "mwa" }
 multimult = { group = "io.github.funkatronics", name = "multimult", version.ref = "multimult" }
+bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bcprov" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -137,4 +137,6 @@ dependencies {
     implementation(libs.mwa)
     implementation("com.google.firebase:firebase-messaging:25.0.1")
     implementation(libs.multimult)
+    implementation(libs.bcprov)
+    testImplementation(libs.junit)
 }

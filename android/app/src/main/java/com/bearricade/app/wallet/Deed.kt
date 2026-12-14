@@ -4,11 +4,8 @@ import android.util.Base64
 import com.funkatronics.encoders.Base58
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.KeyFactory
 import java.security.MessageDigest
-import java.security.NoSuchAlgorithmException
-import java.security.Signature
-import java.security.spec.X509EncodedKeySpec
+import org.bouncycastle.math.ec.rfc8032.Ed25519
 import org.json.JSONObject
 
 /** Fixed SPL instructions generated at build time by tools/wallet/templates.js.
@@ -25,18 +22,15 @@ internal object Deed {
         require(packet[0].toInt() == 2 && packet[MESSAGE].toInt() == 2)
         // The header and compact account count take four bytes, followed by the payer.
         require(issuer.contentEquals(packet.copyOfRange(MESSAGE + 36, MESSAGE + 68)))
-        try {
-            val key = KeyFactory.getInstance("Ed25519").generatePublic(
-                X509EncodedKeySpec(hex("302a300506032b6570032100") + issuer)
-            )
-            val check = Signature.getInstance("Ed25519")
-            check.initVerify(key)
-            check.update(packet, MESSAGE, packet.size - MESSAGE)
-            require(check.verify(signature)) { "Invalid island signature. Reopen this claim." }
-        } catch (_: NoSuchAlgorithmException) {
-            // Older providers rely on the wallet and Solana to validate both signatures.
+        require(validSignature(issuer, signature, packet, MESSAGE)) {
+            "Invalid island signature. Reopen this claim."
         }
     }
+
+    // The issuer is a raw Solana public key, independent of Android Keystore.
+    internal fun validSignature(key: ByteArray, signature: ByteArray, packet: ByteArray, offset: Int): Boolean =
+        key.size == Ed25519.PUBLIC_KEY_SIZE && signature.size == Ed25519.SIGNATURE_SIZE &&
+            offset in packet.indices && Ed25519.verify(signature, 0, key, 0, packet, offset, packet.size - offset)
 
     fun build(layout: JSONObject, owner: ByteArray, id: String, plan: JSONObject): ByteArray {
         require(owner.size == 32 && plan.getString("parcel") == id)
