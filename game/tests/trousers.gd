@@ -43,10 +43,9 @@ func run() -> void:
 	eye.position.z = 1.0
 	eye.make_current()
 	var views: Array[MeshInstance3D] = []
-	for sign_x in [-1, 1]:
+	for index in 2:
 		var view := MeshInstance3D.new()
 		panel.add_child(view)
-		view.position = Vector3(sign_x * WIDTH * .0005, Crew.THIGH - CENTRE * .001, 0)
 		views.append(view)
 	var failed := false
 	for id: String in Cast:
@@ -55,6 +54,8 @@ func run() -> void:
 		actor.role = Cast[id][0]
 		root.add_child(actor)
 		actor.set_process(false)
+		for i in 2:
+			views[i].transform = Transform3D(Basis.IDENTITY, Vector3((i-.5)*WIDTH*.001,Crew.THIGH-CENTRE*.001,0))
 		var worst := Vector2i.ZERO
 		var samples := [0, 0]
 		var support := [false, false]
@@ -84,9 +85,28 @@ func run() -> void:
 					worst.x = maxi(worst.x, ridge(image, WIDTH / 2))
 					worst.y = maxi(worst.y, ridge(image, 3 * WIDTH / 2))
 					samples[side] += 1
-		var ok: bool = support.all(func(v): return v) and swing.all(func(v): return v) and samples.min() > 0 and worst.x <= 4 and worst.y <= 4
+		# Inspect the actual calf just above the boot cuff in shin space. A
+		# horizontal thigh must not fold the calf back underneath the coat.
+		actor.set_motion(0)
+		actor.set_pose("injured")
+		for tick in 78: actor._process(1.0/60)
+		for side in 2:
+			var leg := actor._legs[side].get_node("Mesh") as MeshInstance3D
+			views[side].mesh = leg.mesh
+			views[side].material_override = leg.material_override
+			var centre := Vector3((side-.5)*WIDTH*.001,.18,0)
+			views[side].transform = Transform3D(Basis(Vector3.UP,PI*.5),centre)*actor._knees[side].transform.affine_inverse()
+		await process_frame
+		RenderingServer.force_draw(false,1./60)
+		var cuffs := panel.get_texture().get_image()
+		var intact := true
+		for side in 2:
+			for dx in [-42,0,42]:
+				var column: int = side*WIDTH+WIDTH/2+dx
+				intact = intact and cuffs.get_pixel(column,HEIGHT/2).a>.5
+		var ok: bool = intact and not support.has(false) and not swing.has(false) and samples.min()>0 and worst.x<=4 and worst.y<=4
 		failed = failed or not ok
-		print("PASS " if ok else "FAIL ", id, " rear and outer seam (mm) ", worst, " samples ", samples)
+		print("PASS " if ok else "FAIL ", id, " rear and outer seam (mm) ", worst, " samples ", samples, " cuffs ",intact)
 		actor.free()
 	panel.queue_free()
 	await process_frame

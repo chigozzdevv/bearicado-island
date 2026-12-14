@@ -75,6 +75,9 @@ void vertex() {
 		// A side seam should stay straight until it enters the jacket.
 		float side_fit = smoothstep(hem_height - .035, hem_height + .007, q.y);
 		overlap = max(overlap, smoothstep(hem_height - .029, hem_height + .010, q.y));
+		// In a crouch the straight rest mesh projects the calf through the
+		// parka. Only the upper panel should ever move with the lining.
+		overlap *= smoothstep(knee_y - .035, knee_y + .094, VERTEX.y);
 		q.xz -= offset * excess * overlap * vec2(side_fit, 1.);
 		q.yz = fold * q.yz;
 		VERTEX = transpose(mat3(thigh_to_coat)) * ((q - thigh_to_coat[3].xyz) * coat_scale_squared);

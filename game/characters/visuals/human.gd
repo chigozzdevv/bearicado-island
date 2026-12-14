@@ -472,17 +472,20 @@ func _fit_trousers(i: int) -> void:
 # Both sides of the coat follow the actual thigh angles. Move the hem
 # out of the way before fitting the lining, even on a short turning step.
 func _clear_knees(run: float) -> void:
-	if run <= .001 and _hem_drive == Vector2.ZERO:
+	var loading := maxf(run,_kneel)
+	if loading <= .001 and _hem_drive == Vector2.ZERO:
 		return
 	var drive := Vector2.ZERO
 	for i in 2:
 		var axis := _legs[i].basis.y
-		drive[i] = .56 * smoothstep(.19, 1.12, atan2(axis.z, axis.y)) * run
-	_hem_drive = drive if run > .001 else Vector2.ZERO
+		var lift := atan2(axis.z,axis.y)
+		drive[i] = .56*smoothstep(.19,1.12,lift)*loading + .36*smoothstep(1.,1.49,lift)*_kneel
+	_hem_drive = drive if loading > .001 else Vector2.ZERO
 	_body_fabric.set_shader_parameter("hem_drive", _hem_drive)
 	for fabric in _thigh_fabric:
 		fabric.set_shader_parameter("hem_drive", _hem_drive)
 
+# The belt follows the chest. The heavier hem follows gravity with a delay.
 func _drape(delta: float) -> void:
 	_coat_inverse = _body.transform.affine_inverse()
 	var bend := clampf(-0.77*_body.rotation.x+0.052*_pace+0.13*_kneel,-0.04,0.43)
