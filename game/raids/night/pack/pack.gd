@@ -463,6 +463,15 @@ func _attack(b:Bear,what:String,at:Vector3) -> void:
 	var side := b.aim.dot(b.global_basis.x)
 	b.pelt.striking_paw = (1-b.pelt.striking_paw) if absf(side)<.13 else int(side>0)
 	b.warning_time = _attack_warning(b) + 0.045 * (b.id % 3)
+	if what=="player" and b.kind!="old_red":
+		# A second animal that has just circled needs room for its forelegs.
+		# Keep the landing times apart even when snowbanks block its sidestep.
+		var opening := b.warning_time
+		for other in bears:
+			if other==b or other.hp<=0 or other.target!="player": continue
+			if other.state!="warn" or other.committed.distance_squared_to(at)>4.84: continue
+			opening=maxf(opening,other.left+.59)
+		b.warning_time = minf(opening,b.warning_time+.86)
 	b.left = b.warning_time
 	b.pelt.set_pose("windup",.01)
 	warned.emit(b.global_position)

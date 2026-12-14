@@ -296,11 +296,11 @@ func hit(amount: int, origin: Vector3, contact: Vector3, stagger: bool) -> void:
 		left = 0.22 if kind == "old_red" else 0.34
 		_impact_velocity = _momentum * 0.22 + Vector3(direction.x, 0.0, direction.z) * (1.55 / maxf(size * size, 0.5))
 		stop()
-	elif state in ["approach","flank"] and kind != "old_red" and amount * 3 >= initial_hp:
+	elif (state in ["approach","flank"] or (state=="warn" and left>.18)) and kind != "old_red" and amount * 3 >= initial_hp:
 		# A startled runner checks its stride and plants across the incoming
 		# impulse. Once the pounce starts it must still finish its line.
+		left = .35 if state=="warn" else .19
 		state = "stagger"
-		left = 0.19
 		_impact_velocity = _momentum * 0.52 + Vector3(direction.x,0,direction.z) / size
 		_impact_velocity += global_basis.x * signf(side) * 0.64
 		stop()
