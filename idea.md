@@ -14,7 +14,7 @@ Bearicado Island is a first-person survival game for **Solana Seeker**. Live SOL
 
 In the island’s waters, a fictional salt called **SOLdium** keeps the river from freezing. As SOL falls, the salt thins out. Ice connects the banks and gives bears a shorter path to the village. A recovery opens the water for expeditions.
 
-The game compares SOL/USD with its high and low over the last 24 hours using [CoinGecko market data](https://www.coingecko.com/en/coins/solana). A scroll in the yard warns you about the ice before you leave. The price keeps updating during the mission, but the pack you prepared for stays the same.
+The game compares SOL/USD with its 24-hour high and low using [CoinGecko market data](https://www.coingecko.com/en/coins/solana). A scroll in the yard shows the forecast. The price keeps updating after departure, but the pack you prepared for stays the same.
 
 | SOL at departure | Bears at the first crossing | What changes on the island |
 | --- | ---: | --- |
@@ -24,9 +24,11 @@ The game compares SOL/USD with its high and low over the last 24 hours using [Co
 | At least 7% below the high | 19 | Both entrances are exposed from the first wave. |
 | At least 3% above the low and less than 3% below the high | 12 | A thaw brings extra supplies and opens an expedition. |
 
-The counts cover all five waves of the opening crossing. Later encounters have their own packs. Only the strongest applicable condition counts.
+The numbers cover all five waves of the opening crossing. Later encounters have their own packs. Quotes older than 45 seconds appear as cached. After 15 minutes, the game returns to normal pack sizes.
 
-**If the high was $50 and SOL is now $47, the drop is 6%.** Expect 17 bears at the crossing. On a village watch under the same conditions, reinforce the river first. A successful supply run stores one reserve of SOLdium through calm nights. On the next frozen village defense it can keep up to two extra bears off the ice.
+**If the high was $50 and SOL is now $47, the drop is 6%.** Expect 17 bears at the crossing. On a village watch under the same conditions, reinforce the river first.
+
+A successful supply run stores one reserve of SOLdium. It lasts through calm nights and can keep up to two extra bears off the ice during the next frozen village defense.
 
 ## East Bank
 
@@ -48,15 +50,15 @@ Iven, the lookout, is stranded on a raft. Release the line and use the winch to 
 
 ### The village
 
-Mara and Iven can now help defend the village. Carry the recovered logs from the lodge to the barricades. Each bundle of six adds **48 strength** to the entrance you choose. An intact bridge gives you enough for both. With half a load, the other entrance will need more of your attention.
+Mara and Iven join the defense. Carry the logs from the lodge to the barricades. Each bundle of six adds **48 strength** to one entrance. With half the load, you’ll have to cover the other entrance yourself.
 
 Survive the attack to earn the right to claim East Bank. The game saves between sections, so losing an escort sends you back to the start of that section. Claiming East Bank opens the journey to Pine Ridge.
 
 ## The eight territories
 
-At **Pine Ridge**, each signal fire scatters nearby bears and draws another group. The third leads you to Tova, an injured patrol member. Get her through the gate, then keep the last fire burning while Old Red charges. Drawing him away buys you space but leaves the fire burning down.
+At **Pine Ridge**, each signal fire scatters nearby bears and draws another group. The third leads you to Tova, an injured patrol member. Escort her through the gate. Then keep the last fire burning while Old Red charges.
 
-After Pine Ridge, some nights take you away from the gates. To secure a settlement, finish the work, survive the attack and keep its entrance intact. A return trip can have a different purpose. Your first boat at Frozen Harbour brings medicine. A later trip takes you back for a stranded fisher.
+To secure a settlement, finish the work, survive the attack and keep its entrance intact. Your first boat at Frozen Harbour brings medicine. A later trip takes you back for a stranded fisher.
 
 | Territory | Area | First task | Benefit while the road is open |
 | --- | ---: | --- | --- |
@@ -129,6 +131,8 @@ Linking the same wallet restores deeds and verified abilities on another device.
 
 ## Away from the island
 
-The Seeker home-screen widget shows SOL, river conditions and your claimed area or current night. Tap an active alert to defend the threatened entrance or join a thaw expedition. These trips leave your campaign checkpoint in place. Each UTC day, your first successful alert defense and first successful expedition earn eight timber apiece.
+The Seeker widget shows SOL, river conditions and your claimed area or current night. Tap an alert to defend an entrance or join a thaw expedition without losing your campaign checkpoint.
+
+Each UTC day, your first successful alert defense and first successful expedition earn eight timber apiece.
 
 [Play and setup](README.md) · [Android guide](android/README.md) · [Asset credits](art/credits.md)

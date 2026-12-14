@@ -1,53 +1,108 @@
 # Bearicado Island
 
-A first-person winter survival game for **Solana Seeker**. When SOL falls, the river freezes. The deeper the drop, the more bears cross the ice. Twelve villagers need the timber on Mara’s sled. Can you get her home before the bridge falls?
+**We’re in a bear market.** On Bearicado Island, the survival of a small village depends on how well you defend it against the bears.
 
-| Gather timber before dusk | Protect the sled at East Bank |
+When SOL falls, the river freezes. The further it falls, the more bears cross the ice. When SOL recovers, the ice thaws and you can venture into bear territory.
+
+**[Download the Android APK](https://github.com/chigozzdevv/bearicado-island/releases/download/v0.27.1/Bearicado-Island-0.27.1.apk)** · [Build from source](#build-from-source) · [Game design](idea.md) · [Credits](art/credits.md)
+
+| Escort Mara across the ice | Defend the bridge |
 | :---: | :---: |
-| ![The village trading post and timber marker at dusk](art/screenshots/village.jpg) | ![Bears closing in on Mara and the timber sled](art/screenshots/crossing.jpg) |
+| ![Mara pulling her timber sled as a bear approaches](art/screenshots/escort.jpg) | ![Two bears press against the village barricade](art/screenshots/bridge.jpg) |
+| **Forge iron at Mountain Pass** | **Claim East Bank on Solana** |
+| ![Molten iron pouring into a mould](art/screenshots/forge.jpg) | ![The island map showing a confirmed 120 m² deed](art/screenshots/deed.jpg) |
 
-*Captured on Mac. [Data provided by CoinGecko](https://www.coingecko.com/en/coins/solana).*
+*Android gameplay · [Data provided by CoinGecko](https://www.coingecko.com/en/coins/solana)*
 
-## Your first night
+## Play on Android
 
-1. Choose **Play → Proceed**. Your first minute starts when you move or interact. Follow the gold marker and tap a glowing item, its handle or the hand button.
-2. Take the timber and supply tin to the bell. The timber adds two breakaway rails to Mara’s sled. The tin gives you 12 extra rounds. Ring the bell or wait for dusk.
-3. Free the sled, walk beside Mara, then lower the ramp. Cover the bridge while she finishes crossing.
-4. Rescue Iven. Use the recovered timber to reinforce the village. Hold off the bears to unlock the East Bank claim.
+Bearicado Island is a first-person survival game for **Solana Seeker** and other ARM64 devices running Android 8 or later. Both builds use the hosted service. You can start without a wallet or an API key.
 
-In the yard, tap the compass and hold the stick forward to follow the bends between stations. Look around or steer sideways to take over. During preparation, open **Pause → [Trading Post](idea.md#the-trading-post)** to spend timber or verify a past Jupiter swap or Marinade deposit.
+### Install the APK
 
-You can start without a wallet. Claim East Bank to continue to Pine Ridge. Each winter lasts 14 nights, and your territory carries into the next season.
+Download [Bearicado Island 0.27.1](https://github.com/chigozzdevv/bearicado-island/releases/download/v0.27.1/Bearicado-Island-0.27.1.apk) on your phone. Open the APK and tap **Install**. If prompted, allow installation from the app you used to open it.
 
-## How the CoinGecko API is used
+### Build from source
 
-The server streams SOL/USD and tracks its 24-hour range. A 3% drop from the high brings more bears. During village defenses, a 5% drop sends bears to the river first. At 7%, both entrances are at risk from the start. A 3% recovery from the low opens expeditions once the drop is below 3%.
+Install the [Android prerequisites](android/README.md#requirements), connect your device and run these commands from the repository root.
 
-The price keeps moving during play. Green marks a rise and amber marks a fall. The danger level stays fixed from departure until the mission ends. Quotes older than 45 seconds show as cached. After 15 minutes the game uses normal pack sizes.
+```sh
+godot --headless --path game --editor --import
+cd android
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
 
-## How Solana Mobile is used
+[Android build guide](android/README.md) · [Local server](server/README.md) · [Environment example](server/.env.example)
 
-Choose **Settings → Link wallet** and sign a message through Solana Mobile Wallet Adapter. After clearing a route, choose **Claim territory** and approve a separate Solana Devnet transaction with [test SOL](https://faucet.solana.com/).
+<details>
+<summary>Play on Mac</summary>
 
-Play online to earn a claim. The server checks the route, recorded objectives, wave totals and timing before co-signing with your wallet. Solana’s Token-2022 program issues one non-transferable deed per territory per wallet. **View deed** opens the finalized token in Solana Explorer.
-
-If the watch started offline or in an earlier build, choose **Replay online** to record it. A cleared route alone grants no land.
-
-### New since 1 December 2026
-
-Check SOL and the state of the river from the Seeker home-screen widget. Tap an alert to enter a defense or expedition. Linking the same wallet on another device restores verified deeds and rewards. A verified Seeker Genesis Token unlocks special gear and village banners.
-
-## Run from source
-
-**Android** · Follow the [build and installation guide](android/README.md).
-
-**Mac** · With Godot 4.6.1 installed, run these commands from the repository root. Press **E** to interact. Wallet requests open in a browser with Phantom or Solflare.
+With Godot 4.6.1 installed, run these commands from the repository root.
 
 ```sh
 godot --headless --path game --editor --import
 godot --path game
 ```
 
-Both clients use the [hosted service](https://bearicado.termbook.xyz/health). For local setup, see the [server guide](server/README.md) and [environment example](server/.env.example). CoinGecko credentials stay on the server.
+Press **E** to interact. Wallet requests open in a browser with Phantom or Solflare.
 
-[Game design](idea.md) · [Asset credits](art/credits.md)
+</details>
+
+## Your first night
+
+Choose **Play → Proceed**. Your first minute starts when you move or interact.
+
+1. **Prepare.** Bring timber and the supply tin to the bell for two sled rails and twelve extra rounds. Ring the bell to leave early.
+2. **Escort Mara.** Free her sled, walk beside her and lower the ramp. She can finish crossing while you defend the bridge.
+3. **Rescue Iven.** Pull his raft ashore with the winch. Every time you stop to fight, he spends longer on the water.
+4. **Defend the village.** Mara and Iven join you. An intact bridge brings home enough timber to brace both entrances. If it breaks, choose one.
+
+Claim East Bank to open Pine Ridge. Each winter lasts 14 nights. Your holdings carry forward, and the standings rank players by land secured across [eight territories](idea.md#the-eight-territories).
+
+## How the CoinGecko API is used
+
+The server streams SOL/USD from CoinGecko and tracks the 24-hour high and low. The game, widget and alerts share that feed. The API key stays on the server.
+
+On a calm night, **14 bears** cross the ice. A 5% drop from the high brings **17**. The yard scroll shows the forecast before you leave. The price keeps moving during the fight, but the pack size stays fixed.
+
+When SOL climbs at least 3% from the low and sits less than 3% below the high, the ice thaws. The opening pack drops to **12** and expeditions open. [See every threshold](idea.md#how-sol-changes-the-river).
+
+## How Solana Mobile is used
+
+### Claim territory
+
+1. Win online. On the map, choose **Link wallet** and sign the account message through Solana Mobile Wallet Adapter.
+2. Tap **Claim territory**. The server checks the mission objectives, wave totals and timing, then co-signs the deed.
+3. Approve the transaction with [Devnet test SOL](https://faucet.solana.com/). **View deed** opens the finalized, non-transferable Token-2022 token in Solana Explorer.
+
+Each wallet can claim each territory once. If you played offline, choose **Replay online**.
+
+### Redeem DeFi rewards
+
+During preparation, open **Pause → Trading Post → DeFi rewards**.
+
+1. Choose a provider and link the wallet that signed the original Solana mainnet transaction.
+2. Paste its public transaction signature, tap **Verify receipt** and sign the verification message.
+3. Equip the unlocked finish. Only one ability applies at a time.
+
+| Past activity | Reward |
+| --- | --- |
+| Jupiter v6 swap | **Ember** cuts barricade repair time by 40%. |
+| Marinade liquid staking deposit that credited mSOL | **Frost** halves the first hit you take in each encounter. |
+
+Verification moves no funds. You can claim every territory without trading or staking.
+
+### New since 1 December 2026
+
+The native Android app adds wallet sign-in, verified deeds and DeFi rewards to the island campaign.
+
+- Check SOL, danger and land held from the **home-screen widget**.
+- Tap an **island alert** to enter a defense or expedition.
+- Unlock gear and village banners with a verified **Seeker Genesis Token**.
+
+## Credits
+
+Built with [Godot Engine](https://godotengine.org/license/) and Solana Mobile’s [Kotlin Compose Minimal template](android/README.md#template). Market data provided by [CoinGecko](https://www.coingecko.com/en/coins/solana).
+
+[Full credits, asset sources and licenses](art/credits.md)
