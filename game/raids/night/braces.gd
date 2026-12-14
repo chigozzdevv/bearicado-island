@@ -27,6 +27,8 @@ func _fit_sled(night) -> void:
 			winter._cylinder(rail,Vector3(x,0,0),0.073,0.075,0.92,"pale",10).rotation.z = PI/2
 			winter._cylinder(rail,Vector3(x*1.7,0,0),0.079,0.079,0.082,"cloth",10).rotation.z = PI/2
 		winter._cylinder(rail,Vector3.ZERO,0.079,0.079,0.11,"iron",10).rotation.z = PI/2
+		if winter._mobile:
+			preload("res://outpost/mobile_scenery.gd").fittings(rail,winter._materials,"moving/sled-brace")
 
 func sled_hit(convoy: Node3D, health: int) -> void:
 	var left_over := clampi(ceili((health - 100)/17.5), 0, 2)

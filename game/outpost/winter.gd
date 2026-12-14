@@ -725,10 +725,13 @@ func set_landing(claimed: bool, den: bool) -> void:
 		_sphere(shelter, Vector3(0.92, 0.21, 0.34), Vector3(0.74, 0.69, 0.87), "rock")
 		var boulder := _solid(shelter, Vector3(0, 0.47, 0.94), Vector3(1.6, 1.05, 0.82))
 		boulder.collision_layer = 0
+		if _mobile: MobileScenery.fittings(shelter,_materials,"fixed/river-den")
 	var trade := station.get_node("TradeStation") as Node3D
 	trade.visible = claimed
 	trade.get_child(trade.get_child_count() - 1).set_deferred("collision_layer", 1 if claimed else 0)
 	station.get_node("Den").visible = den
+	for body in station.get_node("Den").find_children("*","StaticBody3D",true,false):
+		body.set_deferred("collision_layer", int(den))
 
 
 func set_ridge(claimed: bool, den: bool) -> void:
@@ -1374,13 +1377,16 @@ func _pennant(parent: Node3D, at: Vector3, length_scale: float) -> void:
 	var c := Vector3(0.58, -0.44, -0.16)
 	var d := Vector3(0.64, -0.03, -0.18)
 	var tip := Vector3(1.35, -0.19, -0.12)
-	for point in [a, b, c, a, c, d, d, c, tip]:
-		cloth.add_vertex(point * length_scale)
+	var points := [a,b,c,a,c,d,d,c,tip]
+	for side in 2:
+		if side>0: points.reverse()
+		for point: Vector3 in points:
+			cloth.set_smooth_group(side)
+			cloth.add_vertex(point * length_scale)
 	cloth.generate_normals()
+	cloth.index()
 	var flag := _show_mesh(parent, at, cloth.commit(), "cloth")
-	var flag_material := _material(Color("#b76c43"))
-	flag_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	flag.material_override = flag_material
+	flag.material_override = _materials.cloth
 	flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

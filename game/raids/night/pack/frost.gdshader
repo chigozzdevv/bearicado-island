@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform sampler2D snow : source_color, repeat_enable, filter_linear_mipmap;
 uniform float clock_time;
+uniform bool boots = false;
 varying flat vec4 stamp;
 varying flat float visibility;
 
@@ -15,7 +16,9 @@ void vertex() {
 	float t = min(1.0,age/duration);
 	stamp = vec4(kind,t,weight,seed);
 	visibility = 1.0;
-	if (t>=1.0) {
+	if (boots) {
+		stamp = vec4(-1.,0.,0.,0.);
+	} else if (t>=1.0) {
 		VERTEX = vec3(0.0);
 	} else if (kind<0.5) {
 		VERTEX.xz *= vec2(0.267,0.29+seed*0.076);
@@ -44,7 +47,15 @@ void vertex() {
 void fragment() {
 	vec2 p = UV*2.0-1.0;
 	float t = stamp.y;
-	if (stamp.x<0.5) {
+	if (stamp.x<-.5) {
+		float toe = length((p - vec2(0.0,-0.32)) / vec2(0.76, 0.58));
+		float heel = length((p - vec2(0.0,0.54)) / vec2(0.64,0.33));
+		float d = min(toe, heel);
+		float ridge = smoothstep(0.55,0.95,d);
+		float tread = smoothstep(0.4,0.85,sin((p.y + 0.16*abs(p.x))*33.0));
+		ALBEDO = mix(vec3(0.066,0.096,0.134), vec3(0.48,0.57,0.67), ridge*0.68);
+		ALPHA = (0.26 - 0.08*tread) * (1.0-smoothstep(0.78,1.0,d));
+	} else if (stamp.x<0.5) {
 		// Palm, five rounded toes and a rim of compressed crust.
 		float toe = clamp(round(p.x*3.0),-2.0,2.0);
 		vec2 pad = vec2(p.x,(p.y-0.23+0.14*p.x*p.x)/(1.0+stamp.w*0.25));

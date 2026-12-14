@@ -2,28 +2,15 @@ extends MultiMeshInstance3D
 ## A fixed-size batch for the whole crew. Sample where a sole actually plants
 ## instead of leaving a chain of evenly spaced dots behind the actor's centre.
 const LIMIT := 128
-const TREAD := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float toe = length((p - vec2(0.0,-0.32)) / vec2(0.76, 0.58));
-	float heel = length((p - vec2(0.0,0.54)) / vec2(0.64,0.33));
-	float d = min(toe, heel);
-	float ridge = smoothstep(0.55,0.95,d);
-	float tread = smoothstep(0.4,0.85,sin((p.y + 0.16*abs(p.x))*33.0));
-	ALBEDO = mix(vec3(0.066,0.096,0.134), vec3(0.48,0.57,0.67), ridge*0.68);
-	ALPHA = (0.26 - 0.08*tread) * (1.0-smoothstep(0.78,1.0,d));
-}
-"""
+const TRACKS := preload("res://raids/night/pack/frost.gdshader")
 var steps := 0
 
 func _ready() -> void:
 	var shape := PlaneMesh.new()
 	shape.size = Vector2(0.207, 0.367)
 	var mark := ShaderMaterial.new()
-	mark.shader = Shader.new()
-	mark.shader.code = TREAD
+	mark.shader = TRACKS
+	mark.set_shader_parameter("boots",true)
 	shape.material = mark
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	multimesh = MultiMesh.new()
