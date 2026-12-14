@@ -36,6 +36,7 @@ static func show_sites(world, secured: Array[String], replay: String) -> void:
 		site.visible = active
 		for body: StaticBody3D in site.find_children("*", "StaticBody3D", true, false):
 			body.set_deferred("collision_layer", body.get_meta("settled_layer") if active else 0)
+	world.snow_shade.update(villages)
 
 
 static func _trail(parent: Node3D, points: Array[Vector2]) -> void:

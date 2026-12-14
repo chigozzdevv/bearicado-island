@@ -46,6 +46,7 @@ var _lamps: Array[OmniLight3D] = []
 var _flames: Array[Node3D] = []
 var _wind: AudioStreamPlayer
 var _embers_time := 0.0
+var snow_shade := preload("res://outpost/snow_shade.gd").new()
 var _tracks := preload("res://outpost/bootprints.gd").new()
 var _last_gate_damage := 0.0
 
@@ -64,7 +65,7 @@ func _ready() -> void:
 	_build_village()
 	_build_yard()
 	_build_distance()
-	_ground_shade()
+	snow_shade.configure(self,_materials.snow,_mobile)
 	_make_tracks()
 	_make_snowfall()
 	add_child(_drift)
@@ -388,41 +389,8 @@ func _build_ground() -> void:
 
 ## Bake short-range skylight occlusion once from the static footprint. This
 ## grounds the timber and masonry without a screen-space pass or any new lights.
-func _ground_shade() -> void:
-	var shade: Image = Geometry.library().get("shade") if _mobile else shade_map()
-	if shade:
-		_materials.snow.set_shader_parameter("shade", ImageTexture.create_from_image(shade))
-
-
 func shade_map() -> Image:
-	const SCALE := 8.0
-	const CENTER := 256
-	var shade := Image.create(CENTER*2,CENTER*2,false,Image.FORMAT_R8)
-	for branch in ["Lodge","Bearicado","Palisade","WorkingYard","Forest","FrozenRiver"]:
-		for shape: CollisionShape3D in get_node(branch).find_children("*","CollisionShape3D",true,false):
-			var basis := shape.global_basis
-			var center := shape.global_position
-			var half: Vector3
-			if shape.shape is BoxShape3D:
-				half = shape.shape.size * basis.get_scale() * 0.5
-			elif shape.shape is CylinderShape3D:
-				half = Vector3(shape.shape.radius,shape.shape.height*0.5,shape.shape.radius)
-			else: continue
-			if center.y-half.y>0.12 or half.y<0.105: continue
-			var c := Vector2(center.x,center.z)*SCALE+Vector2.ONE*CENTER
-			var size := Vector2(half.x,half.z)*SCALE
-			var blur := clampf(half.y*0.68,0.46,1.23)*SCALE
-			var extent := size.length()+blur
-			var axis := Vector2(basis.x.x,basis.x.z).normalized()
-			for y in range(maxi(0,floori(c.y-extent)),mini(2*CENTER,ceili(c.y+extent))):
-				for x in range(maxi(0,floori(c.x-extent)),mini(2*CENTER,ceili(c.x+extent))):
-					var v := Vector2(x+0.5,y+0.5)-c
-					var gap := (Vector2(v.dot(axis),v.cross(axis)).abs()-size).max(Vector2.ZERO)
-					var occlusion := 1.0-smoothstep(0.0,blur,gap.length())
-					if occlusion > shade.get_pixel(x,y).r:
-						shade.set_pixel(x,y,Color(occlusion,0,0))
-	shade.generate_mipmaps()
-	return shade
+	return snow_shade.bake(self)
 
 
 func _snowdrift() -> ArrayMesh:

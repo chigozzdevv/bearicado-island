@@ -55,6 +55,8 @@ func build() -> void:
 	var parcels: Array[String] = []
 	parcels.assign(preload("res://world/territories.gd").catalog().keys())
 	preload("res://world/settlements.gd").show_sites(island,parcels,"")
+	for site: Node3D in island.get_node("Settlements").get_children():
+		island.snow_shade.patch(site)
 	island.set_landing(true,false)
 	island.set_ridge(true,false)
 	var store := preload("res://raids/night/storehouse.gd").new()

@@ -67,7 +67,9 @@ func run() -> void:
 	for id in land.core_plots():
 		var site := world.get_node("Settlements/"+id)
 		check(site.visible and site.find_children("*","StaticBody3D",true,false).size()>=2, id+" has solid structures")
+	var all_shade: PackedByteArray = world.snow_shade._feet.get_data()
 	land.settle_world(world,"ridge")
+	check(world.snow_shade._feet.get_data()!=all_shade,"Hiding buildings also removes their contact shade")
 	await physics_frame
 	await physics_frame
 	var office := world.get_node("Settlements/harbour")
@@ -75,6 +77,7 @@ func run() -> void:
 	land.settle_world(world)
 	await physics_frame
 	await physics_frame
+	check(world.snow_shade._feet.get_data()==all_shade,"Returning sites cast the same shade without accumulating it")
 	check(office.visible and office.find_children("*","StaticBody3D",true,false).all(func(body): return body.collision_layer!=0),"Settlement restored for the next watch")
 	world.queue_free()
 	await process_frame
