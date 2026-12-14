@@ -42,7 +42,7 @@ func update(night,_delta:float) -> void:
 		_actor=field.tova
 		_name="Tova"
 		protects=_actor.global_position
-	elif night.district=="harbour" and night.pack.worksite and field.stage in [5,6,7]:
+	elif night.district=="harbour" and night.pack.worksite and field.stage in [4,5,6,7]:
 		_actor=field.runner.person
 		_name=_actor.identity
 		protects=_actor.global_position

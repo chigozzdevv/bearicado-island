@@ -18,6 +18,22 @@ func start(winter, sound: Callable, spec: Dictionary) -> void:
 	super.start(winter,sound,spec)
 	runner.start(self,spec.get("roster",{}))
 
+# A hunter approaches one side of the ramp, cuts across the beach
+# and circles back to the returning cargo. Leave a line down the jetty.
+const BANK := [
+	Vector3(-24.78,0,21.46),Vector3(-23.19,0,22.96),Vector3(-20.34,0,22.46),
+	Vector3(-18.39,0,23.27),Vector3(-18.81,0,21.55),Vector3(-22.55,0,21.89)
+]
+var _bank_step := {}
+
+func intercept(id: int, here: Vector3) -> Vector3:
+	var side := 1 if id%2 else -1
+	var index: int = _bank_step.get(id,1 if side>0 else 3)
+	if here.distance_squared_to(BANK[index])<1.17:
+		index=posmod(index+side,BANK.size())
+	_bank_step[id]=index
+	return BANK[index]
+
 func build() -> void:
 	port.water = world._materials.ocean
 	add_child(port)

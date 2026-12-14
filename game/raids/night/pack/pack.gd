@@ -580,20 +580,16 @@ func _raid(b: Bear, delta: float, player: Node3D) -> bool:
 	if not worksite: return false
 	var point := worksite.cargo
 	var at := b.global_position
-	# The jetty is too narrow for the pack. They cut off the walk back
-	# to dry land, then follow the medicine once it has been set down.
-	var on_jetty := route_name=="harbour" and player.global_position.z>24.7
-	if on_jetty and (not point.is_finite() or b.assignment!="raider"):
+	# Leave one direct pursuit line for the medic as the davit lowers.
+	# The others fan out to cut off the return instead of queuing on the pier.
+	if route_name=="harbour" and player.global_position.z>24.7 and (not point.is_finite() or b.assignment!="raider"):
+		if b.id==_chaser and is_instance_valid(escort): return false
 		if _can_swipe(b,player,2.05):
 			_attack(b,"player",player.global_position)
 			return true
-		var bank := Vector3(-22.68+(b.id%3-1)*1.65,0,22.89)
-		if at.distance_to(bank)>1.45:
-			b.travel_to(paths.waypoint(b,bank,delta) if paths else bank,b.pace,delta)
-		else:
-			b.stop()
-			b.face(player.global_position-at,delta*4.0)
-			b.pelt.set_pose("idle")
+		var bank: Vector3 = worksite.intercept(b.id,at)
+		var step := paths.waypoint(b,bank,delta) if paths else bank
+		b.travel_to(step, b.pace*clampf(.42+at.distance_to(bank)*.094,.55,1.), delta)
 		return true
 	if not point.is_finite() or b.assignment!="raider": return false
 	# Raiders follow the load unless the keeper is in the way. A direct
