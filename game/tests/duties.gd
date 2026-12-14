@@ -1,6 +1,7 @@
 extends SceneTree
 ## Exercise the actual articulated models without reading or writing a player profile.
 const Crew := preload("res://characters/visuals/crew.gd")
+const Field := preload("res://raids/trail/field.gd")
 const Watch := preload("res://outpost/winter_watch.gd")
 const Rescue := preload("res://raids/trail/rescue.gd")
 const Winter := preload("res://outpost/winter.gd")
@@ -77,7 +78,38 @@ func watch_yard() -> void:
 	check(yard.runner.position.distance_to(Villagers.STORE)<0.02 and yard.scout.position.distance_to(Villagers.LOOKOUT_POST)<0.02, "The alarm brings the lookout and runner back to their posts")
 	yard.free()
 
+func return_home(side: float) -> void:
+	var field := Field.new()
+	root.add_child(field)
+	var tova := Crew.new()
+	tova.identity = "Tova"
+	tova.role = "traps"
+	field.tova = tova
+	field.add_child(tova)
+	field._shelter.x *= side
+	tova.position = field._shelter
+	tova.set_pose("injured")
+	var dt := 1.0/60
+	var nearest_head := INF
+	var drift := 0.0
+	for frame in 345:
+		field._treat(dt,true)
+		var medic := field.helper
+		tova._process(dt)
+		medic._process(dt)
+		nearest_head = minf(nearest_head,tova._head.global_position.distance_to(medic._head.global_position))
+		if frame<295: continue
+		var i := 1 if tova.to_local(medic.global_position).x>0 else 0
+		var palm: Vector3 = medic._elbows[i].to_global(Duties.PALM)
+		var shoulder: Vector3 = tova._arms[i].to_global(Vector3(.07*(i*2-1),.04,-.03))
+		drift = maxf(drift,palm.distance_to(shoulder))
+	check(field.helper._pose=="tend" and field.helper._kneel>.99,"Edda reaches Tova at the gate")
+	check(nearest_head>.33 and drift<.015,"Separate heads and steady shoulder contact %.3f m, %.3f m"%[nearest_head,drift])
+	field.free()
+
 func run() -> void:
+	return_home(-1.)
+	return_home(1.)
 	stopping()
 	shoulder_check()
 	watch_yard()

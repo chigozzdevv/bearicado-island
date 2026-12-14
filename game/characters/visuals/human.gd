@@ -28,6 +28,8 @@ const LINEN := Color("c0b097")
 @export var identity := ""
 const Duties := preload("res://characters/visuals/duties.gd")
 var _duty := Duties.new()
+var patient: Node3D
+var _helping := 0.0
 const Motion := preload("res://characters/visuals/motion.gd")
 var _motion := Motion.new()
 var alarm := preload("res://characters/visuals/alarm.gd").new()
@@ -327,7 +329,8 @@ func _process(delta: float) -> void:
 	_duty.advance(_pose,_weight,delta)
 	_work_left = maxf(0.0, _work_left - delta)
 	var blend := 1.0 - exp(-delta * 12.0)
-	_motion.lower(_pose in ["injured","stranded"],delta)
+	_motion.lower(_pose in ["injured","stranded","tend"],delta)
+	_helping = move_toward(_helping, float(_pose=="tend"), delta*1.35)
 	_kneel = _motion.kneel
 	_limp = lerpf(_limp, float(_pose=="limp"), blend)
 	_talking = lerpf(_talking, float(_pose=="brief"), blend)
@@ -398,6 +401,7 @@ func _process(delta: float) -> void:
 	var still := relaxed*(1.-_duty.grip)*(1.-_duty.labour)*(1.-_duty.escape)
 	torso.y += .23*_head.rotation.y*_notice*still
 	torso.x -= 0.24*alarm.flinch
+	torso.x -= _helping*(.04+.03*sin(_clock*4.2))
 	torso.y += alarm.turn*alarm.focus*0.29
 	torso.z -= alarm._side*alarm.bend*0.14
 	torso.z -= 0.098*_limp + 0.09*_kneel
@@ -447,6 +451,8 @@ func _process(delta: float) -> void:
 		_arms[i].rotation = upper
 		_elbows[i].rotation = forearm
 		_duty.place(_arms[i],_elbows[i],i,_kneel,_pose=="stranded",_clock)
+		if _helping>0.0 and is_instance_valid(patient):
+			_tend(i)
 		alarm.shield(_arms[i],_elbows[i],i)
 		_update_boot_contact(i)
 	if _tin and _tin.visible:
@@ -461,9 +467,16 @@ func _process(delta: float) -> void:
 		_scarf[i].rotation.x = -0.13 - (0.39 + 0.10 * float(i)) * _pace - 0.35 * run + wind * (0.10 + 0.10 * run)
 		_scarf[i].rotation.z = 0.15 * wind + 0.32 * _turn
 
-# The belt follows the chest. The heavier hem follows gravity with a delay.
-# Give the same flex angle to the coat and the two trouser shaders so the
-# lining deflects the legs only where cloth actually covers them.
+# Steady the shoulder while checking the injured arm.
+func _tend(i: int) -> void:
+	var nearest := 1 if patient.to_local(global_position).x > 0 else 0
+	var high := i == nearest
+	var bone: Node3D = patient._arms[nearest] if high else patient._elbows[nearest]
+	var side := 1.0 if nearest == 1 else -1.0
+	var grip := Vector3(side*.07,.04,-.03) if high else Vector3(side*.053,-.12+.05*sin(_clock*3.1),-.02)
+	var goal := bone.to_global(grip)
+	Duties.reach(_arms[i],_elbows[i],_body.to_local(goal),-1.0 if i==0 else 1.0,_helping)
+
 func _fit_trousers(i: int) -> void:
 	var cloth := _thigh_fabric[i]
 	cloth.set_shader_parameter("thigh_to_coat", _coat_inverse * _legs[i].transform)
@@ -721,6 +734,7 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 	pitch += _eye_glance.y*rest*(1.-_notice)
 	pitch -= _duty.labour * (0.39+0.10*_duty.blow)
 	pitch -= 0.12*_duty.grip
+	pitch -= _helping*(.21+.11*sin(_clock*1.56))
 	yaw += _duty.escape * 0.70 * smoothstep(0.58,0.97,sin(2.5*_clock+_gaze_phase))
 	pitch += 0.19*_load + 0.15*_kneel - 0.15*_limp
 	if not noticed:

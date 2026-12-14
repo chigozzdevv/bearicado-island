@@ -17,6 +17,8 @@ var task: String
 var stage := 0
 var cargo: Rescue
 var tova: Node3D
+var helper: Human
+var _safe := 0.0
 var found := false
 var _past_birches := false
 var lamps: Array[SignalFire] = []
@@ -196,10 +198,11 @@ func advance(delta: float, state, player, holding: bool) -> void:
 						_cue.call("gate", _gate.global_position, -9)
 			elif not state.objective_done:
 				_open_gate(delta)
+				_treat(delta,false)
 				state.objective_done = Villagers.walk(tova, _shelter, 0.86 if _opening > 0.65 else 0.0, delta, "limp")
 				if state.objective_done: tova.set_pose("injured")
 			else:
-				Villagers.face(tova, PATH.back(), delta)
+				_treat(delta,true)
 		"last":
 			var lamp := lamps[0]
 			lamp.fuel = maxf(0.0, lamp.fuel - delta * (0.023 if stocked else 0.030))
@@ -213,6 +216,29 @@ func advance(delta: float, state, player, holding: bool) -> void:
 				else:
 					objective = FIRE
 				loaded = not loaded
+
+func _treat(delta: float, safe: bool) -> void:
+	var side := signf(_shelter.x)
+	if not helper:
+		helper = Human.new()
+		helper.name = "Relief"
+		helper.identity = "Edda"
+		helper.role = "runner"
+		helper.patient = tova
+		add_child(helper)
+		helper.position = Vector3(.3*side,.012,3.54)
+		helper.rotation.y = PI
+	var place := _shelter + Vector3(.85*side,0,.125)
+	if safe:
+		_safe += delta
+		Villagers.face(tova,_shelter+Vector3(.19*side,0,1.0),delta)
+		tova.watch_pack(helper.global_position,false)
+	else:
+		place.z -= 1.0
+	if _safe <= .0 or helper.position.distance_squared_to(place) > .0001:
+		if not Villagers.walk(helper,place,1.32 if safe else 2.46,delta): return
+	Villagers.face(helper,tova.position,delta)
+	helper.set_pose("tend" if _safe>.4 else "offer")
 
 func _open_gate(delta: float) -> void:
 	if _opening >= 1.0: return
