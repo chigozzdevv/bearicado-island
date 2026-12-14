@@ -31,6 +31,7 @@ func start(site,roster: Dictionary) -> void:
 	site.add_child(person)
 	site.add_child(_prints)
 	person.global_position = TRACK.back()
+	person.follow_ground(true)
 	person.rotation.y = PI
 	_frame = person.cargo_socket()
 	person.visible = false

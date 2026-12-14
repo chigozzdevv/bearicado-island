@@ -101,6 +101,7 @@ var _speed := 0.0
 var _pace := 0.0
 var _cycle := 0.10
 var _support := Stride.new()
+var _grade: Stride.Grade
 var _work_left := 0.0
 var _previous_heading := 0.0
 var _turn := 0.0
@@ -230,6 +231,10 @@ func balance_on_raft(list_angle: float, pull: float, hold: Vector3) -> void:
 func cargo_socket() -> Node3D:
 	return _duty.cargo
 
+func follow_ground(enabled: bool) -> void:
+	if enabled and not _grade: _grade = Stride.Grade.new()
+	elif not enabled: _grade = null
+
 func set_motion(speed: float) -> void:
 	_speed = maxf(0.0, speed)
 
@@ -249,6 +254,9 @@ func _brake(delta: float) -> void:
 		for i in 2:
 			_stop_ankles[i] = _stride_ankles[i]
 			_stop_roll[i] = _stride_roll[i]
+			if _grade:
+				_stop_ankles[i].y -= _grade.height[i]
+				_stop_roll[i] -= _grade.angle[i]
 	_last_speed = _speed
 	_gait_speed = move_toward(_gait_speed, _speed, delta * (24.0 if _speed > _gait_speed else 14.0))
 	if _braking > 0.0:
@@ -256,7 +264,8 @@ func _brake(delta: float) -> void:
 
 # Solve both contacts before moving the pelvis. A boot in front or behind
 # the body limits the hip height without stretching the other leg.
-func _ground_stride(hip: float, sway: float, stride: float, stance: float, run: float) -> float:
+func _ground_stride(hip: float, sway: float, stride: float, stance: float, run: float, delta: float) -> float:
+	if _grade: hip += (_grade.height[0]+_grade.height[1])*.5
 	var pace := _pace * (1.0 - _kneel)
 	var sprint := smoothstep(3.40, 6.65, _gait_speed)
 	for i in 2:
@@ -305,6 +314,10 @@ func _ground_stride(hip: float, sway: float, stride: float, stance: float, run: 
 			ankle = _stop_ankles[i].lerp(goal,settle)
 			var clearance := minf(.035,absf(_stop_ankles[i].z-goal.z)*.18)
 			ankle.y += clearance * 4.0*settle*(1.0-settle)
+		if _grade:
+			_grade.adapt(self,i,ankle,delta)
+			ankle.y += _grade.height[i]
+			roll += _grade.angle[i]
 		_stride_ankles[i] = ankle
 		_stride_roll[i] = roll
 		_legs[i].position = Vector3(side*.099+sway, 0, .009-.077*forward)
@@ -397,7 +410,7 @@ func _process(delta: float) -> void:
 	# A toe release can lift the reach limit several centimetres at once.
 	if run > .001:
 		hip_height = minf(hip_height, _legs[0].position.y + 1.04*delta)
-	hip_height = _ground_stride(lerpf(hip_height,.500,_kneel), mass_shift, stride_length, stance, run)
+	hip_height = _ground_stride(lerpf(hip_height,.500,_kneel), mass_shift, stride_length, stance, run, delta)
 	_body.position = Vector3(mass_shift, hip_height + 0.06 + breathing, 0.015 - 0.045 * _effort)
 	var torso := Vector3.ZERO
 	torso.x = _motion.rotation.x*_pace - 0.23*_effort - _motion.catch.y
@@ -474,7 +487,7 @@ func _process(delta: float) -> void:
 		if rail_load:
 			var grip := _body.to_local(rail_load.to_global(rail_grips[i]))
 			Duties.reach(_arms[i],_elbows[i],grip,-1. if i==0 else 1.,rail_weight)
-		_update_boot_contact(i)
+		_update_boot_contact(i,_grade.height[i] if _grade else 0.)
 	if patrol: patrol.hang(self,delta)
 	if _tin and _tin.visible:
 		_steady_tin(run)

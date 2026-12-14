@@ -143,6 +143,30 @@ func scout(winter) -> void:
 	field.free()
 
 
+func bank() -> void:
+	var site := Node3D.new()
+	root.add_child(site)
+	var runner := preload("res://raids/sites/runner.gd").new()
+	runner.start(site,{"Edda":0})
+	var keeper := runner.STOP+Vector3.BACK*3.1
+	for tick in 505:
+		runner.approach({"stage":5},keeper,1./60.)
+		runner.person._process(1./60.)
+	var slip := .0
+	var samples := 0
+	var space := site.get_world_3d().direct_space_state
+	for boot in runner.person._boots:
+		for z in [-.203,.096]:
+			var foot: Vector3 = boot.to_global(Vector3(0,-Crew.SOLE_HEIGHT,z))
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(foot+Vector3.UP*.3,foot-Vector3.UP*.3,1))
+			if not hit.is_empty():
+				slip = maxf(slip,absf(foot.y-hit.position.y))
+				samples += 1
+	check(runner._reached and samples==4 and slip<.014,
+		"Edda plants both soles on the sloping bank before reaching for the case (%.3f m)" % slip)
+	site.free()
+
+
 func run() -> void:
 	return_home(-1.)
 	return_home(1.)
@@ -187,6 +211,7 @@ func run() -> void:
 	root.add_child(rescue)
 	rescue.build(winter)
 	await physics_frame
+	bank()
 	var worst := 0.0
 	for frame in 540:
 		rescue.advance(1.0/60.0,frame>145 and frame<427)

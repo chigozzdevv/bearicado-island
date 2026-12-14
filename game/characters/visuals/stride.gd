@@ -105,3 +105,38 @@ func ankle(actor: Node3D, index: int, nominal: Vector3, phase: float, stance: fl
 	offset.y = 0
 	offset.x = clampf(offset.x,-0.105,0.105)
 	return nominal + offset.limit_length(0.19)*pin
+
+# Only actors crossing a bank or a step need surface probes. A plant stays
+# in the same patch of snow until the boot lifts or the actor turns.
+class Grade:
+	const TOE := .203
+	const HEEL := .096
+	var height := [0.,0.]
+	var angle := [0.,0.]
+	var _toe := [Vector3.INF,Vector3.INF]
+	var _heel := [Vector3.INF,Vector3.INF]
+	var _samples := [Vector2.ZERO,Vector2.ZERO]
+	var _ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO,Vector3.DOWN,1)
+
+	func _level(space: PhysicsDirectSpaceState3D, at: Vector3) -> float:
+		_ray.from = at+Vector3.UP*.172
+		_ray.to = at-Vector3.UP*.19
+		var hit := space.intersect_ray(_ray)
+		if hit.is_empty() or hit.normal.y<.76: return 0.
+		return hit.position.y-at.y
+
+	func adapt(actor: Node3D, foot: int, ankle: Vector3, delta: float) -> void:
+		var frame := actor.global_transform
+		var toe := frame*Vector3(ankle.x,0.,ankle.z-TOE)
+		var heel := frame*Vector3(ankle.x,0.,ankle.z+HEEL)
+		if _toe[foot].distance_squared_to(toe)>.000144 or _heel[foot].distance_squared_to(heel)>.000144:
+			_toe[foot] = toe
+			_heel[foot] = heel
+			var space := actor.get_world_3d().direct_space_state
+			var front := _level(space,toe)
+			var back := _level(space,heel)
+			var pitch := clampf(atan2(front-back,TOE+HEEL),-.339,.339)
+			_samples[foot] = Vector2(maxf(front-TOE*sin(pitch),back+HEEL*sin(pitch)),pitch)
+		var sample: Vector2 = _samples[foot]
+		height[foot] = move_toward(height[foot],sample.x,delta*1.72)
+		angle[foot] = move_toward(angle[foot],sample.y,delta*6.58)

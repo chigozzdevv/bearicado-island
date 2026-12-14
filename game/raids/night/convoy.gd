@@ -361,7 +361,9 @@ func _unhitch(delta: float, player: Vector3) -> void:
 		_draw_ropes()
 		return
 	_escape = Rescue.retreat(runner, threat, _escape, delta, player)
-	runner.position.y = lerpf(0.104,0.012,1.0-smoothstep(-7.86,-7.55,runner.position.z))
+	if runner.position.z>-8.58:
+		runner.position.y = lerpf(.012,.104,smoothstep(-7.87,-7.54,runner.position.z))
+	runner.follow_ground(runner.position.z>-8.58)
 
 func _pull(delta: float, moving: bool, damaged: bool) -> void:
 	# The snow at both landings yields under the runners. The middle
