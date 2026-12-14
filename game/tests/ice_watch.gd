@@ -155,6 +155,10 @@ func interference() -> void:
 		var health: int = night.round.player_health
 		night.pack._contact(raider,game._player,{})
 		check(night.round.player_health<health and night.round.escort_health==100,"Stepping into the path takes the hit for Mara")
+		night._indicator(Vector3.RIGHT)
+		check(is_equal_approx(game._hud._aim.damage_angle,-PI/2),"An intercepted hit shows the side it came from")
+		night._indicator(Vector3.FORWARD)
+		check(is_zero_approx(game._hud._aim.damage_angle),"Turning toward the attacker keeps the impact in world space")
 		game._player.global_position=away
 		night.pack._contact(raider,game._player,{})
 		var injured: int = night.round.escort_health

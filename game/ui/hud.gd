@@ -667,8 +667,10 @@ func mark_bear(at: Vector3, active: bool) -> void:
 	_radar.show_bear = active
 	_radar.bear = Vector2(at.x, at.z)
 
-func set_threat_direction(angle: float, near: bool) -> void:
+func set_threat_direction(angle: float, near: bool, urgency := 0.0, damage_angle := INF) -> void:
 	_aim.threat_angle = angle
+	_aim.urgency = urgency
+	if _aim.danger > 0 and is_finite(damage_angle): _aim.damage_angle = damage_angle
 	var indicate := near and absf(angle) > 0.8
 	if indicate or _aim.flanked:
 		_aim.flanked = indicate
@@ -732,6 +734,7 @@ func contact(remaining := -1.0) -> void:
 	_aim.queue_redraw()
 
 func hurt() -> void:
+	_aim.damage_angle = _aim.threat_angle
 	_aim.danger = 1
 	_aim.queue_redraw()
 

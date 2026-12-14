@@ -7,6 +7,8 @@ var ring := 0.0
 var danger := 0.0
 var flanked := false
 var threat_angle := 0.0
+var damage_angle := 0.0
+var urgency := 0.0
 
 func _process(delta: float) -> void:
 	if flash > 0 or danger > 0 or ring > 0:
@@ -31,8 +33,17 @@ func _draw() -> void:
 			var v := Vector2.RIGHT.rotated((i+0.5)*PI/2)
 			draw_line(c+v*(6+flash*4),c+v*(11+flash*8),tone,3.1 if finish else 2.1,true)
 	if danger > 0:
-		draw_arc(c,48,threat_angle-PI*0.72,threat_angle-PI*0.28,30,Color(0.89,0.32,0.19,danger),4,true)
-	elif flanked:
+		draw_arc(c,48,damage_angle-PI*.72,damage_angle-PI*.28,30,Color(.13,.04,.02,danger*.65),7,true)
+		draw_arc(c,48,damage_angle-PI*.72,damage_angle-PI*.28,30,Color(1.,.33,.16,danger),4,true)
+	if flanked:
 		var radial := Vector2.UP.rotated(threat_angle)
-		var mark := c + radial * 73
-		draw_colored_polygon(PackedVector2Array([mark+radial*6,mark-radial*3+radial.orthogonal()*4,mark-radial*3-radial.orthogonal()*4]),Color("#e49b70"))
+		var radius := lerpf(83.,72.,urgency)
+		var mark := c + radial * radius
+		var width := .13 + .09 * urgency
+		var center := threat_angle - PI/2
+		var tone := Color("#ffd086").lerp(Color("#ff9354"),urgency)
+		draw_arc(c,radius,center-width,center+width,16,Color(.06,.04,.03,.77),6,true)
+		draw_arc(c,radius,center-width,center+width,16,tone,3,true)
+		var wing := radial.orthogonal()*7.
+		draw_polyline(PackedVector2Array([mark+wing,mark+radial*8.,mark-wing]),Color(.06,.04,.03,.8),5,true)
+		draw_colored_polygon(PackedVector2Array([mark+wing,mark+radial*8.,mark-wing]),tone)

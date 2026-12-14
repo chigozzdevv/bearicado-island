@@ -120,7 +120,9 @@ func draw(night,camera:Camera3D) -> void:
 	if not is_instance_valid(source) or source.hp<=0 or warning.is_empty(): return
 	var hud=night._hud
 	if interrupted:
+		var working: bool = hud._action.visible
 		hud.context_action("")
+		if not working and warning=="Drive back the bear": return
 	elif hud._action.visible or (hud._waypoint.visible and source.target != "person"): return
 	if interrupted and _actor and warning.begins_with("Protect "+_name):
 		var at: Vector3 = _actor.global_position + Vector3.UP * 2.15

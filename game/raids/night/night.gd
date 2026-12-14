@@ -531,7 +531,7 @@ func _show() -> void:
 	var look := -camera.global_basis.z
 	var aim: Vector3 = pack.closest_in_cone(camera.global_position,look,32 if rifle else BLADE_REACH + 0.6,3.8 if rifle else 24.0)
 	_player.aim_scale = .62 if aim.is_finite() else 1.0
-	_hud.update_night(round,rifle,mag,reserve,_reload,maxf(_cooldown,_switch),_aurora,_power,aim.is_finite(),not (field or convoy or _hunt))
+	_hud.update_night(round,rifle,mag,reserve,_reload,maxf(_cooldown,_switch),_aurora,_power,aim.is_finite(),false)
 	_hud.show_pack(pack.positions(),_player.global_position,look)
 	_hud.low_health(round.player_health,_clock)
 	_indicator(look)
@@ -605,23 +605,21 @@ func _defense_guide(camera: Camera3D) -> void:
 			_hud._condition.text = "%s   ·   %ds" % [label,ceili(round.remaining)]
 		elif round.wave_number < round.wave_count:
 			_hud._condition.text = "Regroup   ·   %ds" % ceili(round.remaining)
-	elif round.phase == "build":
-		if round._sides.size() > 0:
-			var first: String = round._sides[0]
-			var split: bool = round._sides.has("gate") and round._sides.has("river")
-			var destination := "Both entrances" if split else ("River" if first == "river" else "Gate")
-			_hud._condition.text = "%s   ·   %ds" % [destination,ceili(round.remaining)]
-			side = str(_spec.get("route_side", "")) if split else first
+		else:
+			_hud.objective("Village clear")
 	else:
-		var gate: int = pack.alive_at("gate")
-		var river: int = pack.alive_at("river")
-		if gate or river:
-			if gate and river:
-				_hud._condition.text = "Hold both entrances"
-				side = str(_spec.get("route_side", ""))
-			else:
-				side = "river" if river else "gate"
-				_hud._condition.text = "Hold the river" if river else "Hold the gate"
+		var split: bool = round._sides.has("gate") and round._sides.has("river")
+		var defending_bridge: bool = round._sides.has("river")
+		var label := "Hold both entrances" if split else ("Hold the bridge" if defending_bridge else "Hold the gate")
+		side = str(_spec.get("route_side", "")) if split else ("river" if defending_bridge else "gate")
+		if round.phase == "build":
+			label += "   ·   %ds" % ceili(round.remaining)
+		elif split:
+			var gate: int = pack.alive_at("gate")
+			var river: int = pack.alive_at("river")
+			if gate and not river: side = "gate"
+			if river and not gate: side = "river"
+		_hud.objective(label)
 		if round.health.gate == 0 or round.health.river == 0:
 			side = "river" if round.health.river == 0 else "gate"
 			_hud._condition.text = "Stop the breach" if round.storehouse_health == 100 else ("Protect supplies" if round.storehouse_health > 0 else "Defend the village")
@@ -683,18 +681,28 @@ func _nearest_bear(at: Vector3) -> Vector3:
 	return threat
 
 func _indicator(look: Vector3) -> void:
-	# Re-evaluate after a turn, a miss or an interrupted wind-up. A bear
-	# chewing timber is not about to hit the player.
-	var nearest := 100.0
+	var forward := Vector2(look.x,look.z)
+	var earliest := INF
 	var angle := 0.0
 	for bear in pack.bears:
-		if bear.target != "player" or bear.state not in ["warn","lunge","brace","drive"]: continue
+		if bear.hp<=0 or bear.target!="player": continue
+		if bear.state not in ["warn","lunge","brace","drive"]: continue
 		var offset: Vector3 = bear.global_position - _player.global_position
-		var distance := offset.length_squared()
-		if distance < nearest:
-			nearest = distance
-			angle = Vector2(look.x,look.z).angle_to(Vector2(offset.x,offset.z))
-	_hud.set_threat_direction(angle,nearest < 100.0)
+		if offset.length_squared()>=100.: continue
+		var bearing := forward.angle_to(Vector2(offset.x,offset.z))
+		if absf(bearing)<=.8: continue
+		var arrival: float = bear.left - .076
+		match bear.state:
+			"warn": arrival = bear.left + .404
+			"brace","drive":
+				arrival = maxf(0.,offset.length()-2.0) / pack.RUN_SPEED
+				if bear.state=="brace": arrival += bear.left
+		if arrival < earliest:
+			earliest = arrival
+			angle = bearing
+	var hit: Vector3 = pack.hit_direction
+	var urgency := 1.0-smoothstep(0.0,1.3,earliest)
+	_hud.set_threat_direction(angle,is_finite(earliest),urgency,forward.angle_to(Vector2(hit.x,hit.z)))
 
 func _impact(post: String, damage: int) -> void:
 	if post == "sled":

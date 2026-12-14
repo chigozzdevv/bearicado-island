@@ -39,6 +39,7 @@ var watch: Node3D
 var _chaser := -1
 var _consider_at := 0.0
 var _time := 0.0
+var hit_direction := Vector3.FORWARD
 var _safe_until := {}
 var _engaged := {}
 var delivery_safe := false
@@ -705,9 +706,14 @@ func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 		_attack(b,"store",goal)
 	else:b.travel_to(goal,b.pace,delta)
 
+func _hurt_keeper(b: Bear, player: Node3D) -> void:
+	hit_direction = b.global_position - player.global_position
+	hit_direction.y = 0.0
+	if hit_direction.is_zero_approx(): hit_direction = -b.aim
+	damaged_player.emit(b.damage)
+
 func _contact(b:Bear,player:Node3D,opened:Dictionary) -> void:
 	var feet:=b.global_position
-	var amount:=b.damage
 	var force := int(BARRIER_ATTACKS[b.kind].force) + (_old_scars * 3 if b.kind == "old_red" else 0)
 	match b.target:
 		"person":
@@ -716,7 +722,7 @@ func _contact(b:Bear,player:Node3D,opened:Dictionary) -> void:
 			if victim != escort and (not b.crossed or not is_instance_valid(watch) or not watch.vulnerable(victim,b.post)): return
 			var point := victim.global_position
 			if _blocks(b, player, b.committed):
-				damaged_player.emit(amount)
+				_hurt_keeper(b,player)
 				return
 			if point.distance_to(b.committed) > 1.34 or feet.distance_to(point) > 1.58*b.size + 0.7: return
 			if not _visible_line(feet + Vector3.UP*0.85, point + Vector3.UP, "", victim): return
@@ -736,7 +742,7 @@ func _contact(b:Bear,player:Node3D,opened:Dictionary) -> void:
 			if _can_swipe(b,player,1.56*b.size+.66) and (to.is_zero_approx() or to.normalized().dot(b.aim)>.40):
 				if b.kind != "cub":
 					knockback.emit(b.aim * (5.7 if b.kind == "old_red" else 2.9))
-				damaged_player.emit(amount)
+				_hurt_keeper(b,player)
 		"sled":
 			if not convoy or delivery_safe:
 				return
@@ -773,7 +779,7 @@ func _drive(b: Bear, delta: float, player: Node3D) -> void:
 	b.left = 1.38 if hit else 2.16
 	if hit:
 		knockback.emit(b.aim * 5.7)
-		damaged_player.emit(b.damage)
+		_hurt_keeper(b,player)
 	skidded.emit(b.global_position, blocked and not hit)
 
 func _step(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
