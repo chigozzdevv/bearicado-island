@@ -42,6 +42,7 @@ var gait := preload("res://characters/defender/gait.gd").new()
 var reach := preload("res://characters/defender/reach.gd").new()
 var footing := "snow"
 var _last_turn := 0.0
+var _look_travel := 0.0
 var _head := Node3D.new()
 var _camera := Camera3D.new()
 var _hands := Hands.new()
@@ -223,7 +224,9 @@ func _process(delta: float) -> void:
 		if absf(turn) < 0.03: _turning = false
 	_yaw = wrapf(_yaw + swivel, -PI, PI)
 	_pitch = lerpf(_pitch, _pitch_goal, ease)
-	_last_turn = lerpf(_last_turn, swivel / maxf(delta, 0.001), 1.0 - exp(-12.0 * delta))
+	var rate := (swivel + _look_travel) / maxf(delta, 0.001)
+	_look_travel = 0.0
+	_last_turn = lerpf(_last_turn, clampf(rate,-6.0,6.0), 1.0 - exp(-17.0 * delta))
 	_hands.set_motion(gait, _last_turn)
 	var ground := global_position.y
 	if absf(_eye_height - ground) > 0.38:
@@ -269,12 +272,11 @@ func look_delta(amount: Vector2, touch: bool = false) -> void:
 	reach.look_input(amount*scale_by)
 	_yaw_goal = wrapf(_yaw_goal - amount.x * scale_by, -PI, PI)
 	_pitch_goal = clampf(_pitch_goal - amount.y * scale_by, -1.36, 1.31)
-	# Desktop mouse input is already a high-resolution delta. Apply it immediately.
-	if not touch:
-		_last_turn = clampf(-amount.x * scale_by * 55.0, -6.0, 6.0)
-		_yaw = _yaw_goal
-		_pitch = _pitch_goal
-		_apply_view()
+	# Input and a tap can arrive before the next rendered frame. Only the arms lag.
+	_look_travel += angle_difference(_yaw, _yaw_goal)
+	_yaw = _yaw_goal
+	_pitch = _pitch_goal
+	_apply_view()
 
 
 func turn_toward(yaw_radians: float, pitch_radians: float) -> void:
@@ -287,6 +289,7 @@ func set_view(yaw_radians: float, pitch_radians: float = 0.0, snap: bool = true)
 	_yaw_goal = wrapf(yaw_radians, -PI, PI)
 	_pitch_goal = clampf(pitch_radians, -1.36, 1.31)
 	if snap:
+		_look_travel = 0.0
 		_yaw = _yaw_goal
 		_pitch = _pitch_goal
 		_eye_height = global_position.y

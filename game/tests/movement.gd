@@ -66,8 +66,10 @@ func _run() -> void:
 	_check(low > 0.10 and initial.angle_to(-eye.global_basis.z) > low * 3.8, "mouse look is immediate and uses the settings multiplier")
 	player.set_view(0.0)
 	player.look_delta(Vector2(120, 0), true)
+	var thumb := -eye.global_basis.z
+	_check(initial.angle_to(thumb) > 0.85, "right-thumb input changes the view before the next action")
 	await create_timer(0.13).timeout
-	_check(initial.angle_to(-eye.global_basis.z) > 0.85, "right-thumb look turns the player without moving")
+	_check(thumb.angle_to(-eye.global_basis.z) < .001, "a released thumb leaves the view where it stopped")
 	player.set_view(0.0, 12.0)
 	_check((-eye.global_basis.z).y < 0.98, "looking up cannot flip the horizon")
 	player.set_view(0.0)
