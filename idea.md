@@ -50,7 +50,9 @@ Iven, the lookout, is stranded on a raft. Release the line and use the winch to 
 
 ### The village
 
-Mara and Iven join the defense. Carry the logs from the lodge to the barricades. Each bundle of six adds **48 strength** to one entrance. With half the load, you’ll have to cover the other entrance yourself.
+Mara and Iven fight the bears alongside you. Carry the logs from the lodge to the barricades. Each bundle of six adds **48 strength** to one entrance. With half the load, you’ll have to cover the other entrance yourself.
+
+[![Two bears attack a village barricade while the player holds both entrances](art/screenshots/bridge.jpg)](art/screenshots/bridge.jpg)
 
 Survive the attack to earn the right to claim East Bank. The game saves between sections, so losing an escort sends you back to the start of that section. Claiming East Bank opens the journey to Pine Ridge.
 
@@ -59,6 +61,10 @@ Survive the attack to earn the right to claim East Bank. The game saves between 
 At **Pine Ridge**, each signal fire scatters nearby bears and draws another group. The third leads you to Tova, an injured patrol member. Escort her through the gate. Then keep the last fire burning while Old Red charges.
 
 To secure a settlement, finish the work, survive the attack and keep its entrance intact. Your first boat at Frozen Harbour brings medicine. A later trip takes you back for a stranded fisher.
+
+At **Mountain Pass**, haul ore up to the forge and cast iron plates for the village gate. Bears can reach the forge while the iron is pouring.
+
+[![Molten iron pours into a mould at the Mountain Pass forge](art/screenshots/forge.jpg)](art/screenshots/forge.jpg)
 
 | Territory | Area | First task | Benefit while the road is open |
 | --- | ---: | --- | --- |

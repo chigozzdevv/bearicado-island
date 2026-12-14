@@ -1,8 +1,8 @@
 # Bearicado Island
 
-**We’re in a bear market.** On Bearicado Island, the survival of a small village depends on how well you defend it against the bears.
+**We’re in a bear market.** On Bearicado Island, you fight bears to keep twelve villagers alive.
 
-In this first-person survival game for **Solana Seeker**, live SOL prices shape each night. When SOL falls, the river freezes. The further it falls, the more bears cross the ice. When SOL recovers, the ice thaws and you can venture into bear territory.
+When SOL falls, the river freezes. The steeper the drop, the more bears cross the ice. Armed with a rifle and a sword, you rescue stranded villagers and defend both entrances until dawn. When SOL recovers, the ice thaws and you can lead expeditions into bear territory.
 
 [![Mara pulls a timber sled across the ice as a bear closes in](art/screenshots/escort.jpg)](art/screenshots/escort.jpg)
 
@@ -10,13 +10,13 @@ In this first-person survival game for **Solana Seeker**, live SOL prices shape 
 
 ## How the CoinGecko API is used
 
-Look at the top right of the screen above. SOL is **1.8% below its 24-hour high** and the river is calm. Expect **14 bears** at the first crossing. A 5% drop would bring **17**.
+Before you leave the village, the forecast tells you how many bears to expect. In this run, SOL was **1.8% below its 24-hour high**. That meant **14 bears** at the river. A 5% drop would have brought **17**.
 
-The server streams SOL/USD from [CoinGecko](https://www.coingecko.com/en/coins/solana) and tracks the 24-hour high and low. The game, widget and alerts share that feed. The API key stays on the server.
+[![The forecast for Mara’s rescue shows SOL 1.8% below its 24-hour high and 14 bears approaching](art/screenshots/forecast.jpg)](art/screenshots/forecast.jpg)
 
-The scroll in the yard shows the forecast. The price keeps updating after you leave, but the number of bears is set for that encounter.
+The server streams SOL/USD from [CoinGecko](https://www.coingecko.com/en/coins/solana) and tracks the 24-hour high and low. The price stays live on screen, but the pack size is set when you leave the village.
 
-When SOL climbs at least 3% from the low and sits less than 3% below the high, the ice thaws. You can launch an expedition, and only **12 bears** reach the first crossing. [See all river conditions](idea.md#how-sol-changes-the-river).
+When SOL climbs at least 3% from the low and sits less than 3% below the high, the river thaws. The first crossing drops to **12 bears** and expeditions open. [See all river conditions](idea.md#how-sol-changes-the-river).
 
 ## Your first night
 
@@ -24,29 +24,31 @@ Choose **Play → Proceed**. You have one minute to prepare once you move or int
 
 ### Get Mara across the river
 
-Free Mara’s sled and walk beside her to keep it moving. Bears can go after Mara, the sled or the bridge. Once you lower the ramp, she can finish crossing on her own.
+Mara’s sled carries the timber you need to barricade the village. Free it from the ice and walk beside her. Leave her side too soon and the sled stops. Lower the ramp so she can finish crossing while you fight off the bears at the bridge.
 
-If the bridge holds, **twelve logs** make it home. If it breaks, you’re down to **six**.
+### Rescue Iven
 
-### Rescue Iven and hold the village
+Iven, the village lookout, is stranded on a raft. Use the winch to pull him ashore. More bears close in as the raft approaches. Each time you stop to fight them, Iven spends longer on the water.
 
-Iven, the village lookout, is stranded on a raft. Use the winch to bring him ashore. Every time you step away to face a bear, Iven spends longer on the water.
+[![The player fights off bears surrounding Iven’s raft as it reaches the bank](art/screenshots/rescue.jpg)](art/screenshots/rescue.jpg)
 
-Back at the village, Mara and Iven fight alongside you. Carry six logs from the lodge to each barricade. If you lost half the load, choose which entrance to reinforce and cover the other one yourself.
+### Hold both entrances
 
-[![Two bears attack a village barricade while the player holds both entrances](art/screenshots/bridge.jpg)](art/screenshots/bridge.jpg)
+Mara and Iven now fight alongside you at the [village barricades](art/screenshots/bridge.jpg). If the bridge held, you have **twelve logs**, enough to reinforce both entrances. If it broke, you have **six**. Choose one entrance to reinforce and defend the other yourself.
 
 ## Beyond East Bank
 
-Claim East Bank to open the trail to Pine Ridge, where three signal fires lead you to an injured patrol member. At Frozen Harbour, bring medicine ashore. At Mountain Pass, raise ore and forge iron plates for the gate.
+Survive all three stages and [claim East Bank](#claim-territory) to open the trail to Pine Ridge. Light three signal fires to find a missing patrol member. Each fire draws another pack.
 
-[![Molten iron pours into a mould at the Mountain Pass forge](art/screenshots/forge.jpg)](art/screenshots/forge.jpg)
+Bring medicine ashore at Frozen Harbour, then haul ore to the [Mountain Pass forge](art/screenshots/forge.jpg) to cast iron plates for the gate.
 
 Each winter lasts **14 nights**. Your land carries over, and larger holdings attract larger packs. Losing a bridge can cut off timber deliveries until you defend it again. You keep the deed.
 
 The standings rank players by land held across [eight territories](idea.md#the-eight-territories), up to **909 m²**.
 
 ## How Solana Mobile is used
+
+Check SOL, danger and land held on the **home-screen widget**. Tap an **island alert** to defend a threatened entrance or join an expedition. A verified **Seeker Genesis Token** unlocks gear and village banners.
 
 ### Claim territory
 
@@ -81,17 +83,9 @@ During preparation, open **Pause → Trading Post → DeFi rewards**.
 
 Verification moves no funds. You can claim every territory without trading or staking.
 
-### New since 1 December 2026
-
-The Android app adds wallet sign-in, verified territory deeds and DeFi rewards to the island campaign.
-
-- Check SOL, danger and land held from the **home-screen widget**.
-- Tap an **island alert** to enter a defense or expedition.
-- Unlock gear and village banners with a verified **Seeker Genesis Token**.
-
 ## Play on Android
 
-Use a **Solana Seeker** or another ARM64 device running Android 8 or later. Both builds connect to the hosted service. You can start without a wallet or API key.
+Play in first person on **Solana Seeker** or another ARM64 device running Android 8 or later. Both builds use the hosted service. You can start without a wallet or API key.
 
 ### Install the APK
 
