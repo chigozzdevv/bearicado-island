@@ -1,35 +1,30 @@
 extends Node3D
-## Reusable visible trail markers. Each lamp has separate wick, sparks and local light.
-var flames: Array[Node3D] = []
+## The cold basket, the first spark and the open flame share a hand-sized rim.
+const Batch := preload("res://world/scenery/batch.gd")
+const Watchfire := preload("res://world/scenery/watchfire.gd")
+var _flame: MeshInstance3D
+var _coals: MeshInstance3D
 var _light: OmniLight3D
 var _embers: CPUParticles3D
 var _age := 0.0
+var _surge := 0.
+var _spark := 0.
 var fuel := 0.0
 
 func build(winter, at: Vector3) -> void:
 	position = at
-	winter._cylinder(self, Vector3.UP * 0.23, 0.33, 0.45, 0.46, "stone", 12)
-	for n in 3:
-		var side := Vector3(cos(n*TAU/3),0,sin(n*TAU/3))
-		winter._beam(self,side * 0.37,side * 0.19 + Vector3.UP * 1.04,0.065,"dark")
-	winter._cylinder(self, Vector3.UP * 0.91, 0.41, 0.18, 0.24, "iron", 18)
-	for n in 9:
-		var side := Vector3(cos(n*TAU/9),0,sin(n*TAU/9))
-		winter._beam(self, side*0.34 + Vector3.UP*0.98, -side*0.18 + Vector3.UP*1.24, 0.058,"log")
-	for n in 4:
-		var fire := MeshInstance3D.new()
-		var quad := QuadMesh.new()
-		quad.size = Vector2(0.90,1.06)
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://assets/materials/vapour.gdshader")
-		mat.set_shader_parameter("flame",true)
-		mat.set_shader_parameter("offset", n*4.03)
-		quad.material = mat
-		fire.mesh = quad
-		fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		fire.rotation.y = n*PI/4.0
-		add_child(fire)
-		flames.append(fire)
+	Batch.mount(self,winter._materials,"SignalBasket",Watchfire.basket)
+	_coals = Batch.mount(self,winter._materials,"Coals",Watchfire.coals)
+	_coals.position.y = 1.046
+	_flame = MeshInstance3D.new()
+	_flame.mesh = _crossed_flame()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/materials/vapour.gdshader")
+	mat.set_shader_parameter("flame",true)
+	mat.set_shader_parameter("offset",fposmod(at.x*7.4+at.z*3.47,11.))
+	_flame.material_override = mat
+	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_flame)
 	winter._solid(self, Vector3.UP*0.51, Vector3(0.59,1.02,0.59))
 	_light = OmniLight3D.new()
 	_light.light_color = Color("#ffac64")
@@ -38,7 +33,8 @@ func build(winter, at: Vector3) -> void:
 	add_child(_light)
 	_embers = CPUParticles3D.new()
 	_embers.position.y = 1.15
-	_embers.amount = 38
+	_embers.amount = 21 if winter._mobile else 40
+	_embers.emitting = false
 	_embers.lifetime = 1.65
 	_embers.local_coords = false
 	_embers.gravity = Vector3(0.65,0.61,0.1)
@@ -54,21 +50,53 @@ func build(winter, at: Vector3) -> void:
 	add_child(_embers)
 	_process(0)
 
+static var _mesh: ArrayMesh
+
+static func _crossed_flame() -> ArrayMesh:
+	if _mesh: return _mesh
+	var quads := SurfaceTool.new()
+	quads.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for n in 3:
+		var across := Vector3.RIGHT.rotated(Vector3.UP,n*PI/3.)
+		for uv: Vector2 in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+			quads.set_color(Color(1.0-.426*n,1,1))
+			quads.set_uv(uv)
+			quads.add_vertex(across*(uv.x-.5)+Vector3.UP*(1.-uv.y))
+	quads.index()
+	_mesh = quads.commit()
+	return _mesh
+
+
+func strike(progress: float) -> void:
+	_spark = smoothstep(.44,1.,progress)
+	if progress>=1.:
+		fuel = 1.
+		_spark = 0.
+		_surge = 1.
+
+
+func feed() -> void:
+	fuel = minf(1.,fuel+.66)
+	_surge = 1.
+
+
 func _process(delta: float) -> void:
 	if not _light: return
 	_age += delta
-	_light.light_energy = sqrt(fuel)*(2.82 + 0.3*sin(_age*9.4) + 0.32*sin(_age*19.1))
-	_embers.emitting = fuel > 0.01
-	for n in flames.size():
-		var flame := flames[n]
-		flame.visible = fuel > 0.0
-		if not flame.visible: continue
-		flame.scale.y = sqrt(fuel) * (0.98 + 0.11*sin(_age*10+n*2.6) + 0.06*cos(_age*17-n*1.3))
-		flame.position.y = 0.98 + 0.53*flame.scale.y
-		flame.rotation.z = -0.09+0.07*cos(_age*9.1 + n)
+	_surge = move_toward(_surge,0.,delta*1.24)
+	var heat := sqrt(fuel)+.44*sin(_surge*PI)+.17*_spark
+	_light.visible = heat>.001
+	_embers.emitting = heat>.02
+	_coals.visible = heat>.14
+	_flame.visible = heat>.001
+	if not _flame.visible: return
+	_light.light_energy = heat*(2.88+.23*sin(_age*9.4)+.24*sin(_age*19.1))
+	_flame.scale = Vector3(.515+.507*heat,heat*(1.49+.096*sin(_age*10)+.081*cos(_age*17)),.515+.507*heat)
+	_flame.position.y = 1.04
+	_flame.rotation.z = -.095+.046*cos(_age*9.1)
 
 
 func rim(at: Vector3) -> Vector3:
 	var offset := at-global_position
 	offset.y = 0
-	return global_position+Vector3.UP*1.03+offset.normalized()*0.395
+	return global_position+Vector3.UP*1.03+offset.normalized()*.414

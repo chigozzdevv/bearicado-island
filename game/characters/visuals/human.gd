@@ -31,6 +31,8 @@ const Duties := preload("res://characters/visuals/duties.gd")
 var _duty := Duties.new()
 const Recovery := preload("res://characters/visuals/recovery.gd")
 var recovery: Recovery
+const Patrol := preload("res://characters/visuals/patrol.gd")
+var patrol: Patrol
 var patient: Node3D
 var rail_weight := 1.
 var rail_load: Node3D
@@ -335,6 +337,7 @@ func _process(delta: float) -> void:
 	alarm.step(self,delta)
 	_duty.advance(_pose,_weight,delta)
 	if recovery: recovery.advance(delta, maxf(alarm.bend,alarm.flinch))
+	if patrol: patrol.advance(self,delta,maxf(alarm.bend,alarm.flinch))
 	_work_left = maxf(0.0, _work_left - delta)
 	var blend := 1.0 - exp(-delta * 12.0)
 	_motion.lower(_pose in ["injured","stranded","tend"],delta)
@@ -417,6 +420,7 @@ func _process(delta: float) -> void:
 	torso.z -= 0.098*_limp + 0.09*_kneel
 	if _braking > 0.0: torso += _motion.brake_angle
 	if recovery: torso += recovery.torso()
+	if patrol: torso += patrol.torso()
 	_body.rotation = torso
 	_drape(delta)
 	_update_face(delta, run)
@@ -465,11 +469,13 @@ func _process(delta: float) -> void:
 		if _helping>0.0 and is_instance_valid(patient):
 			_tend(i)
 		if recovery: recovery.place(_arms[i],_elbows[i],i)
+		if patrol: patrol.place(self,i)
 		alarm.shield(_arms[i],_elbows[i],i)
 		if rail_load:
 			var grip := _body.to_local(rail_load.to_global(rail_grips[i]))
 			Duties.reach(_arms[i],_elbows[i],grip,-1. if i==0 else 1.,rail_weight)
 		_update_boot_contact(i)
+	if patrol: patrol.hang(self,delta)
 	if _tin and _tin.visible:
 		_steady_tin(run)
 	_clear_knees(run)
@@ -539,7 +545,8 @@ func _make_boot_contact() -> void:
 	_contacts.transform_format = MultiMesh.TRANSFORM_3D
 	_contacts.use_colors = true
 	_contacts.mesh = decal
-	_contacts.instance_count = _boots.size()
+	_contacts.instance_count = _boots.size()+1
+	_contacts.visible_instance_count = _boots.size()
 	var shadows := MultiMeshInstance3D.new()
 	shadows.name = "BootContact"
 	shadows.multimesh = _contacts
@@ -548,16 +555,30 @@ func _make_boot_contact() -> void:
 
 
 func _update_boot_contact(index: int, surface := 0.0) -> void:
-	var sole := to_local(_boots[index].to_global(Vector3(0.0, -SOLE_HEIGHT, -0.049)))
+	var shin := _legs[index].transform*_knees[index].transform
+	var boot := shin*_boots[index].transform
+	var centre := boot*Vector3(0.,-SOLE_HEIGHT,-.049)
+	var toe := boot*Vector3(0.,-SOLE_HEIGHT,-.203)
+	var heel := boot*Vector3(0.,-SOLE_HEIGHT,.096)
+	var edge := toe if toe.y<heel.y else heel
+	var sole := centre.lerp(edge,smoothstep(.01,.114,absf(heel.y-toe.y)))
 	var alpha := 1.0 - smoothstep(0.015, 0.157, sole.y - surface)
 	var actor := get_parent() as CharacterBody3D
 	if actor != null and not actor.is_on_floor():
 		alpha = 0.0
 	_footfalls[index] = Vector3(sole.x, surface, sole.z)
 	var ground := _footfalls[index] + Vector3.UP * 0.011
-	var forward := global_basis.inverse() * _boots[index].global_basis.z
+	var forward := boot.basis.z
 	_contacts.set_instance_transform(index, Transform3D(Basis(Vector3.UP, atan2(forward.x,forward.z)), ground))
 	_contacts.set_instance_color(index, Color(1.0, 1.0, 1.0, alpha))
+	if index==1 and (_kneel>.65 or _contacts.visible_instance_count>2):
+		var knee := shin.origin
+		var pressure := 1.-smoothstep(.088,.201,knee.y-surface)
+		_contacts.visible_instance_count = 3 if pressure>0. else 2
+		if pressure>0.:
+			knee.y = surface+.012
+			_contacts.set_instance_transform(2,Transform3D(Basis.IDENTITY.scaled(Vector3(.89,1.,.79)),knee))
+			_contacts.set_instance_color(2,Color(1.,1.,1.,pressure))
 
 
 func footfall(index: int) -> Vector3:
@@ -745,6 +766,9 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 	if recovery:
 		yaw = lerpf(yaw,recovery.turn,recovery.glance)
 		pitch += .18*recovery.breath - .14*recovery.warmth
+	if patrol:
+		yaw = lerpf(yaw,patrol.turn-_body.rotation.y,patrol.glance)
+		pitch += .153*patrol.glance - .085*patrol.lift
 	pitch += 0.19*_load + 0.15*_kneel - 0.15*_limp
 	if not noticed:
 		yaw = clampf(yaw + glance.x,-1.23,1.23)

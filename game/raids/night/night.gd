@@ -374,7 +374,7 @@ func advance(delta: float) -> void:
 				gesture = "press" if field is Iron and stage==1 else field.gesture
 				_player.reach.stance = field.stance(_player.global_position)
 			else:
-				var pressing: bool = field.task in ["lamps","last","ridge","harbour"] or (field.task=="river" and stage==2)
+				var pressing: bool = field.task in ["lamps","ridge","harbour"] or (field.task=="last" and field.loaded) or (field.task=="river" and stage==2)
 				gesture = "press" if pressing else "grip"
 			using = _player.hold_point(point,gesture)
 		else:

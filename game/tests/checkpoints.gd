@@ -65,7 +65,34 @@ func run() -> void:
 	game._hud._replay.pressed.emit()
 	await physics_frame
 	check(game._night.journey == "last" and game._night.field.lamps[0].fuel > 0.90, "Retry rekindles the fire")
+	check_wood(game._night.field)
 	app.queue_free()
 	await process_frame
 	quit(1 if failures else 0)
 
+
+func check_wood(field) -> void:
+	var wood = field.wood
+	var delivered := true
+	var distinct := true
+	var centres := PackedVector3Array()
+	var last: Vector3 = field.FIRE+Vector3.UP*wood.HEIGHT
+	for side in [1,0]:
+		var station: Vector3 = field.PILES[side]
+		for log_index in wood.SIZE:
+			wood.choose(station)
+			var point: Vector3 = wood.handle()
+			distinct = distinct and not point in centres and point.distance_to(station)<1.5
+			centres.append(point)
+			wood.lift(field.haul)
+			var prop: Node3D = field.haul.item
+			delivered = delivered and prop.to_global(wood.HANDLE).is_equal_approx(point)
+			delivered = delivered and wood.remaining(side)==wood.SIZE-log_index-1
+			field.haul.lower(last,1.,.22)
+			wood.drop()
+			delivered = delivered and prop.global_position.is_equal_approx(last)
+			wood.burn(6.6,field.FIRE)
+			delivered = delivered and not prop.visible
+	check(distinct,"Each rack allows all six handles to be collected in place")
+	check(delivered,"Bundles leave the stack, reach the hearth and burn away")
+	check(wood.empty() and not wood.handle().is_finite(),"Exhausted stock cannot be gathered again")

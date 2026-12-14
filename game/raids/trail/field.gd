@@ -6,16 +6,13 @@ const Human := preload("res://characters/visuals/crew.gd")
 const Villagers := preload("res://outpost/villagers.gd")
 const ESCORT_RANGE := 6.3
 const LIGHTS := [Vector3(-15,0.05,16), Vector3(-17,0.05,24), Vector3(-5.5,0.05,23.9)]
-const PATH := [Vector3(-16,0.04,21),Vector3(-18,0.04,17),Vector3(-17.35,0.04,14.1),Vector3(-10,0.04,13),Vector3(-2,0.04,13),Vector3(0,0.04,11.6)]
+const PATH := [Vector3(-16,0,21),Vector3(-18,0,17),Vector3(-17.35,0,14.1),Vector3(-10,0,13),Vector3(-2,0,13),Vector3(0,0,11.6)]
 const PILES := [Vector3(3.45,0.05,13.4),Vector3(-11.3,0.05,14.1)]
 var stocked := false
-const Mill := preload("res://world/scenery/mill.gd")
+const Watchfire := preload("res://world/scenery/watchfire.gd")
 const Batch := preload("res://world/scenery/batch.gd")
-const HANDLE := Vector3(0,.176,0)
-var _fuel: Array[Node3D] = []
-var _rack: Array[Transform3D] = []
-var _burning := -1
-var _burn_seconds := 0.0
+const Woodpile := preload("res://raids/trail/woodpile.gd")
+var wood: Woodpile
 var loaded := false
 var haul := preload("res://characters/defender/portage.gd").new()
 const FIRE := Vector3(-3.8,0.05,14.4)
@@ -39,7 +36,7 @@ var _rising := 0.0
 var _gate: Node3D
 var _closed: Transform3D
 var _opening := 0.0
-var _shelter := Vector3(0.82,0.012,8.35)
+var _shelter := Vector3(0.82,0,8.35)
 var _surface: ShaderMaterial
 var _cue: Callable
 var _previous := 0
@@ -71,27 +68,18 @@ func configure(key: String, winter, cue: Callable) -> void:
 		tova.role = "traps"
 		tova.identity = "Tova"
 		add_child(tova)
-		tova.position = Vector3(-11.65,0.05,22.4)
+		tova.position = Vector3(-11.65,0,22.4)
 		tova.set_pose("injured")
-		tova.rotation.y = -0.16
+		tova.rotation.y = -1.32 if task == "lamps" else -.16
+		tova.patrol = Human.Patrol.new()
+		tova.patrol.equip(tova,winter._materials)
 		objective = tova.position if task == "guide" else LIGHTS.front()
 	elif task == "last":
 		_brazier(winter, FIRE, true)
 		objective = PILES[0]
 		_barricade(winter)
-		for pos: Vector3 in PILES:
-			var rack: Node3D = winter._branch(self, "Fuel", pos)
-			for row in 4:
-				for i in 4-row:
-					var start := Vector3(-0.6,row*0.22+0.14,(i-1.5+row*0.5)*0.253)
-					winter._beam(rack, start, start+Vector3.RIGHT*(1.14+0.11*sin(row*5+i)), 0.13, "log")
-			for side: float in [-1,1]:
-				winter._box(rack,Vector3(0,0.48,0.55*side),Vector3(0.12,0.97,0.11),"dark")
-			var wood := Batch.mount(self,winter._materials,"BirchBundle",Mill.kindling)
-			wood.transform = Transform3D(Basis.IDENTITY,pos+Vector3.UP*.985)
-			_fuel.append(wood)
-			_rack.append(wood.transform)
-			winter._solid(rack,Vector3.UP*0.43,Vector3(1.05,0.86,0.96))
+		wood = Woodpile.new()
+		wood.build(self,winter,PILES)
 
 func _exit_tree() -> void:
 	if is_instance_valid(_gate):
@@ -107,13 +95,8 @@ func _brazier(winter, at: Vector3, lit: bool) -> void:
 func _barricade(winter) -> void:
 	# The three sections of the timber fence are cover, with two gaps to escape through.
 	for center: Vector3 in [Vector3(-8.5,0,16.8), Vector3(0.6,0,19.5), Vector3(7.7,0,16.8)]:
-		for n in 4:
-			var start := center + Vector3(-1.55,0.13 + n*0.24,0)
-			winter._beam(self,start,start+Vector3.RIGHT*3.1,0.123,"log")
-		winter._box(self,center + Vector3.UP, Vector3(3.05,0.08,0.21),"snow")
-		winter._solid(self, center + Vector3.UP*0.5,Vector3(3.05,1,0.25))
-		for side: float in [-1,1]:
-			winter._box(self,center+Vector3(side*1.25,0.53,-0.16),Vector3(0.13,1.12,0.11),"dark")
+		Batch.mount(self,winter._materials,"LogWall",Watchfire.wall).position = center
+		winter._solid(self,center+Vector3.UP*.5,Vector3(3.05,1,.25))
 
 func _charge(delta: float, holding: bool, seconds: float) -> bool:
 	if holding: _tend = minf(seconds, _tend + delta)
@@ -140,7 +123,7 @@ func hand_position(at: Vector3) -> Vector3:
 			if stage == 0: return tova._elbows[0].to_global(Vector3(0,-0.185,0))
 		"last":
 			if _waiting_to_refuel(): return Vector3.INF
-			if not loaded: return _fuel[(stage / 2) % PILES.size()].to_global(HANDLE)
+			if not loaded: return wood.handle()
 			return lamps[0].rim(at)
 		"lamps":
 			if stage < lamps.size(): return lamps[stage].rim(at)
@@ -180,14 +163,19 @@ func advance(delta: float, state, player, holding: bool) -> void:
 		"lamps":
 			if stage < LIGHTS.size():
 				if _charge(delta, use, 1.4 if stocked else 2.4):
-					lamps[stage-1].fuel = 1.0
+					lamps[stage-1].strike(1.)
+					tova.patrol.answer(stage==LIGHTS.size())
 					if stage < LIGHTS.size():
 						objective = LIGHTS[stage]
 					else:
 						objective = tova.position
 						_cue.call("hurt",objective+Vector3.UP,-10)
+				else:
+					lamps[stage].strike(work)
 			else:
-				if not found and feet.distance_to(tova.position)<2.1: found = true
+				if not found and feet.distance_to(tova.position)<2.1:
+					found = true
+					tova.patrol.found()
 				# Round the birches on the open side, clear of the boulder.
 				_past_birches = _past_birches or found or feet.x < -9.4 or (feet.x < -8.3 and (feet.z>24.4 or feet.z<22.1))
 				objective = tova.position if _past_birches else Vector3(-9.78,0.05,24.9)
@@ -222,26 +210,23 @@ func advance(delta: float, state, player, holding: bool) -> void:
 			if lamp.fuel == 0:
 				state._end(false, "fire")
 				return
-			if _burning >= 0:
-				_burn_seconds += delta
-				var wood := _fuel[_burning]
-				var heat := smoothstep(.31,6.45,_burn_seconds)
-				wood.scale = Vector3.ONE*(1.-heat*.54)
-				wood.position.y = FIRE.y+1.106-.162*heat
-				if _burn_seconds >= 6.45:
-					wood.transform = _rack[_burning]
-					_burning = -1
-			var index := (stage / 2) % PILES.size()
+			wood.burn(delta,FIRE)
+			if not loaded and wood.empty(): return
+			if not loaded and not holding:
+				var next := wood.choose(feet)
+				if next!=objective:
+					_tend = 0.
+					work = 0.
+					objective = next
 			var charged := _charge(delta, use and not _waiting_to_refuel(), 1.15)
-			if loaded: haul.lower(FIRE+Vector3.UP*1.106,1.0 if charged else work,.22)
+			if loaded:
+				haul.lower(FIRE+Vector3.UP*Woodpile.HEIGHT,1.0 if charged else work,.22)
 			if charged:
 				if loaded:
-					_burning = index
-					_burn_seconds = 0.0
-					lamp.fuel = minf(1.0,lamp.fuel+0.66)
-					objective = PILES[(stage / 2) % PILES.size()]
+					lamp.feed()
+					objective = wood.drop()
 				else:
-					haul.take(_fuel[index],HANDLE,Vector3(-.337,-.133,-.65),Basis(Vector3.UP,-1.34),.75)
+					wood.lift(haul)
 					objective = FIRE
 				loaded = not loaded
 
@@ -254,7 +239,7 @@ func _treat(delta: float, safe: bool) -> void:
 		helper.role = "runner"
 		helper.patient = tova
 		add_child(helper)
-		helper.position = Vector3(.3*side,.012,3.54)
+		helper.position = Vector3(.3*side,0,3.54)
 		helper.rotation.y = PI
 	var place := _shelter + Vector3(.85*side,0,.125)
 	if safe:
@@ -304,7 +289,7 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 			else:
 				instruction = "Clear the trail" if tova.position.z < 9.5 else "Protect Tova"
 		"last":
-			if _waiting_to_refuel():
+			if _waiting_to_refuel() or (not loaded and wood.empty()):
 				instruction = "Hold the ridge"
 			else:
 				action = "feed the fire" if loaded else "fetch timber"

@@ -107,6 +107,42 @@ func return_home(side: float) -> void:
 	check(nearest_head>.33 and drift<.015,"Separate heads and steady shoulder contact %.3f m, %.3f m"%[nearest_head,drift])
 	field.free()
 
+func scout(winter) -> void:
+	var field := Field.new()
+	root.add_child(field)
+	field.configure("lamps",winter,Callable())
+	var tova := field.tova as Crew
+	var lamp := tova.patrol.lamp
+	var lift := 0.
+	var grip := 0.
+	var tilt := 1.
+	var low := INF
+	var peak_step := 0.
+	var previous := Vector3.INF
+	for f in 480:
+		if f==60: tova.patrol.answer(true)
+		if f==216: tova.patrol.found()
+		if f==280:
+			tova.set_pose("limp")
+			tova.set_motion(.71)
+		tova._process(1./60.)
+		if f<56: continue
+		if f==58:
+			var front := tova._boots[0].to_global(Vector3(0,-Crew.SOLE_HEIGHT,-.05))
+			check(absf(front.y)<.015 and tova._contacts.visible_instance_count==3,
+				"Tova plants her boot and knee in the snow at the rescue site (%.3f m)" % front.y)
+		lift = maxf(lift,lamp.global_position.y-tova._head.global_position.y)
+		low = minf(low,lamp.to_global(Vector3.DOWN*.36).y)
+		tilt = minf(tilt,lamp.global_basis.y.y)
+		grip = maxf(grip,lamp.global_position.distance_to(tova._elbows[1].to_global(Duties.PALM)))
+		if previous.is_finite(): peak_step = maxf(peak_step,previous.distance_to(lamp.global_position))
+		previous = lamp.global_position
+	check(lift>.16,"Tova raises the lamp above her head by %.3f m" % lift)
+	check(grip<.003 and low>.16 and tilt>.89,"The lamp swings from the mitten and clears the snow (%.3f m, %.3f m, %.3f)" % [grip,low,tilt])
+	check(peak_step<.083,"The lamp follows her through standing and limping (%.3f m per frame)" % peak_step)
+	field.free()
+
+
 func run() -> void:
 	return_home(-1.)
 	return_home(1.)
@@ -146,6 +182,7 @@ func run() -> void:
 	check(finite,"Each hand and boot follows a stable transform through all duty changes")
 	var winter := Winter.new()
 	root.add_child(winter)
+	scout(winter)
 	var rescue := Rescue.new()
 	root.add_child(rescue)
 	rescue.build(winter)

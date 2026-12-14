@@ -28,7 +28,7 @@ void vertex() {
 void fragment() {
 	if (flame) {
 		float height = 1.0-UV.y;
-		float t = TIME*2.25+offset;
+		float t = TIME*2.25+offset+(1.0-COLOR.r)*9.46;
 		float gust = smoke(vec2(2.4*height-t, offset));
 		float x = UV.x - 0.5 + (gust-0.59)*height*0.52;
 		vec2 draft = vec2(x*6.7+offset, height*3.45-t*1.85);

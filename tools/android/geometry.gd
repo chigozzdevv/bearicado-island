@@ -65,6 +65,7 @@ func build() -> void:
 	preload("res://raids/sites/davit.gd").prepare(island,island._materials)
 	preload("res://world/scenery/catch.gd").prepare(island,island._materials)
 	preload("res://world/scenery/smoker.gd").prepare(island,island._materials)
+	preload("res://world/scenery/watchfire.gd").prepare(island,island._materials)
 	preload("res://world/scenery/mill.gd").prepare(island,island._materials)
 	preload("res://world/scenery/sawmill.gd").prepare(island,island._materials)
 	preload("res://world/scenery/spillway.gd").prepare(island,island._materials)
