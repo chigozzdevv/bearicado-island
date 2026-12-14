@@ -170,10 +170,26 @@ func finish():
 	OS.delay_msec(90)
 	quit(1 if failures else 0)
 
+func use_action() -> void:
+	var hud = game._hud
+	if hud.is_touch:
+		var finger := InputEventScreenTouch.new()
+		finger.index = 3
+		finger.position = hud._action.get_global_rect().get_center()
+		finger.pressed = true
+		root.push_input(finger,true)
+		finger.pressed = false
+		root.push_input(finger,true)
+	else:
+		var event := InputEventKey.new()
+		event.physical_keycode = KEY_E
+		event.pressed = true
+		game._input(event)
+		event.pressed = false
+		game._input(event)
+
 func gather(key: String, goal: Vector3) -> void:
 	var hero = game._player
-	var event := InputEventKey.new()
-	event.physical_keycode = KEY_E
 	var tapped := false
 	for frame in 500:
 		await physics_frame
@@ -182,10 +198,7 @@ func gather(key: String, goal: Vector3) -> void:
 		hero.touch_input = Vector2(stick.x,stick.z).limit_length()
 		if game.preparation._near == key and not tapped:
 			tapped = true
-			event.pressed = true
-			game._input(event)
-			event.pressed = false
-			game._input(event)
+			use_action()
 	hero.touch_input = Vector2.ZERO
 	check(game.preparation.stores.has(key) or (key=="bell" and game._passage>0),"Reached "+key+" at "+str(hero.position))
 
@@ -275,7 +288,7 @@ func play(night):
 	var max_bear_height:=0.0
 	var stages := []
 	var holds := []
-	var tapped_stage := -1
+	var retry := 0
 	var clear_path := true
 	var escort: PhysicsShapeQueryParameters3D
 	var medic: bool = district=="harbour" and night.pack.worksite!=null
@@ -293,8 +306,8 @@ func play(night):
 		escort = PhysicsShapeQueryParameters3D.new()
 		escort.collision_mask = 1
 		escort.shape = (field.runner.person if medic else field.tova).get_node("VillagerBody").get_child(0).shape
-	var interact := InputEventKey.new()
-	interact.physical_keycode = KEY_E
+	var min_height := 1.
+	var max_height := 0.
 	for i in (9600 if night.pack.worksite else 18000):
 		await physics_frame
 		if reaching and field.stage==0 and hero.reach.contact and hero.reach.mode=="assist" and field.work>0.:
@@ -303,6 +316,12 @@ func play(night):
 			contact_frames+=1
 			lift = maxf(lift,1.-patient._kneel)
 			grip_error = maxf(grip_error,palm.distance_to(field.hand_position(hero.position)))
+			if field.work>.15:
+				var camera: Camera3D = hero.view_camera()
+				var eyes: Vector3 = patient._head.to_global(Vector3(0,.104,-.069))
+				var height := root.get_visible_rect().size.y
+				min_height = minf(min_height,camera.unproject_position(eyes).y/height)
+				max_height = maxf(max_height,camera.unproject_position(palm).y/height)
 		if district and field.stage not in stages:
 			stages.append(field.stage)
 			if night.pack.worksite: print("STAGE ",district," ",field.stage," ",i/60.0," ",hero.position," ",field.instruction)
@@ -339,7 +358,9 @@ func play(night):
 			if site == "gate" and hero.position.x>9.1 and hero.position.z<2.6: goal=Vector3(8.7,0,2.04)
 			var walk: Vector3 = hero._head.global_basis.inverse() * (goal-hero.global_position)
 			hero.touch_input = Vector2(walk.x,walk.z).limit_length()
-			night.repair_held = night.posts.closest(hero.global_position,3.25)==site
+			if not night.action.busy and night.action.key==site and i>=retry:
+				use_action()
+				retry = i+21
 			continue
 		if i == 50 and night.journey == "guide":
 			check(field.tova._kneel > 0.85,"Tova starts injured")
@@ -369,12 +390,12 @@ func play(night):
 			if not night.mag: night.reload()
 			elif night._cooldown <= 0 and night._reload <= 0: night.press_action()
 		var goal: Vector3 = hero.position
-		if not district: night.repair_held = false
+		var work_now := false
 		if night.convoy and not state.delivered:
 			goal = night.convoy.sled.position + Vector3(-0.65,0,1.7)
-			night.repair_held = not state.sled_freed
+			work_now = not state.sled_freed
 			if night.convoy.needs_ramp():
-				night.repair_held = true
+				work_now = true
 				goal = night.convoy.LATCH + Vector3(0.4,0,0.91)
 		elif field:
 			goal = field.objective + Vector3(1.12,0,0.55)
@@ -386,21 +407,14 @@ func play(night):
 			if district:
 				var action = game._hud._action
 				var use: bool = action.visible and not action.disabled
-				# A combat input releases a grip. Return to the job once the lane is clear.
-				if not use or target: tapped_stage = -1
-				elif field.stage != tapped_stage and not night.action.busy:
-					tapped_stage = field.stage
-					interact.pressed = true
-					game._input(interact)
-					interact.pressed = false
-					game._input(interact)
+				work_now = use
 				if use and field.work >= 0.5 and field.stage not in holds:
 					holds.append(field.stage)
 			else:
-				night.repair_held = true
+				work_now = true
 		elif night.journey in ["gate",""] or night._spec.get("mode")=="winter":
 			var near: String = night.posts.closest(hero.position)
-			night.repair_held = near != "" and state.health[near] < state.max_health[near]
+			work_now = near != "" and state.health[near] < state.max_health[near]
 			var gate: bool = night.pack.alive_at("gate") > 0
 			var river: bool = night.pack.alive_at("river") > 0
 			if gate and river:
@@ -411,6 +425,10 @@ func play(night):
 				goal = Vector3(10.9,0,2.04) if hero.position.x > 7 else Vector3(8.5,0,7.1)
 			if hero.position.x>9.1 and hero.position.z<2.6 and goal.z>6: goal=Vector3(8.7,0,2.04)
 			if hero.position.z>3.6 and hero.position.x>7 and goal.x>10: goal=Vector3(8.7,0,2.04)
+		# A combat input releases a grip. Tap again when the lane is clear.
+		if work_now and not target and not night.action.busy and i>=retry and game._hud._action.visible and not game._hud._action.disabled:
+			use_action()
+			retry = i+21
 		var stick: Vector3 = hero._head.global_basis.inverse() * (goal - hero.global_position)
 		hero.touch_input = Vector2(stick.x,stick.z).limit_length()
 		if i % 1200 == 0:
@@ -444,6 +462,7 @@ func play(night):
 	if night.journey == "winch":
 		check(field.cargo.ashore and field.cargo.iven.global_position.x < 13.4, "The rescue completes on the bank")
 	if reaching and state.held:
+		check(min_height>.08 and max_height<.94,"The face and grip remain on screen during the lift (%.3f to %.3f)" % [min_height,max_height])
 		check(contact_frames>45 and lift>.95 and grip_error<.006,
 			"The keeper supports a moving wrist through the rise (%d frames, %.3f m)" % [contact_frames,grip_error])
 	if night.journey == "guide":

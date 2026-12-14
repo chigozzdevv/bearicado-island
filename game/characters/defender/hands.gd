@@ -109,9 +109,9 @@ func _ready() -> void:
 	_field.hide()
 	if OS.has_feature("mobile"):
 		var glow := OmniLight3D.new()
-		glow.position = Vector3(0.14,-0.19,-1.23)
+		glow.position = Vector3(.19,-.29,-.23)
 		glow.omni_range = 6.4
-		glow.omni_attenuation = 1.22
+		glow.omni_attenuation = .91
 		glow.light_energy = 0.94
 		_beam = glow
 	else:
@@ -186,7 +186,7 @@ func night_weapon(enabled: bool, rifle: bool, animate_switch: bool) -> void:
 		_beam.spot_angle = 34.0 if enabled else 29.0
 	elif _beam is OmniLight3D:
 		_beam.omni_range = 9.0 if enabled else 6.4
-		_beam.light_energy = 1.45 if enabled else 0.94
+		_beam.light_energy = 1.07 if enabled else 0.94
 
 func rifle_discharge() -> void:
 	_rifle_shot = 0.0

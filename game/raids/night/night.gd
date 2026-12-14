@@ -383,7 +383,8 @@ func advance(delta: float) -> void:
 				elif field is Relief and district=="harbour": assist = field._worker
 			if assist: gesture = "assist"
 			using = _player.hold_point(point,gesture)
-			if assist: _player.reach.support(assist._elbows[0],assist.WRIST)
+			if assist:
+				_player.reach.support(assist._elbows[0],assist.WRIST,assist._head.to_global(Vector3(0,.104,-.069)))
 		else:
 			using = false
 		field.advance(delta, round, _player, using)

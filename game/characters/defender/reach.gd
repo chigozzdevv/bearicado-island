@@ -11,6 +11,7 @@ var pivot := Vector3.INF
 var grip_axis := Vector3.ZERO
 var _forearm: Node3D
 var _wrist := Vector3.ZERO
+var _face := Vector3.INF
 var requested := false
 var contact := false
 var mode := ""
@@ -31,6 +32,7 @@ var _align := false
 
 func release() -> void:
 	_forearm = null
+	_face = Vector3.INF
 	# Hand and posture return through advance(), the view is free immediately.
 	requested = false
 	contact = false
@@ -53,9 +55,10 @@ func reset() -> void:
 	grasp = 0.0
 	lean = Vector3.ZERO
 
-func support(forearm: Node3D, wrist: Vector3) -> void:
+func support(forearm: Node3D, wrist: Vector3, eyes: Vector3) -> void:
 	_forearm = forearm
 	_wrist = wrist
+	_face = eyes
 
 func look_input(movement: Vector2) -> void:
 	if movement.is_zero_approx(): return
@@ -127,6 +130,12 @@ func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
 		var depth := clampf(towards.length() - (0.72 if _pivoting else 0.62),0.0,0.245) if not _blocked else 0.0
 		var bend := clampf(player.global_position.y + 1.45 - _focus.y,0.0,0.56)
 		goal = towards.normalized() * depth + Vector3.DOWN * bend * (0.25 if mode=="push" else 0.90)
+		var lifting := mode=="assist" and _face.is_finite()
+		if lifting:
+			# Leave room between the two bodies as the injured person leans in.
+			# Rise with their shoulders while the hand follows the wrist below.
+			bend = clampf(player.global_position.y+1.50-lerpf(point.y,_face.y,.40),0.,.49)
+			goal = direction*clampf(dist-.83,-.105,.18) + Vector3.DOWN*bend
 		goal *= 1.0-smoothstep(1.05,1.65,dist)
 		if _manual <= 0 and _align and dist > 0.10 and not _blocked:
 			# Recover a stopped lever near the edge of its arc. Ease toward
@@ -136,9 +145,14 @@ func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
 			var aim := _focus.lerp(point,_framing) - player.global_position - Vector3.UP*1.65 - lean
 			var yaw := atan2(-aim.x,-aim.z) - (0.0 if _pivoting else 0.095)
 			var framing := 0.38 if mode=="push" else (0.32 if mode=="pull" else -0.070)
-			if mode=="assist": framing = .235
-			if _pivoting: framing = 0.0
+			if _pivoting or lifting: framing = 0.0
 			var pitch := clampf(atan2(aim.y,Vector2(aim.x,aim.z).length())+framing,-1.10,0.30)
+			if lifting:
+				var upper := _face - player.global_position - Vector3.UP*1.65 - lean
+				var center := aim.lerp(upper,0.55)
+				yaw = atan2(-center.x,-center.z)
+				var high := atan2(upper.y,Vector2(upper.x,upper.z).length())
+				pitch = clampf(lerpf(pitch,high,.55),-1.10,.31)
 			player._yaw_goal = rotate_toward(player._yaw_goal,yaw,dt * 5.8)
 			player._pitch_goal = move_toward(player._pitch_goal,pitch,dt*3.6)
 	else:
