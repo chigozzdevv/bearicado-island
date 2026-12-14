@@ -13,6 +13,7 @@ const MASONRY_NORMAL = preload("res://assets/textures/masonry-normal.jpg")
 const SLATE = preload("res://assets/textures/slate.jpg")
 const SLATE_NORMAL = preload("res://assets/textures/slate-normal.jpg")
 const RIME = preload("res://assets/textures/rime.png")
+const CHOP = preload("res://assets/textures/chop.png")
 const SNOW_SCAN = preload("res://assets/textures/snow.jpg")
 const TIMBER_SCAN = preload("res://assets/textures/timber.jpg")
 const TIMBER_NORMAL = preload("res://assets/textures/timber-normal.jpg")
@@ -190,7 +191,7 @@ func _palette() -> void:
 	_materials.scenery.set_shader_parameter("rime",RIME)
 	if _mobile:
 		_materials.facade = facade
-		_materials.ocean.set_shader_parameter("ripples",SNOW_SCAN)
+		_materials.ocean.set_shader_parameter("ripples",CHOP)
 
 
 func _light_world() -> void:
@@ -656,6 +657,7 @@ func show_channel(cover: float, fishing := false) -> void:
 		_channel = _shader(preload("res://assets/materials/mobile_river.gdshader") if _mobile else preload("res://raids/night/thaw.gdshader"))
 		_channel.set_shader_parameter("snow",SNOW_SCAN)
 		_channel.set_shader_parameter("rime",RIME)
+		_channel.set_shader_parameter("wind_map",CHOP)
 		_channel.set_shader_parameter("sled",Vector2(200,200))
 		_channel.set_shader_parameter("boots",Vector2(200,200))
 	var water := get_node("FrozenRiver/Channel") as MeshInstance3D
@@ -664,6 +666,7 @@ func show_channel(cover: float, fishing := false) -> void:
 	# Keep the nets, tracks and paw shadows above the frozen surface.
 	water.position.y = -.104 if fishing else -.055
 	_channel.set_shader_parameter("fishing",fishing)
+	_channel.set_shader_parameter("brine_front",-1.)
 	_channel.set_shader_parameter("ice_cover",cover)
 	get_node("Terrain/ShorelineIce").visible = cover > 0.05
 

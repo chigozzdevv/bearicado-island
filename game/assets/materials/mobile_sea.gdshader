@@ -16,13 +16,13 @@ void vertex() {
 void fragment() {
 	vec2 current = TIME*vec2(.026,.013);
 	vec2 wave = vec2(.37*coast.x-.19*coast.y,.76*coast.y+.46*coast.x);
-	float swell = texture(ripples,wave*.157+current).r;
-	float chop = texture(ripples,wave*.52-current.yx + swell*.22).r;
-	float ridge = (swell-.5) + .58*(chop-.5);
+	vec3 swell = texture(ripples,wave*.071+current).rgb;
+	vec3 chop = texture(ripples,wave.yx*.17-current.yx).rgb;
+	float ridge = (swell.g-.5) + .53*(chop.r-.5);
 	float angle = dot(normalize(NORMAL),normalize(VIEW));
 	float sky = clamp(.45-angle*1.1 + ridge*.63*wind_strength, .05,.82);
 	vec3 water = mix(vec3(.036,.103,.124),reflection.rgb,sky);
-	float foam = smoothstep(.16,.33,ridge)*wind_strength*.36;
+	float foam = smoothstep(.67,1.17,swell.b+chop.b*.64)*wind_strength*.31;
 	if (headway > .0) {
 		vec2 trail = coast-vessel;
 		float stern = -dot(trail,bow);

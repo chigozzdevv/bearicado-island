@@ -55,6 +55,7 @@ func configure(key: String, winter, cue: Callable) -> void:
 		_surface.shader = preload("res://assets/materials/mobile_river.gdshader") if winter._mobile else preload("res://raids/night/thaw.gdshader")
 		_surface.set_shader_parameter("snow", preload("res://assets/textures/snow.jpg"))
 		_surface.set_shader_parameter("rime",winter.RIME)
+		_surface.set_shader_parameter("wind_map",winter.CHOP)
 		winter.get_node("FrozenRiver/Channel").material_override = _surface
 		cargo = Rescue.new()
 		add_child(cargo)

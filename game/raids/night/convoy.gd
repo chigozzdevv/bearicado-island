@@ -154,6 +154,7 @@ func build(winter: Node3D) -> void:
 	_thaw.shader = preload("res://assets/materials/mobile_river.gdshader") if winter._mobile else preload("res://raids/night/thaw.gdshader")
 	_thaw.set_shader_parameter("snow", preload("res://assets/textures/snow.jpg"))
 	_thaw.set_shader_parameter("rime", winter.RIME)
+	_thaw.set_shader_parameter("wind_map", winter.CHOP)
 	var lamp := OmniLight3D.new()
 	cargo.add_child(lamp)
 	lamp.position = Vector3(0.96, 1.63, 0.82)
