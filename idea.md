@@ -1,87 +1,134 @@
 # Bearicado Island
 
-*Game design brief for Android and Mac*
+*Game design brief*
 
-## The first decision
+You keep watch over a fishing village of twelve people. Across the river, Mara’s timber sled is frozen to the ice. A bear is closing in on her. The village needs those logs before the next attack.
 
-Mara is stranded on the far bank with a sled full of timber. The village needs those logs before nightfall. The first bear comes for her. Free the sled and walk beside her to keep it moving. Lower the ramp and she can finish the last stretch alone. That gives you a chance to reach the bridge before the pack breaks through.
+Once you free the sled, Mara needs you beside her to keep it moving. But if the bears break the bridge, half the timber is lost. **When can you leave her side to defend the bridge?**
 
-Each brace takes six logs. An intact bridge brings home twelve, enough to reinforce both entrances. If the bridge falls, only six logs make it back. Which entrance gets the brace?
+Bearicado Island is a first-person survival game for **Solana Seeker**. Live SOL prices determine how many bears cross the river. The people and supplies you bring home determine what you can defend tomorrow. Players compete over how much land they can secure across successive winters.
 
-## The island
+[The river](#how-sol-changes-the-river) · [First night](#east-bank) · [Territories](#the-eight-territories) · [Trading Post](#the-trading-post) · [Deeds](#claiming-territory)
 
-You play the watchkeeper of a fishing village with twelve residents. A winter lasts fourteen nights. Each morning, the people who made it home, the roads still open and the supplies you saved shape what you can do next.
+## How SOL changes the river
 
-The river contains **SOLdium**, a fictional salt that keeps the water from freezing. When SOL falls, the river loses salt and ice spreads from the banks. Bears can reach the village from new directions. A recovery thins the ice and opens a chance to bring supplies home.
+In the island’s waters, a fictional salt called **SOLdium** keeps the river from freezing. As SOL falls, the salt thins out. Ice connects the banks and gives bears a shorter path to the village. A recovery opens the water for expeditions.
 
-## A night on watch
+The game compares SOL/USD with its high and low over the last 24 hours using [CoinGecko market data](https://www.coingecko.com/en/coins/solana). A scroll in the yard warns you about the ice before you leave. The price keeps updating during the mission, but the pack you prepared for stays the same.
 
-1. **Prepare.** The first minute starts when you move or interact. Carry the timber and supply tin to the bell. The timber adds two rails to the sled. Each can break away under attack. The tin adds twelve rounds to your reserve. Ring the bell when you’re ready.
-2. **Leave the village or hold the gates.** Your route determines the job. At a work site, you need to finish the job and survive the attack. In the village, one bell points to the gate and two to the river.
-3. **Choose what to save.** The pack can split between Mara, the sled, the bridge and you. Step between a bear and Mara to take the hit. Stay near her to keep the convoy moving. Losing an escort sends you back to the start of that section.
-4. **Live with the damage.** After a breach, a bear can wound a worker. Protect them until they reach shelter. A second hit can kill them. Losing the storehouse costs your repair timber. Defending the damaged entrance through a later successful watch reopens that road.
+| SOL at departure | Bears at the first crossing | What changes on the island |
+| --- | ---: | --- |
+| Less than 3% below the high, without a thaw | 14 | The usual routes are open. |
+| 3% to under 5% below the high | 15 | Ice forms along the banks. |
+| 5% to under 7% below the high | 17 | Bears reach the river entrance first on village defenses. |
+| At least 7% below the high | 19 | Both entrances are exposed from the first wave. |
+| At least 3% above the low and less than 3% below the high | 12 | A thaw brings extra supplies and opens an expedition. |
 
-Once you claim East Bank, its crew sends timber ahead on open routes. Pine Ridge sends the supply tin. If the river road or south gate closes, you have to collect the missing delivery yourself. On village watches you can still assign up to six villagers to the gate, river or supply runs.
+The counts cover all five waves of the opening crossing. Later encounters have their own packs. Only the strongest applicable condition counts.
 
-## How SOL changes the night
+**If the high was $50 and SOL is now $47, the drop is 6%.** Expect 17 bears at the crossing. On a village watch under the same conditions, reinforce the river first. A successful supply run stores one reserve of SOLdium through calm nights. On the next frozen village defense it can keep up to two extra bears off the ice.
 
-The game compares SOL/USD with its rolling 24-hour high and low using [CoinGecko data](https://www.coingecko.com/en/coins/solana). The most severe threshold you cross sets the conditions. Pack sizes have limits.
+## East Bank
 
-| Conditions at departure | What changes |
-| --- | --- |
-| 3% below the high | Ice forms along the banks. Up to one extra bear joins the pack. |
-| 5% below the high | Up to three extra bears arrive. The river comes under attack first during a village defense. |
-| 7% below the high | Up to five extra bears arrive. Both entrances are exposed from the first wave. |
-| 3% above the low while less than 3% below the high | A thaw opens an expedition, adds supplies and removes up to two bears. |
+The first night follows one load of timber from the far bank to the village barricades. You can start without a wallet.
 
-For example, if the high were $50 and SOL fell to $47, the drop would be 6%. On a fresh island, the first crossing would grow from 14 bears to 17 across five waves. The yard warning gives you time to prepare. Once you leave, the forecast stays fixed for that mission.
+### Before dusk
 
-A successful settlement supply run stores one reserve of SOLdium. It can keep up to two extra bears off the ice during the next frozen village defense. You can save the reserve through a calm night.
+The first minute begins when you move or interact. Bring timber to the bell to fit two breakaway rails to Mara’s sled. Bring the supply tin for twelve extra rounds. Each trip costs time. Ring the bell when you’re ready or leave at dusk with what you delivered.
 
-## The winter campaign
+### The crossing
 
-**East Bank** takes you from the village dock to the timber mill. After getting Mara across, use the winch to rescue Iven, the lookout. They run for cover behind the lodge and can join the village watch. Fit the recovered timber at the gate, the river or both. Hold the village to earn the first claim.
+Cross the bridge and free the sled. Walk beside Mara to escort her. A bear can go after you, Mara, the sled or the bridge. You can step in front of Mara to take a hit, but standing in her path also stops the sled.
 
-**Pine Ridge** begins with a search for a missing patrol. Each signal fire scatters nearby bears and draws another group. Find Tova by the third fire, help her up and escort her through the gate. At the last fire, Old Red charges in a straight line. While you draw him away, the fire burns down. You have to find time to bring it more wood.
+Lower the ramp and Mara can finish the crossing herself. Now you can turn back to defend the bridge. If it holds, **twelve logs** reach the village. If it breaks, only **six** make it home.
 
-The opening journeys save between sections. After that, new routes compete for your attention with village defenses and return trips. A cleared route stays ready to claim if you close your wallet.
+### The rescue
 
-| Territory | Area | What you do there | Benefit while the route is open |
+Iven, the lookout, is stranded on a raft. Release the line and use the winch to bring him ashore. As you pull him closer, more bears arrive. Every time you leave the winch to deal with one, Iven spends longer on the water.
+
+### The village
+
+Mara and Iven can now help defend the village. Carry the recovered logs from the lodge to the barricades. Each bundle of six adds **48 strength** to the entrance you choose. An intact bridge gives you enough for both. With half a load, the other entrance will need more of your attention.
+
+Survive the attack to earn the right to claim East Bank. The game saves between sections, so losing an escort sends you back to the start of that section. Claiming East Bank opens the journey to Pine Ridge.
+
+## The eight territories
+
+At **Pine Ridge**, each signal fire scatters nearby bears and draws another group. The third leads you to Tova, an injured patrol member. Get her through the gate, then keep the last fire burning while Old Red charges. Drawing him away buys you space but leaves the fire burning down.
+
+After Pine Ridge, some nights take you away from the gates. To secure a settlement, finish the work, survive the attack and keep its entrance intact. A return trip can have a different purpose. Your first boat at Frozen Harbour brings medicine. A later trip takes you back for a stranded fisher.
+
+| Territory | Area | First task | Benefit while the road is open |
 | --- | ---: | --- | --- |
-| East Bank | 120 m² | Bring the timber and both villagers home | 12 timber at dawn if the bridge holds |
-| Pine Ridge | 196 m² | Find the patrol and keep the last fire lit | 8 timber at dawn if the gate holds |
-| Frozen Harbour | 140 m² | Guide the boat in and bring medicine ashore | 3 extra repair timber |
-| Mountain Pass | 165 m² | Raise ore and restart the forge | 25 extra gate strength |
-| North Woods | 72 m² | Move timber to the mill | 4 timber at dawn |
-| East Cove | 72 m² | Land both catches and guard the baskets | 4 timber at dawn |
-| Salt Flats | 72 m² | Flood the salt pans and light the kiln | 4 timber at dawn |
-| West Wharf | 72 m² | Winch freight ashore and escort it to the landing | 4 timber at dawn |
+| East Bank | 120 m² | Bring Mara, Iven and the timber home | 12 timber at dawn if the bridge holds |
+| Pine Ridge | 196 m² | Rescue Tova and keep the last fire lit | 8 timber at dawn if the gate holds |
+| Frozen Harbour | 140 m² | Light the beacon, moor the boat and get the medicine ashore | 3 extra timber for repairs |
+| Mountain Pass | 165 m² | Raise ore and forge iron plates for the gate | 25 extra gate strength |
+| North Woods | 72 m² | Bring logs to the mill and cut boards for the fence | 4 timber at dawn |
+| East Cove | 72 m² | Haul in both nets and secure the fish in the smokehouse | 4 timber at dawn |
+| Salt Flats | 72 m² | Flood both salt pans, light the kiln and hold the river gate | 4 timber at dawn |
+| West Wharf | 72 m² | Unload the ferry and protect the stretcher until the crew boards | 4 timber at dawn |
 
-Frozen Harbour can open on night three and Mountain Pass on night five. From the second winter onward, another district becomes available each season until all eight are open. You must hold the route that connects each district to the village. As your holdings grow, larger packs follow the trade routes.
+Frozen Harbour can open on night three and Mountain Pass on night five. From night four of each later winter, a new route can open through land you already hold.
 
-At the end of night fourteen, **Next season** replenishes the roster. Deeds, timber, improvements and road damage carry forward. If the village loses everyone, **Rebuild** restarts the current season.
+| Winter | Route |
+| ---: | --- |
+| 2 | Pine Ridge → North Woods |
+| 3 | East Bank → East Cove |
+| 4 | Mountain Pass → Salt Flats |
+| 5 | Frozen Harbour → West Wharf |
 
-## Claiming territory
+## Keeping the village alive
 
-Standings rank players by verified land area, up to **909 m²**. Each wallet can earn one deed per territory, so two players can both hold East Bank on their own islands. The server records the start and first wave of each section, then checks the sequence of objectives, wave sizes and elapsed time. The server and wallet co-sign a non-transferable Token-2022 deed. Only finalized Devnet holdings count toward territory and income.
+More land brings larger packs. It also puts more of your income behind each barricade. A broken bridge can cut off East Bank’s timber and the repair supplies from Frozen Harbour together. **You keep the deeds.** To reopen a road, hold that entrance through a successful village defense.
 
-Linking the same wallet restores deeds and verified rewards across Android and Mac. Night checkpoints, timber and village damage stay on the device.
+- **Deliveries.** East Bank sends the timber bundle ahead. Pine Ridge sends the supply tin. When a road closes, you have to collect the missing delivery yourself.
+- **Crew.** Assign up to six villagers. Gate workers strengthen and repair the barricade. River workers set traps. Runners bring back timber if the gate and storehouse hold.
+- **Warnings.** One bell signals the gate. Two signal the river. A worker caught in a breach can be wounded. A second hit can kill them before they reach shelter.
+- **Repairs.** Repair timber is what you have on hand during a fight. Losing the storehouse wipes out that reserve. Timber earned at dawn goes into your balance at the Trading Post.
+
+A winter lasts **14 nights**. With survivors, **Next season** restores the roster and carries your deeds, timber, upgrades and closed roads into the next winter. Losing everyone gives you **Rebuild** to restart the current season.
 
 ## The Trading Post
 
-Open **Pause → Trading Post** during preparation. A permanent gate brace costs six timber. On village defense nights, you can spend 18 timber to reinforce both entrances for one watch.
+Open **Pause → Trading Post** during preparation. Spend timber earned across nights. The two-entrance upgrade appears only when you’re preparing for a village defense.
 
-Under **DeFi rewards**, choose a provider and paste the public signature of a past transaction from your linked wallet. Sign the verification message. The server checks the finalized transaction on Solana mainnet.
+| Purchase | Cost | Effect |
+| --- | ---: | --- |
+| Gate brace | 6 timber | Permanently adds 25 strength to the gate. |
+| Both fronts | 18 timber | Adds 20 strength to each entrance for one village defense. |
 
-| Qualifying activity | Equipped ability |
+### DeFi rewards
+
+If you’ve already used Jupiter or Marinade, you can unlock an ability with a past transaction. You can claim all eight territories without trading or staking.
+
+1. Open **DeFi rewards**, choose a provider and link the wallet that signed the original transaction.
+2. Paste the public signature of that Solana mainnet transaction. Choose **Verify receipt** and sign the message in your wallet.
+3. Equip the unlocked finish. Only the equipped ability applies when you leave the yard.
+
+| Finalized mainnet activity | Ability |
 | --- | --- |
-| Jupiter v6 swap | Ember shortens repair time by 40%. |
-| Marinade liquid staking deposit with an mSOL credit | Frost halves the first hit of the encounter. |
+| Jupiter v6 swap where the wallet spent one asset and received another | **Ember** cuts the time to repair a barricade from 0.60 to 0.36 seconds, a 40% reduction. |
+| Marinade liquid staking deposit that credited mSOL to the wallet | **Frost** halves the first hit you take in each encounter. Two hits of 20 damage cost you 10 health, then 20. |
 
-Only one ability applies at a time. You can claim every territory without trading or staking.
+The server checks the signer, the program instruction and the balance changes. Signing the verification message moves no funds. Buying a finish with timber gives you its appearance. The ability requires a verified receipt.
 
-## Between visits
+## Claiming territory
 
-The Android widget shows SOL and current river conditions. Tap an active alert to join a defense or expedition without advancing the campaign. Each UTC day, the first defense you win and the first expedition you complete through these events each earn eight timber.
+**Play online** to record a qualifying run. After a win, the island map shows the land you’ve secured and its area.
+
+1. Choose **Link wallet** if you haven’t already linked it. Solana Mobile Wallet Adapter opens your wallet to sign a message proving control of the account.
+2. Choose **Claim territory**. The server checks the recorded objectives, their order, the wave totals and the elapsed time. For East Bank, that includes the crossing, the rescue and the village defense.
+3. **Approve the deed.** The server co-signs the claim. Your wallet asks you to approve a separate Solana Devnet transaction using [test SOL](https://faucet.solana.com/). Once it finalizes, **View deed** opens the token in Solana Explorer.
+
+Each deed is a non-transferable Token-2022 token for one territory on your island. Two players can each hold East Bank. A second win on the same wallet earns no extra area. The standings count finalized holdings, up to **909 m²** across all eight territories.
+
+You can close the wallet and finish the claim later. Online watch records last 30 days. If the record expires or you played offline, choose **Replay online** to record the win.
+
+Linking the same wallet restores deeds and verified abilities on another device. Checkpoints, timber and village damage stay on the device where you played. A verified Seeker Genesis Token unlocks cosmetic gear and village banners.
+
+## Away from the island
+
+The Seeker home-screen widget shows SOL, river conditions and your claimed area or current night. Tap an active alert to defend the threatened entrance or join a thaw expedition. These trips leave your campaign checkpoint in place. Each UTC day, your first successful alert defense and first successful expedition earn eight timber apiece.
 
 [Play and setup](README.md) · [Android guide](android/README.md) · [Asset credits](art/credits.md)
