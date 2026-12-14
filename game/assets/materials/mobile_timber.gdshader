@@ -40,8 +40,15 @@ void fragment() {
 		color *= texture(masonry,UV).rgb;
 	} else if (finish > 2.5 && finish < 3.5) {
 		color *= texture(slate,UV).rgb;
-	} else if (finish > 3.5) {
-		color *= 0.72 + 0.44*texture(snow_scan,UV).r;
+	} else if (finish > 3.5 && finish < 5.5) {
+		float frost = texture(snow_scan,UV).r;
+		color *= 0.72 + 0.44*frost;
+		if (finish > 4.5) {
+			float seam = smoothstep(.46,.79,frost);
+			EMISSION = stain*(.092+.098*seam);
+		}
+	} else if (finish > 5.5) {
+		EMISSION = stain*1.56;
 	}
 	ALBEDO = color * shelter;
 	ROUGHNESS = 0.85;

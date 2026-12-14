@@ -76,12 +76,8 @@ static func _smokehouse(w, site, batch) -> void:
 			batch.box(frame,pos+Vector3.UP*0.092,Vector3(0.305,0.11,2.25),"snow")
 	batch.box(Transform3D.IDENTITY,roof+Vector3.UP*0.47,Vector3(4.26,0.16,0.23),"dark")
 	batch.box(Transform3D.IDENTITY,SMOKER+Vector3(1.66,2.14,0),Vector3(0.08,0.08,3.25),"iron")
-	for i in 9:
-		var at := SMOKER+Vector3(1.65,2.1,i*0.34-1.36)
-		batch.beam(at,at-Vector3.UP*0.21,Vector2(0.01,0.01),"cut")
-		var fish: MeshInstance3D = w._sphere(site,at-Vector3.UP*0.47,Vector3(0.14,0.6+0.11*sin(i),0.22),"river_cloth")
-		fish.rotation.x = 0.13*cos(i)
-		w._cylinder(site,at-Vector3.UP*0.20,0.112,0.031,0.16,"iron").scale.x=0.35
+	var rack := preload("res://world/scenery/batch.gd").mount(site,w._materials,"DryingRack",preload("res://world/scenery/catch.gd").rack)
+	rack.position = SMOKER
 	w._lantern(site,SMOKER+Vector3(-0.56,2.13,1.48))
 	w._crate(site,SMOKER+Vector3.RIGHT*0.42,0.93)
 	w._crate(site,SMOKER+Vector3(0.38,0,-0.85),0.69)

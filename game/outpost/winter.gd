@@ -177,13 +177,14 @@ func _palette() -> void:
 		"core": _material(Color("#ffe0a4"), 0.36, 1.5),
 		"flake": _material(Color("#becde5"), 0.9, 0.22),
 	}
+	var facade := _shader(preload("res://assets/materials/mobile_timber.gdshader"))
+	facade.set_shader_parameter("assembled",true)
+	facade.set_shader_parameter("grain",TIMBER_SCAN)
+	facade.set_shader_parameter("masonry",MASONRY)
+	facade.set_shader_parameter("slate",SLATE)
+	facade.set_shader_parameter("snow_scan",SNOW_SCAN)
+	_materials.scenery = facade
 	if _mobile:
-		var facade := _shader(preload("res://assets/materials/mobile_timber.gdshader"))
-		facade.set_shader_parameter("assembled",true)
-		facade.set_shader_parameter("grain",TIMBER_SCAN)
-		facade.set_shader_parameter("masonry",MASONRY)
-		facade.set_shader_parameter("slate",SLATE)
-		facade.set_shader_parameter("snow_scan",SNOW_SCAN)
 		_materials.facade = facade
 		_materials.ocean.set_shader_parameter("ripples",SNOW_SCAN)
 

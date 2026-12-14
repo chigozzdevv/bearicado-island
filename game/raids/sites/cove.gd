@@ -1,6 +1,8 @@
 extends "res://raids/sites/site.gd"
 ## Two ice nets, one free hand. Approach either flag first. The other
 ## remains on the ice while the catch is taken to the curing shed.
+const Dressing := preload("res://world/scenery/batch.gd")
+const Catch := preload("res://world/scenery/catch.gd")
 const START := Vector3(23.9,0.10,-3.08)
 const NETS := [Vector3(20.12,0.036,-5.67),Vector3(19.64,0.036,-13.26)]
 const CELLAR := Works.SMOKER
@@ -9,16 +11,12 @@ var _shelf := Vector3.ZERO
 var _baskets: Array[Node3D] = []
 var _poles: Array[Node3D] = []
 var _rings: Array[MeshInstance3D] = []
+var _drips: Array[CPUParticles3D] = []
 
 func build() -> void:
 	for spot: Vector3 in NETS:
 		var base: Node3D = world._branch(self,"IceNet",spot)
-		world._cylinder(base,Vector3.UP*0.017,0.538,0.565,0.04,"rime",20)
-		world._cylinder(base,Vector3.UP*0.044,0.446,0.438,0.035,"iron",22)
-		# A tripod stands over the hole. A cork float marks the short haul line.
-		for sign_z in [-1.0,1.0]:
-			world._beam(base,Vector3(-0.33,0,0.57*sign_z),Vector3(-0.22,1.82,0),0.05,"wood")
-		world._beam(base,Vector3(-0.27,1.68,0),Vector3(0.35,1.68,0),0.045,"pale")
+		Dressing.mount(base,world._materials,"IceHole",Catch.net)
 		world._solid(base,Vector3(-0.26,0.71,0),Vector3(0.26,1.44,0.42))
 		var flag: Node3D = world._branch(base,"Flag",Vector3(-0.22,1.77,0))
 		world._pennant(flag,Vector3.ZERO,0.53)
@@ -27,24 +25,37 @@ func build() -> void:
 		_rings.append(rope)
 		var basket: Node3D = world._branch(base,"Catch")
 		_baskets.append(basket)
-		world._cylinder(basket,Vector3.ZERO,0.298,0.255,0.4,"dark",13)
-		for j in 16:
-			var radial := Vector3.RIGHT.rotated(Vector3.UP,j*TAU/16)
-			world._beam(basket,radial*0.262-Vector3.UP*0.21,radial*0.31+Vector3.UP*0.21,0.024,"cut")
-		for sign_y in [-1.0,1.0]:
-			world._cylinder(basket,Vector3.UP*sign_y*0.169,0.312,0.315,0.029,"iron",16)
-		for j in 4:
-			var fish: MeshInstance3D = world._sphere(basket,Vector3(0.05*cos(j),0.191+0.03*sin(j),j*0.106-0.157),Vector3(0.47,0.104,0.09),"river_cloth")
-			fish.rotation.z=0.21*sin(2.3*j)
-		for sign_z in [-1.0,1.0]:
-			world._beam(basket,Vector3(0,0.14,0.27*sign_z),Vector3.UP*0.52,0.021,"cut")
-		world._sphere(basket,Vector3.UP*0.525,Vector3(0.13,0.165,0.13),"cloth")
+		Dressing.mount(basket,world._materials,"FishCreel",Catch.basket)
+		var spray := CPUParticles3D.new()
+		spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		spray.emission_box_extents = Vector3(.207,.036,.204)
+		spray.position.y = -.169
+		spray.emitting = false
+		spray.lifetime = .315
+		spray.amount = 22
+		spray.direction = Vector3.DOWN
+		spray.initial_velocity_min = .14
+		spray.initial_velocity_max = .61
+		spray.gravity = Vector3.DOWN*9.81
+		var drop := BoxMesh.new()
+		drop.size = Vector3(.009,.051,.009)
+		drop.material = world._materials.rime
+		spray.mesh = drop
+		spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		basket.add_child(spray)
+		_drips.append(spray)
 		_haul(_baskets.size()-1,0.0)
 	goal(NETS[0],"Haul either net","haul the net","pull")
 
 func _haul(i: int, lift: float) -> void:
-	_baskets[i].position = Vector3(0.04,lerpf(-0.166,0.67,lift),0)
-	cable(_rings[i],Vector3(0.04,1.67,0),_baskets[i].position+Vector3.UP*0.53)
+	var bucket := _baskets[i]
+	var bob := sin(clock*6.2+i*.73)
+	var tug := sin(lift*PI)
+	bucket.rotation.z = .086*bob*tug
+	bucket.rotation.y = .155*sin(clock*1.93+i)*tug
+	bucket.position = Vector3(.04,lerpf(-.166,.67,lift)+.018*bob*tug,.025*tug*sin(clock*4.3))
+	_drips[i].emitting = lift>.38 and lift<.965
+	cable(_rings[i],Vector3(.04,1.62,0),bucket.transform*Vector3.UP*.52)
 
 func tick(delta:float,state,at:Vector3,using:bool) -> void:
 	if complete: return
