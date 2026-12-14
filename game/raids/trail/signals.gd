@@ -10,6 +10,7 @@ var _age := 0.0
 var _surge := 0.
 var _spark := 0.
 var fuel := 0.0
+var _spent := false
 
 func build(winter, at: Vector3) -> void:
 	position = at
@@ -80,7 +81,13 @@ func feed() -> void:
 	_surge = 1.
 
 
+func burn_out() -> void:
+	_spent = true
+
 func _process(delta: float) -> void:
+	if _spent:
+		fuel = maxf(0.,fuel-delta*.145)
+		if fuel==0.: set_process(false)
 	if not _light: return
 	_age += delta
 	_surge = move_toward(_surge,0.,delta*1.24)

@@ -6,6 +6,7 @@ const Cycle := preload("res://world/island_cycle.gd")
 const Preparation := preload("res://outpost/preparation.gd")
 var preparation := Preparation.new()
 var _passage := 0.0
+var _walking_on := false
 var _priming := false
 var _fade := ColorRect.new()
 var _arrival: Label
@@ -168,7 +169,8 @@ func _ready() -> void:
 		add_child(quotes)
 	_open(_practice)
 
-func _open(spec: Dictionary) -> void:
+func _open(spec: Dictionary, keep_position := false) -> void:
+	_walking_on = false
 	preparation.clear()
 	_passage = 0.0
 	_rising = 0.0
@@ -210,8 +212,9 @@ func _open(spec: Dictionary) -> void:
 	_player.set_alert(false)
 	_player.set_powered(false)
 	_player.touch_input = Vector2.ZERO
-	_player.velocity = Vector3.ZERO
-	_spawn_player()
+	if not keep_position:
+		_player.velocity = Vector3.ZERO
+		_spawn_player()
 	if not is_instance_valid(_night): _winter_call("reset_gate")
 	_sync_reinforcement()
 	_hud.battle()
@@ -469,6 +472,9 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_director) or _map_open or _director.phase == "prep":
 		return
 	if _priming: return
+	if _walking_on:
+		_walk_on()
+		return
 	if _passage > 0.0:
 		if preparation.active:
 			_villagers.advance(delta, true, false, _player.global_position)
@@ -889,6 +895,23 @@ func _prime_pack() -> void:
 	_priming = false
 
 
+# Change the saved objective on the next physics tick, after the last hit
+# has finished. The keeper, the wounded scout and her fires stay in place.
+func _walk_on() -> void:
+	var spec := current_raid()
+	_expansion.selected = spec.territory
+	var next := Cycle.build(_expansion,_winter_watch,spec.territory if spec.replay else "")
+	var survivors: Node3D = _night.field
+	survivors.reparent(self)
+	var stick: Vector2 = _player.touch_input
+	_open(next,true)
+	_night.on_foot = true
+	_night.field.continue_patrol(survivors)
+	survivors.queue_free()
+	begin_session()
+	_player.touch_input = stick
+
+
 func _transition(message: String) -> void:
 	_passage = 0.65 if message.is_empty() else 1.55
 	_player.active = false
@@ -928,11 +951,17 @@ func _finish_chapter(spec: Dictionary, result) -> void:
 	elif spec.leg < 2:
 		var status := Journey.checkpoint(spec, result)
 		if status != OK:
+			_player.active = false
+			_player.touch_input = Vector2.ZERO
+			_set_capture(false)
 			title = "Checkpoint unavailable"
 			detail = "Could not save this section. Check available storage."
 			result.held = false
 		elif spec.get("island",false):
-			var destination := {"crossing":"Mara’s safe. Rescue Iven upstream.", "winch":"Iven’s safe. Defend the gates with %d logs." % spec.cargo, "lamps":"Tova is trapped beyond the fires", "guide":"Tova’s home. Old Red followed."}
+			if spec.journey in ["lamps","guide"]:
+				_walking_on = true
+				return
+			var destination := {"crossing":"Mara’s safe. Rescue Iven upstream.", "winch":"Iven’s safe. Defend the gates with %d logs." % spec.cargo}
 			_transition(destination[spec.journey])
 			return
 		else:
@@ -964,11 +993,12 @@ func _finish_chapter(spec: Dictionary, result) -> void:
 func _on_night_end(held: bool) -> void:
 	if held: _watch_record.finish(_night,_registry)
 	_finished = true
-	_player.active = false
-	_player.touch_input = Vector2.ZERO
-	_set_capture(false)
-	var result = _night.round
 	var spec := current_raid()
+	if not (held and spec.get("island",false) and spec.get("journey","") in ["lamps","guide"]):
+		_player.active = false
+		_player.touch_input = Vector2.ZERO
+		_set_capture(false)
+	var result = _night.round
 	if spec.get("verification",false) and held:
 		_expansion.selected = spec.territory
 		if Profile.persist()==OK:

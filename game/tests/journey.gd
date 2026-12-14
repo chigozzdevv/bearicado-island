@@ -93,7 +93,21 @@ func run():
 			check(watches.size()==index+1 and watches[index].run.length()==64 and watches[index].kills.size()==mission.round.bears_stopped and watches[index].hp==mission.round.player_health,"Route record matches "+mission.journey)
 			if index < 2:
 				check(not game._expansion.practice_can_claim(id) and Journey.index(id) == index + 1, "Saved progress without granting territory")
-			for i in 110: await physics_frame
+			if id=="ridge" and index<2:
+				var scout: Node3D = mission.field.tova
+				var lamp: Node3D = mission.field.lamps[0]
+				var camera: Camera3D = game._player.view_camera()
+				var eye := camera.global_transform
+				var medic: Node3D = mission.field.helper
+				for f in 3: await physics_frame
+				var next = game._night.field
+				check(next.tova==scout and lamp.get_parent()==next and next.helper==medic,
+					"Tova and the signal fires stay in place at "+next.task)
+				check(not game._fade.visible and camera.global_position.distance_to(eye.origin)<.21 and camera.global_basis.z.dot(eye.basis.z)>.968,
+					"The keeper continues on foot without a camera cut")
+				for f in 107: await physics_frame
+			else:
+				for i in 110: await physics_frame
 		check(menu.page == "village" and game._expansion.practice_can_claim(id),"Completed "+id+" opens the claim")
 		check(game._expansion.practice_owned(id)==false and not game._expansion.deed(id),"Clearing does not claim wallet land")
 		var prior := int(game._winter_watch.state.night)

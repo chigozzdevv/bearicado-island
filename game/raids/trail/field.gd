@@ -16,6 +16,7 @@ var wood: Woodpile
 var loaded := false
 var haul := preload("res://characters/defender/portage.gd").new()
 const FIRE := Vector3(-3.8,0.05,14.4)
+const PASSAGE := Vector3(0,0,12.17)
 const START := {"winch":Vector3(14.2,0.1,-5.5), "lamps":Vector3(-8.7,0.12,15.15),
 	"guide":Vector3(-11.15,0.12,19.4),"last":Vector3(-0.5,0.12,13.4)}
 var task: String
@@ -36,10 +37,32 @@ var _rising := 0.0
 var _gate: Node3D
 var _closed: Transform3D
 var _opening := 0.0
-var _shelter := Vector3(0.82,0,8.35)
+var _shelter := Vector3(0.82,0,5.39)
 var _surface: ShaderMaterial
 var _cue: Callable
 var _previous := 0
+
+func continue_patrol(from) -> void:
+	tova = from.tova
+	tova.reparent(self)
+	if from.task == "lamps":
+		for lamp: SignalFire in from.lamps:
+			lamp.reparent(self)
+			lamps.append(lamp)
+	else:
+		helper = from.helper
+		if helper: helper.reparent(self)
+		_shelter = from._shelter
+		_safe = from._safe
+		_gate = from._gate
+		from._gate = null
+		_closed = from._closed
+		_opening = 1.
+		_turn_gate()
+		for lamp: SignalFire in from.lamps:
+			lamp.reparent(self)
+			lamp.burn_out()
+
 
 func configure(key: String, winter, cue: Callable) -> void:
 	task = key
@@ -59,24 +82,26 @@ func configure(key: String, winter, cue: Callable) -> void:
 		cargo.build(winter)
 		objective = Rescue.RELAY
 	elif task == "lamps" or task == "guide":
-		for at: Vector3 in LIGHTS:
-			_brazier(winter, at, task == "guide")
+		if lamps.is_empty():
+			for at: Vector3 in LIGHTS:
+				_brazier(winter, at, task == "guide")
 		if task == "guide":
 			_gate = winter.get_node("GateFront")
 			_closed = _gate.transform
-		tova = Human.new()
-		tova.role = "traps"
-		tova.identity = "Tova"
-		add_child(tova)
-		tova.position = Vector3(-11.65,0,22.4)
-		tova.set_pose("injured")
-		tova.rotation.y = -1.32 if task == "lamps" else -.16
-		tova.patrol = Human.Patrol.new()
-		tova.patrol.equip(tova,winter._materials)
+		if not tova:
+			tova = Human.new()
+			tova.role = "traps"
+			tova.identity = "Tova"
+			add_child(tova)
+			tova.position = Vector3(-11.65,0,22.4)
+			tova.set_pose("injured")
+			tova.rotation.y = -1.32 if task == "lamps" else -.16
+			tova.patrol = Human.Patrol.new()
+			tova.patrol.equip(tova,winter._materials)
 		objective = tova.position if task == "guide" else LIGHTS.front()
 	elif task == "last":
 		_brazier(winter, FIRE, true)
-		objective = PILES[0]
+		objective = PASSAGE if helper else PILES[0]
 		_barricade(winter)
 		wood = Woodpile.new()
 		wood.build(self,winter,PILES)
@@ -122,7 +147,7 @@ func hand_position(at: Vector3) -> Vector3:
 		"guide":
 			if stage == 0: return tova._elbows[0].to_global(Vector3(0,-0.185,0))
 		"last":
-			if _waiting_to_refuel(): return Vector3.INF
+			if objective==PASSAGE or _waiting_to_refuel(): return Vector3.INF
 			if not loaded: return wood.handle()
 			return lamps[0].rim(at)
 		"lamps":
@@ -205,11 +230,21 @@ func advance(delta: float, state, player, holding: bool) -> void:
 			else:
 				_treat(delta,true)
 		"last":
+			if tova:
+				_treat(delta,true)
+				if _opening>0. and feet.z>11.32:
+					if _opening==1.: _cue.call("gate",_gate.global_position,-12)
+					_opening = maxf(0.,_opening-delta*.76)
+					_turn_gate()
 			var lamp := lamps[0]
 			lamp.fuel = maxf(0.0, lamp.fuel - delta * (0.023 if stocked else 0.030))
 			if lamp.fuel == 0:
 				state._end(false, "fire")
 				return
+			if objective==PASSAGE:
+				if feet.z<11.36: return
+				objective = wood.choose(feet)
+				use = false
 			wood.burn(delta,FIRE)
 			if not loaded and wood.empty(): return
 			if not loaded and not holding:
@@ -256,6 +291,9 @@ func _treat(delta: float, safe: bool) -> void:
 func _open_gate(delta: float) -> void:
 	if _opening >= 1.0: return
 	_opening = minf(1.0, _opening + delta*0.82)
+	_turn_gate()
+
+func _turn_gate() -> void:
 	var hinge := Vector3.LEFT*1.865
 	var turn := Basis(Vector3.UP, PI*0.5*smoothstep(0.0,1.0,_opening))
 	_gate.transform = _closed * Transform3D(turn, hinge - turn*hinge)
@@ -289,7 +327,11 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 			else:
 				instruction = "Clear the trail" if tova.position.z < 9.5 else "Protect Tova"
 		"last":
-			if _waiting_to_refuel() or (not loaded and wood.empty()):
+			if objective==PASSAGE:
+				instruction = "Return to the ridge"
+				escort = true
+				reached = false
+			elif _waiting_to_refuel() or (not loaded and wood.empty()):
 				instruction = "Hold the ridge"
 			else:
 				action = "feed the fire" if loaded else "fetch timber"

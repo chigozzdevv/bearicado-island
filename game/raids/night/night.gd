@@ -225,8 +225,9 @@ func begin() -> void:
 		if field:
 			field.stocked = bool(_spec.get("stores", {}).get("timber", false))
 			field.configure(journey, _winter, _cue)
-			var goal: Vector3 = field.objective - _player.global_position
-			_player.set_view(atan2(-goal.x,-goal.z), -0.08)
+			if not on_foot:
+				var goal: Vector3 = field.objective - _player.global_position
+				_player.set_view(atan2(-goal.x,-goal.z), -0.08)
 	if not district.is_empty():
 		_winter.set_route_light(district)
 		_winter.get_node("Snowfall").position = entry_point()+Vector3.UP*7.0
