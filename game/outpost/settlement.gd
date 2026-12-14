@@ -74,7 +74,7 @@ func _build(parent: Node3D, snow_material: Material) -> void:
 	_drift(Vector2(8.04, 6.25), Vector2(1.25, 0.59), 0.17)
 	_drift(Vector2(12.78, 4.85), Vector2(0.7, 1.29), 0.29)
 
-	_wood_store(Vector3(-6.12, 0.0, -2.58), -0.21)
+	_wood_store(Vector3(-8.57, 0.0, -1.84), -0.21)
 	_chopping_block(Vector3(-7.50, 0.0, 1.52))
 	_sled(Vector3(5.1, 0.0, -2.74), -0.69)
 

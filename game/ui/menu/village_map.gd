@@ -17,7 +17,7 @@ const ROADS := {
 	"river": [Vector2(0,2),Vector2(12.4,2),Vector2(22,2),Vector2(23.5,2)],
 	"ridge": [Vector2(0,2),Vector2(0,10),Vector2(-1.5,13),Vector2(-7,14),Vector2(-8.59,15.1)],
 	"harbour": [Vector2(0,2),Vector2(-5.6,0),Vector2(-9.4,-3.1),Vector2(-13.1,-3.2),Vector2(-16.8,9),Vector2(-18.1,15),Vector2(-20.5,19.8)],
-	"pass": [Vector2(0,2),Vector2(-4.8,-1),Vector2(-5.7,-4.2),Vector2(-4.8,-8.5),Vector2(-4.3,-12.1),Vector2(-6.9,-17.2)]
+	"pass": [Vector2(0,2),Vector2(-4.8,-1),Vector2(-6.07,-4.2),Vector2(-6.07,-9.26),Vector2(-4.3,-12.1),Vector2(-6.9,-17.2)]
 }
 class SignalRing extends Control:
 	var tint := Color.WHITE

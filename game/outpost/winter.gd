@@ -1281,7 +1281,7 @@ func _batch(parent: Node3D, mesh: Mesh, transforms: Array[Transform3D], surface 
 
 func _build_village() -> void:
 	var village := _branch(self, "Bearicado")
-	_cabin(village, "NetMenders", Vector3(-8.0, 0.0, -6.9), -0.15, "blue_boards", 0.83)
+	_cabin(village, "NetMenders", Vector3(-9.1, 0.0, -6.9), -0.15, "blue_boards", 0.83)
 	_cabin(village, "Watchkeepers", Vector3(7.25, 0.0, -6.04), 0.24, "red_boards", 0.92)
 	_cabin(village, "Boathouse", Vector3(-15.9, 0.0, -6.5), -0.27, "blue_boards", 0.89)
 	_watchtower(village, Vector3(-5.85, 0.0, 8.72))

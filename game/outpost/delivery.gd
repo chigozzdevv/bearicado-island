@@ -4,7 +4,7 @@ extends RefCounted
 const Territories := preload("res://world/territories.gd")
 const Bell := preload("res://outpost/watch_bell.gd")
 const YARD := [Vector2(1.4,1.8),Vector2(-3.6,0.65)]
-const WEST := [Vector2(-8.90,-1.80),Vector2(-9.60,-3.67),Vector2(-13.38,-3.66),Vector2(-14.11,12.05)]
+const WEST := [Vector2(-6.17,0.15),Vector2(-6.28,-3.73),Vector2(-13.38,-3.66),Vector2(-14.11,12.05)]
 const PATHS := {
 	"river": [Vector2(8.4,2),Vector2(12.1,2.02),Vector2(22.4,2.02),Vector2(24.3,2.98)],
 	"ridge": [Vector2(-12.4,13.3),Vector2(-10.47,15.6)],

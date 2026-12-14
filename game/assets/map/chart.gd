@@ -213,7 +213,7 @@ func _settlement() -> void:
 		for p in line:
 			draw_circle(_project(p), 2.4, fence, true, -1.0, true)
 	_structure(Vector2(-0.8, -5.75), Vector2(9.85, 6.20), 0.0, Color("#927459"))
-	_structure(Vector2(-8.0, -6.9), Vector2(4.8, 3.4) * 0.83, -0.15, Color("#637b74"))
+	_structure(Vector2(-9.1, -6.9), Vector2(4.8, 3.4) * 0.83, -0.15, Color("#637b74"))
 	_structure(Vector2(7.25, -6.04), Vector2(5.0, 3.6) * 0.92, 0.24, Color("#966c60"))
 	_structure(Vector2(-15.9, -6.5), Vector2(4.85, 3.4) * 0.89, -0.27, Color("#637b74"))
 	_structure(Vector2(-5.85, 8.72), Vector2(2.7, 2.4), 0.0, Color("#917b63"))
