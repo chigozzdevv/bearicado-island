@@ -123,6 +123,20 @@ func interference() -> void:
 	check(raider!=null,"A freeze opens a real shortcut onto the convoy path")
 	if raider:
 		var actor=night.convoy.runner
+		var initial: Vector3 = game._player.global_position
+		var previous_state: String = raider.state
+		var previous_target: String = raider.target
+		game._player.global_position = actor.global_position+Vector3(0,0,-6.)
+		raider.target = "player"
+		night.repair_held = true
+		for i in 12:
+			raider.state = "warn" if i%2==0 else "rest"
+			raider.global_position = game._player.global_position+Vector3(0,0,1.21)
+			night.danger.update(night,1./60.)
+		check(night.repair_held and not night.danger.interrupted,"A close feint cannot cancel the job or steal the objective")
+		game._player.global_position = initial
+		raider.state = previous_state
+		raider.target = previous_target
 		raider.global_position=actor.global_position+Vector3(0,0,-1.85)
 		night.repair_held=true
 		night.danger.update(night,1.0/60.0)
@@ -153,7 +167,10 @@ func interference() -> void:
 		night.pack._read_pack(game._player)
 		check(night.pack._chaser==raider.id and raider.victim==actor,"A committed lunge keeps its original target")
 		var health: int = night.round.player_health
+		night.repair_held = true
+		night.action.busy = true
 		night.pack._contact(raider,game._player,{})
+		check(not night.repair_held and not night.action.busy,"Impact breaks contact and leaves the next tap free")
 		check(night.round.player_health<health and night.round.escort_health==100,"Stepping into the path takes the hit for Mara")
 		night._indicator(Vector3.RIGHT)
 		check(is_equal_approx(game._hud._aim.damage_angle,-PI/2),"An intercepted hit shows the side it came from")

@@ -754,6 +754,7 @@ func _struck_person(person: Node3D, kind: String) -> void:
 
 func _hurt(amount: int) -> void:
 	if round.phase == "complete": return
+	if repair_held or action.busy: release_work()
 	_hud.hurt()
 	_cue("hurt",_player.global_position,-7)
 	_player.impact(.10)
