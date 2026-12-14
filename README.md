@@ -1,10 +1,14 @@
 # Bearicado Island
 
-**Bearicado Island** is a first-person survival game where the live price of SOL determines how hard it is to defend your village from bear attacks.
+**What if real-world crypto price movements controlled game mechanics?**
 
-The further SOL falls, the more bears cross the frozen river. Fight them off, rescue stranded villagers and keep your supply routes open. When SOL recovers, the ice thaws and you can lead expeditions into bear territory.
+That’s the idea behind **Bearicado Island**, a first-person survival game where the live price of SOL determines the difficulty of defending your village against bear attacks.
 
-You’re ranked by how much land you hold. Each territory you claim on Solana supplies the village and gives you more ground to defend.
+A falling market brings larger attacks. A recovering market opens opportunities to explore bear territory, conquer new land and claim ownership on Solana.
+
+Your progress is measured in square metres of land secured. Each territory strengthens your village’s economy, but protecting a growing settlement becomes increasingly difficult.
+
+For instance, securing East Bank earns your village daily timber deliveries. Lose the bridge, and those deliveries stop until you regain control.
 
 [![First-person view of two bears attacking the village barricade](art/screenshots/bridge.jpg)](art/screenshots/bridge.jpg)
 
