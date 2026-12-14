@@ -34,7 +34,8 @@ class SignalRing extends Control:
 		draw_arc(Vector2.ZERO,10+pulse*19,0,TAU,48,Color(tint,1.0-pulse),2.0,true)
 
 var _ring := SignalRing.new()
-var _photo: SubViewport
+const Overhead := preload("res://assets/map/overhead.gd")
+const SETTLEMENTS := preload("res://assets/map/settlements.webp")
 var _source: Camera3D
 var _layers := 0
 var _font := SystemFont.new()
@@ -47,38 +48,37 @@ func _ready() -> void:
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ring.hide()
 	add_child(_ring)
-	resized.connect(_resize_photo)
 	visibility_changed.connect(_release_photo)
 
-# Keep the territory artwork faithful to the current island, including
-# repaired buildings, without drawing the whole settlement on every frame.
+# Keep the real camera projection for routes, selections and the player pin.
+# Mobile composes the unlocked districts from the island's overhead render.
 func frame(camera: Camera3D) -> void:
 	queue_redraw()
 	if not OS.has_feature("mobile") or DisplayServer.get_name()=="headless": return
+	if camera == _source: return
+	if is_instance_valid(_source): _source.cull_mask = _layers
 	_source = camera
 	_layers = camera.cull_mask
-	_photo = SubViewport.new()
-	_photo.handle_input_locally = false
-	_photo.gui_disable_input = true
-	_photo.world_3d = camera.get_world_3d()
-	_photo.mesh_lod_threshold = 3.0
-	add_child(_photo)
-	var eye := Camera3D.new()
-	eye.environment = camera.environment
-	eye.set_orthogonal(camera.size,camera.near,camera.far)
-	eye.cull_mask = _layers
-	_photo.add_child(eye)
-	eye.global_transform = camera.global_transform
-	eye.make_current()
-	_resize_photo()
 	camera.cull_mask = 0
 
-func _resize_photo() -> void:
-	if not _photo or size.y < 2: return
-	var scale_factor := minf(1.0,720.0/size.y)
-	_photo.size = Vector2i((size*scale_factor).round())
-	_photo.render_target_update_mode = SubViewport.UPDATE_ONCE
-	queue_redraw()
+
+func _chart(camera: Camera3D) -> void:
+	var scale_m := size.y/camera.size
+	var center := camera.unproject_position(Overhead.CENTRE)
+	var extent := Vector2(Overhead.SIZE)*scale_m
+	var start := center-extent*.5
+	var rect := Rect2(start,extent)
+	var whole := Rect2(Vector2.ZERO,Vector2(Overhead.SIZE)*Overhead.SCALE)
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#10232d"))
+	draw_texture_rect_region(SETTLEMENTS,rect,whole)
+	var tiles := Overhead.tiles()
+	for id: String in Overhead.AREAS:
+		if id not in secured and id not in holdings: continue
+		var area: Rect2i = Overhead.AREAS[id]
+		var at := start+Vector2(area.position-Overhead.ORIGIN)*scale_m
+		var piece := Rect2(at,Vector2(area.size)*scale_m)
+		draw_texture_rect_region(SETTLEMENTS,piece,Rect2(tiles[id]))
+
 
 func _release_photo() -> void:
 	if is_visible_in_tree() or not is_instance_valid(_source): return
@@ -105,7 +105,7 @@ func _draw() -> void:
 	var camera := get_viewport().get_camera_3d()
 	_areas.clear()
 	if not camera or camera.projection != Camera3D.PROJECTION_ORTHOGONAL: return
-	if _photo: draw_texture_rect(_photo.get_texture(),Rect2(Vector2.ZERO,size),false)
+	if is_instance_valid(_source): _chart(camera)
 	_coast(camera)
 	var pins := {}
 	var tint := {}

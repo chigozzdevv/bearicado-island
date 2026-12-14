@@ -180,9 +180,11 @@ func _framing(page: String) -> void:
 		# Keep the overhead map legible even during a blizzard, without changing field visibility.
 		_overlook.environment = _village.get_node("Winter/WinterDusk").environment.duplicate()
 		_overlook.environment.fog_density = 0.002
-		_overlook.size = 70.0
-		_overlook.position = Vector3(-12,57,28.5)
-		_overlook.look_at(Vector3(-12,0,1.5))
+		const Overhead := preload("res://assets/map/overhead.gd")
+		_overlook.size = Overhead.SIZE.y
+		var focus := Vector3(-12,0,Overhead.CENTRE.z)
+		_overlook.position = focus+Overhead.TILT
+		_overlook.look_at(focus)
 		if _menu.paused_watch: _menu._village_map.feet = _village._player.global_position
 		_menu._village_map.frame(_overlook)
 	else:
