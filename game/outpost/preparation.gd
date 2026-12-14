@@ -24,8 +24,6 @@ var _toward := Vector3.ZERO
 var _near := ""
 var _service := ""
 var _last_pickup := ""
-var _guided := false
-var _look_revision := 0
 var _scroll := preload("res://ui/river_scroll.gd").new()
 var _poll := 0.0
 var _kind := ""
@@ -101,7 +99,6 @@ func begin() -> void:
 	_near = ""
 	_service = ""
 	_last_pickup = ""
-	_guided = false
 	var spec: Dictionary = _game._director.encounter
 	stores = Cycle.provisions(spec)
 	var winter = _game.get_node("Winter")
@@ -151,6 +148,7 @@ func begin() -> void:
 		item.hide()
 	poll(0.0)
 	_draw(0.0)
+	if not delivery.trail_site.is_empty(): _hud.face_route(player,true)
 
 func advance(delta: float) -> bool:
 	if _waiting:
@@ -162,6 +160,8 @@ func advance(delta: float) -> bool:
 	if not delivery.trail_site.is_empty():
 		_game.get_node("Winter/Snowfall").position = _game._player.global_position + Vector3.UP*7.0
 	_draw(delta)
+	if remaining == 0 and _game._night.journey in ["crossing","lamps"]:
+		_game._night.on_foot = true
 	return remaining == 0
 
 func _station(key: String) -> Vector3:
@@ -245,28 +245,6 @@ func _move_load(player) -> void:
 	_held_item.global_transform = Transform3D(turn*_origin.basis,_origin*_grip+offset-turn*(_origin.basis*_grip))
 	player.reach.point = _held_item.to_global(_grip)
 
-func face_route() -> void:
-	_guided = active and _near.is_empty()
-	_look_revision = _game._player.look_revision
-
-func _follow_turn(player) -> void:
-	if not _guided: return
-	var stick: Vector2 = player.touch_input
-	if not _near.is_empty() or _look_revision != player.look_revision or absf(stick.x) > 0.21 or stick.y > 0.1:
-		_guided = false
-		return
-	if stick.y > -0.28: return
-	var toward: Vector2 = _hud._turn_at - _hud._radar.feet
-	if not toward.is_finite() or toward.length_squared() < 0.16: return
-	var yaw := atan2(-toward.x,-toward.y)
-	# Follow bends only while pushing straight ahead. Never turn around
-	# to chase a marker the player has already passed.
-	var angle := absf(wrapf(yaw-player._yaw_goal,-PI,PI))
-	if angle > 1.6:
-		_guided = false
-	elif angle > 0.04:
-		player.turn_toward(yaw,-0.11)
-
 func _draw(delta: float) -> void:
 	var player = _game._player
 	var at: Vector3 = player.global_position
@@ -334,8 +312,6 @@ func _draw(delta: float) -> void:
 			_put_back()
 			if delivery.carried and remaining > 0.0:
 				stores["delivery"] = delivery.parcel
-			if _game._night.journey in ["crossing","lamps"]:
-				_game._night.on_foot = true
 			_game._villagers.spot("gate", at)
 			_game._villagers.advance(0.0, true, false, at)
 			remaining = 0.0
@@ -372,9 +348,12 @@ func _draw(delta: float) -> void:
 	if running:
 		pos = delivery.guide(at,pos)
 	_hud.situate(at,-camera.global_basis.z,pos,false,PackedVector2Array())
-	_hud.guide(camera, pos + Vector3.UP * (1.75 if running else HEIGHTS.get(target,1.45)), not _near.is_empty())
+	# The supply case is against the wall. Approach its open side rather
+	# than cutting across the corner as the player comes round the lodge.
+	var approach := Vector2(STATIONS.stock.x,.28) if target=="stock" else Vector2.INF
+	_hud.guide(camera, pos + Vector3.UP * (1.75 if running else HEIGHTS.get(target,1.45)), not _near.is_empty(),approach)
 	if follow: _game._face_objective()
-	if not running: _follow_turn(player)
+	_hud.follow_turn(player,not _near.is_empty())
 	var task: String = delivery.prompt() if running else TASKS.get(target,"")
 	var plan: Dictionary = _game._director.encounter
 	if target=="timber":

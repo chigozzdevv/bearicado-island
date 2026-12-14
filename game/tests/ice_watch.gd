@@ -127,6 +127,13 @@ func interference() -> void:
 	game._expansion.quote={"price":50,"high":50,"low":46,"at":int(Time.get_unix_time_from_system())}
 	prep.poll(.6)
 	check(night.round._weather=="red" and "Next watch" in game._hud._change.text,"A mid-fight recovery does not rewrite the attack")
+	for frame in 540:
+		if not night.departure.travelling: break
+		var stick: Vector3 = game._player._head.global_basis.inverse() * (night.departure.goal-game._player.position)
+		game._player.touch_input = Vector2(stick.x,stick.z).limit_length()
+		await physics_frame
+	game._player.touch_input = Vector2.ZERO
+	check(not night.departure.travelling and night.round.rescue_time>49.5,"Reaching the bank starts the rescue clock")
 	for frame in 240:
 		if night.pack.alive()>0: break
 		await physics_frame

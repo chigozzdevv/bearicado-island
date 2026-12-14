@@ -58,6 +58,8 @@ var _health := Control.new()
 var _waypoint := preload("res://ui/waypoint.gd").new()
 var _route := preload("res://outpost/navigation.gd").new()
 var _turn_at := Vector2.INF
+var _guided := false
+var _look_revision := 0
 var _route_tick := -1
 var _enemy_label: Label
 var _wound := ColorRect.new()
@@ -194,7 +196,7 @@ func forecast(reading: Dictionary, shift := 0, upcoming := false, count := 0) ->
 		delta = "Calm  ·  %.1f%% off high" % reading.drop
 	market(source, ("Daily   " if reading.snapshot else "") + delta, thaw)
 
-func guide(camera: Camera3D, world: Vector3, reached := false) -> void:
+func guide(camera: Camera3D, world: Vector3, reached := false, approach := Vector2.INF) -> void:
 	var goal := Vector2(world.x,world.z)
 	_radar.goal = goal
 	_turn_at = goal
@@ -207,7 +209,7 @@ func guide(camera: Camera3D, world: Vector3, reached := false) -> void:
 	var marker := world
 	# Stop short of solid props. Plan to a place the player can actually stand.
 	if here.distance_squared_to(goal) > 12.25 and camera.is_inside_tree():
-		var target := goal.move_toward(here,1.65)
+		var target := approach if approach.is_finite() else goal.move_toward(here,1.65)
 		var tick := Engine.get_physics_frames()
 		var elapsed := float(maxi(1,tick - _route_tick)) / Engine.physics_ticks_per_second
 		_route_tick = tick
@@ -220,7 +222,33 @@ func guide(camera: Camera3D, world: Vector3, reached := false) -> void:
 		_radar.path = PackedVector2Array()
 	_waypoint.point_to(camera,marker,_play.size,note)
 
+func face_route(player, follow: bool) -> void:
+	var toward := _turn_at - _radar.feet
+	if not toward.is_finite() or toward.is_zero_approx(): return
+	_guided = follow
+	_look_revision = player.look_revision
+	player.turn_toward(atan2(-toward.x,-toward.y),-.11)
+
+
+func follow_turn(player, reached: bool) -> void:
+	if not _guided: return
+	var stick: Vector2 = player.touch_input
+	if reached or _look_revision!=player.look_revision or absf(stick.x)>.21 or stick.y>.1:
+		_guided = false
+		return
+	if stick.y > -.28: return
+	var toward := _turn_at-_radar.feet
+	if not toward.is_finite() or toward.length_squared()<.16: return
+	var yaw := atan2(-toward.x,-toward.y)
+	# Keep the bend ahead under a straight thumb. Never double back to a
+	# waypoint that the player chose to run past.
+	var angle := absf(wrapf(yaw-player._yaw_goal,-PI,PI))
+	if angle > 1.8: _guided = false
+	elif angle > .04: player.turn_toward(yaw,-.11)
+
+
 func clear_guide() -> void:
+	_guided = false
 	_turn_at = Vector2.INF
 	_radar.path.clear()
 	_radar.goal = Vector2.INF
@@ -771,6 +799,7 @@ func reflect_key(key: Key, held: bool) -> void:
 	if held and button.visible: button.learned = true
 
 func reset_navigation() -> void:
+	_guided = false
 	_touch_pad.reset_input()
 	for button: Action in [_compass, _action, _sword, _reload, _switch, _power]:
 		button.key_held = false

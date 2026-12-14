@@ -188,7 +188,7 @@ func yard_route() -> void:
 			hero.look_delta(Vector2(24,0),true)
 			var direction: float = hero._yaw_goal
 			for i in 4: await physics_frame
-			check(not game.preparation._guided and is_equal_approx(direction,hero._yaw_goal),"Manual look cancels steering")
+			check(not game._hud._guided and is_equal_approx(direction,hero._yaw_goal),"Manual look cancels steering")
 			game._face_objective()
 			for i in 23: await physics_frame
 	check(not game.preparation.active and game._night.reserve == 40 and game._night.round.sled_capacity == 135, "Both supplies reach Mara without a steering script")
@@ -263,6 +263,15 @@ func desktop_play() -> void:
 	check(hud._action.visible and hud._action.legend=="TRADE" and hud._action.accessibility_name=="Open Trading Post","Trade action remains available without replacing the next objective")
 	game.preparation.remaining=0.001
 	for i in 110: await physics_frame
+	check(game._night.departure and game._night.departure.travelling and hero.position.distance_to(game.preparation.STATIONS.timber)<2.,
+		"Dusk opens the gate without teleporting the keeper away from the workbench")
+	game._face_objective()
+	for i in 45: await physics_frame
+	for i in 570:
+		if not game._night.departure.travelling: break
+		hero.touch_input = Vector2.UP
+		await physics_frame
+	hero.touch_input = Vector2.ZERO
 	check(not hud._direction.visible and not "WAVE" in hud._condition.text and "Mara" in hud._condition.text and hud._waypoint.visible, "Only the rescue and its deadline appear at the crossing")
 	check(not game.preparation._pickups.stock.visible and game._night.round.wave_count == 5,"Departure hides remaining items and keeps the five groups intact")
 	check(game._night.braces._runners.size()==2 and game._night.round.sled_capacity==135,"The timber becomes visible protection on both sides of the sled")

@@ -5,11 +5,12 @@ const Territories := preload("res://world/territories.gd")
 const Bell := preload("res://outpost/watch_bell.gd")
 const YARD := [Vector2(1.4,1.8),Vector2(-3.6,0.65)]
 const WEST := [Vector2(-6.17,0.15),Vector2(-6.28,-3.73),Vector2(-13.38,-3.66),Vector2(-14.11,12.05)]
+const CLIMB := [Vector2(-12.49,-5.75),Vector2(-12.49,-9.6),Vector2(-13.04,-12.95)]
 const PATHS := {
 	"river": [Vector2(8.4,2),Vector2(12.1,2.02),Vector2(22.4,2.02),Vector2(24.3,2.98)],
 	"ridge": [Vector2(-12.4,13.3),Vector2(-10.47,15.6)],
 	"harbour": [Vector2(-16.85,13.82),Vector2(-17.03,18.88),Vector2(-19.3,20.07)],
-	"pass": [Vector2(-13.04,-12.95),Vector2(-7.97,-13.56),Vector2(-6.96,-16.69)],
+	"pass": [Vector2(-7.97,-13.56),Vector2(-6.96,-16.69)],
 }
 const GOODS := {"river":"a spare brace","ridge":"a medical kit","harbour":"12 supplies","pass":"iron (+30 gate)"}
 var trail_site := ""
@@ -44,6 +45,7 @@ func prepare(game, world) -> void:
 		_trail.append_array(PackedVector2Array(WEST))
 		if parcel == "pass":
 			_trail.remove_at(_trail.size()-1)
+			_trail.append_array(PackedVector2Array(CLIMB))
 	else:
 		# The bridge is open to traffic in daylight. The watch closes it at dusk.
 		_open_bridge(game)
@@ -74,12 +76,17 @@ func _walk_to_site(game) -> void:
 		if trail_site in ["pine","pass"]: _trail.remove_at(_trail.size()-1)
 		match trail_site:
 			"pine": _trail.append(Vector2(-16.52,-3.13))
-			"pass": _trail.append_array(PackedVector2Array([Vector2(-13.04,-12.95),Vector2(-6.16,-12.63)]))
+			"pass":
+				_trail.append_array(PackedVector2Array(CLIMB))
+				destination = Vector3(-8.02,.08,-13.12)
 			"flats": _trail.append_array(PackedVector2Array([Vector2(-10.48,13.4),Vector2(-2.4,13.4),Vector2(2.73,14.26)]))
 			"wharf": _trail.append_array(PackedVector2Array([Vector2(-16.70,13.65),Vector2(-21.6,14.62)]))
 			"ridge": _trail.append(Vector2(-11.36,13.56))
 			"harbour":
-				if game._director.encounter.has("route"): _trail.append(Vector2(-11.99,12.44))
+				if game._director.encounter.has("route"):
+					# Approach the tool roll on the open side of the runners.
+					_trail[-1] = Vector2(-15.56,11.83)
+					_trail.append(Vector2(-15.26,13.37))
 	_trail.append(Vector2(destination.x,destination.z))
 
 func trailhead() -> Vector3:

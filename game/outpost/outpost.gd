@@ -514,13 +514,16 @@ func _physics_process(delta: float) -> void:
 			if preparation.active:
 				if preparation.advance(delta):
 					if _night.on_foot:
+						var follow: bool = _hud._guided or (_player.reach._manual<=0. and _player._movement_target().is_zero_approx())
 						preparation.depart()
 						_begin_night()
+						if follow: _face_objective()
 						return
 					_transition("")
 				return
 		_villagers.advance_defense(delta)
 		_night.advance(delta)
+		if _hud._guided: _hud.follow_turn(_player,not _approaching())
 		_watch_record.sample(_night,_registry)
 		return
 	if _player.global_position.y < -5.5:
@@ -709,10 +712,14 @@ func _tap_target(screen: Vector2) -> bool:
 
 func _face_objective() -> void:
 	if not _player.active or not (_hud._compass.visible or _hud._waypoint.visible): return
-	var offset := _hud._turn_at - _hud._radar.feet
-	if not offset.is_finite() or offset.is_zero_approx(): return
-	if preparation.active: preparation.face_route()
-	_player.turn_toward(atan2(-offset.x,-offset.y),-0.11)
+	_hud.face_route(_player,_approaching())
+
+
+func _approaching() -> bool:
+	if not is_instance_valid(_night): return false
+	if preparation.active: return preparation._near.is_empty()
+	if _hud._action.visible or _night.repair_held or _night.round.wave_number>1: return false
+	return _night.round.phase=="build" and (_night.departure!=null or _night.on_foot)
 
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(_director) or _map_open or _director.phase == "prep":
