@@ -100,7 +100,7 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 			runner.receive(self,work)
 			if given:
 				startled.emit(runner.person.position,3.8)
-				step(runner.person.position,"Cover "+runner.person.identity)
+				step(runner.person.position,"Protect "+runner.person.identity)
 		7:
 			if runner.deliver(self,at,delta):
 				defend(port.get_node("FishersSledge").position,"medicine")

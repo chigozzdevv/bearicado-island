@@ -154,7 +154,12 @@ func _depart(delta: float,state,at: Vector3,using: bool) -> void:
 			cargo = carriers.position_on_pier()
 			objective = cargo
 			instruction = "Clear the gangway" if carriers.blocked else "Cover the stretcher"
-			if safe:
+			if safe and carriers.tending>.16:
+				# Check the deck before inviting the keeper to untie the boat.
+				var boarder := crossing.intruder()
+				if boarder.is_finite():
+					goal(boarder,"Clear the deck")
+					return
 				cue.call("bell",Gang.POST,-8.)
 				cargo = Vector3.INF
 				alarm = 0.

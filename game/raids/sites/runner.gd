@@ -77,7 +77,7 @@ func deliver(site,feet: Vector3,dt:float) -> bool:
 					_first = _load.global_transform
 		person.set_pose("carry")
 		site.objective = person.global_position
-		var verb := "Cover " if near else "Return to "
+		var verb := "Protect " if near else "Return to "
 		site.instruction = verb+person.identity
 		return false
 	var sled: Node3D = site.port.get_node("FishersSledge")

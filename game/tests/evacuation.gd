@@ -64,11 +64,11 @@ func run() -> void:
 	keeper.touch_input=Vector2.ZERO
 	keeper.position=Vector3(-26.,.172,6.41)
 	keeper.velocity=Vector3.ZERO
-	field.stage=4
-	field.work=0.
+	field.stage=3
 	field._state=night.round
 	team.bring(gang.boat)
 	field.defend(team.position_on_pier(),"stretcher")
+	field.step(field.cargo,"Cover the stretcher")
 	var block := Vector3(-29.1,.09,Gang.HINGE.z)
 	var slip := .0
 	var count := 0
@@ -87,7 +87,8 @@ func run() -> void:
 			blocked+=1
 			min_hold=minf(min_hold,team.pair[0].position.x-block.x)
 		await physics_frame
-		if field.stage==5 and not measured:
+		if team._aboard and not measured:
+			check(field.stage==4 and field.verb.is_empty(), "Cast-off waits until the litter is safely down")
 			y = team.cot.position.y
 			measured = true
 		for person in team.pair:
