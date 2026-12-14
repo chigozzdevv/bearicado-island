@@ -2,6 +2,7 @@ extends Node3D
 ## A district can call for help after its road has been secured.
 ## Work is done on site. The outcome belongs to the ongoing winter.
 const Fire := preload("res://raids/trail/signals.gd")
+const Villagers := preload("res://outpost/villagers.gd")
 const Human := preload("res://characters/visuals/crew.gd")
 const Kit := preload("res://outpost/watch_bell.gd")
 const Prints := preload("res://outpost/bootprints.gd")
@@ -28,6 +29,7 @@ var _hold := ""
 var _cue: Callable
 var _fires: Array[Fire] = []
 var _worker: Human
+var _resting_place := REFUGE + Vector3(-1.22,-0.055,0.12)
 var _kit: Node3D
 var _tracks: Prints
 var _foot := 0
@@ -55,6 +57,7 @@ func configure(site: String, winter, cue: Callable, roster: Dictionary) -> void:
 			_worker.role = "runner"
 			add_child(_worker)
 			_worker.position = DOCK
+			_worker.position.y = .005
 			_worker.rotation.y = -0.35
 			_worker.set_pose("injured")
 			_fire(winter,REFUGE,0.13)
@@ -110,26 +113,27 @@ func advance(delta: float, state, player, use: bool) -> void:
 					stage = 1
 					_worker.set_pose("limp")
 			elif stage == 1:
-				# Keep the worker beside the player through the narrow quay.
-				var offset := REFUGE + Vector3(0.82,0,0.19) - _worker.position
-				var pace := 0.0 if endangered or feet.distance_to(_worker.position)>4.2 else 0.91
-				_worker.rotation.y = lerp_angle(_worker.rotation.y,atan2(-offset.x,-offset.z),1.0-exp(-delta*4))
-				_worker.set_motion(pace)
-				_worker.position += offset.normalized() * minf(offset.length(),pace*delta)
-				var foot := int(_worker._cycle >= 0.5)
-				if foot != _foot and pace>0: _tracks.plant(_worker,foot)
-				_foot = foot
-				objective = _worker.position
-				instruction = "Stay with "+_worker.identity if pace else "Return to "+_worker.identity
-				if offset.length()<0.12:
+				var moving := not endangered and feet.distance_squared_to(_worker.position) <= 4.2 * 4.2
+				if not moving:
 					_worker.set_motion(0.0)
-					_worker.set_pose("brace")
-					stage = 2
-					objective = REFUGE
+					Villagers.face(_worker,feet,delta)
+				elif Villagers.walk(_worker,_resting_place,1.08,delta,"limp",feet):
+					# If the keeper stood in the resting place, settle alongside it.
+					if _worker.position.distance_to(REFUGE) < 1.65:
+						_worker.recovery = Human.Recovery.new(false)
+						_worker.recovery.notice(_worker,feet)
+						stage = 2
+				var foot := int(_worker._cycle >= 0.5)
+				if foot != _foot and _worker._speed > 0: _tracks.plant(_worker,foot)
+				_foot = foot
+				objective = REFUGE if stage == 2 else _worker.position
+				instruction = "Stay with "+_worker.identity if moving else "Return to "+_worker.identity
 			else:
+				_make_room(feet,delta)
 				_hold = "stoke the shelter fire"
 				if _charge(delta,close and use,1.42):
 					_fires[0].fuel = 1.0
+					_worker.recovery.shelter()
 					if state.roster.get(_worker.identity,0)==1: state.roster[_worker.identity]=0
 					_finish(state,8)
 		"ridge":
@@ -178,9 +182,32 @@ func advance(delta: float, state, player, use: bool) -> void:
 						if state.roster[id] == 1: state.roster[id] = 0
 					_finish(state,8)
 
+# Leave an arc clear for the player to reach the brazier from either bank.
+func _make_room(feet: Vector3, delta: float) -> void:
+	var flat := Vector3(1,0,1)
+	var lane := (feet-REFUGE)*flat
+	var radial := (_resting_place-REFUGE)*flat
+	if lane.length_squared()<5.76 and radial.normalized().dot(lane.normalized()) > .72:
+		var step := 1.12 if radial.cross(lane).y < 0 else -1.12
+		for arc: float in [step,-step]:
+			var next := REFUGE + radial.rotated(Vector3.UP,arc)
+			next.y = _resting_place.y
+			if _worker.passing._clear(_worker,_worker.position,next):
+				_resting_place = next
+				break
+	if _worker.position.distance_squared_to(_resting_place) > .003:
+		Villagers.walk(_worker,_resting_place,1.1,delta,"limp",feet)
+	else:
+		_worker.set_motion(0.0)
+		_worker.set_pose("idle")
+		Villagers.face(_worker,REFUGE,delta)
+
 func _finish(state, reward: int) -> void:
 	if _completed: return
 	_completed = true
+	if _worker:
+		_worker.set_motion(0.0)
+		_worker.set_pose("idle")
 	_hold = ""
 	state.objective_done = true
 	state.landing_yield += reward

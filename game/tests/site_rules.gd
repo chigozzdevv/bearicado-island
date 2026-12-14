@@ -14,6 +14,24 @@ func enter(keys: Array, season: int) -> void:
 	game.preparation.remaining=0.001
 	for frame in 114: await physics_frame
 
+func shelter() -> void:
+	var rescue = preload("res://raids/trail/relief.gd").new()
+	game.add_child(rescue)
+	rescue.configure("harbour",game.get_node("Winter"),func(_a,_b,_c): pass,{"Edda":1})
+	var worker = rescue._worker
+	worker.position = rescue._resting_place
+	rescue.stage = 2
+	rescue.objective = rescue.REFUGE
+	for side in [Vector3.RIGHT,Vector3.LEFT,Vector3.FORWARD,Vector3.BACK]:
+		var here: Vector3 = rescue.REFUGE + side*1.94
+		for i in 156:
+			rescue._make_room(here,1.0/60)
+			if i%13==0: await physics_frame
+		var probe := PhysicsRayQueryParameters3D.create(here+Vector3.UP*1.18,rescue.hand_position(here),4)
+		check(game.get_world_3d().direct_space_state.intersect_ray(probe).is_empty() and worker.position.distance_to(rescue.REFUGE)>.88, "The rescued fisher leaves the brazier accessible from "+str(side))
+	rescue.queue_free()
+	await process_frame
+
 func run():
 	OS.set_environment("BEARRICADE_NO_SAVE","1")
 	app=Island.instantiate()
@@ -21,6 +39,7 @@ func run():
 	while app._menu.page=="loading": await process_frame
 	game=app._village
 	menu=app._menu
+	await shelter()
 	var prior := ["river","ridge","harbour","pass"]
 	await enter(prior,2)
 	var land=game._expansion
