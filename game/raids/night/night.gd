@@ -322,13 +322,14 @@ func advance(delta: float) -> void:
 		convoy.threat = _nearest_bear(convoy.runner.global_position)
 	elif journey=="winch" and field.cargo.ashore:
 		field.cargo.threat = _nearest_bear(field.cargo.iven.global_position)
+	var using := repair_held and not danger.interrupted and _cooldown <= 0 and _reload <= 0 and _switch <= 0
 	if convoy:
 		var was_free := round.sled_freed
 		var waiting := convoy.needs_ramp() or convoy.can_lower(_player.global_position)
 		var sled_x: float = convoy.sled.position.x
 		var take := false
 		var feet: Vector3 = _player.global_position
-		if not danger.interrupted and repair_held and ((waiting and convoy.near_latch(feet)) or (not round.sled_freed and convoy.near_sled(feet))):
+		if using and ((waiting and convoy.near_latch(feet)) or (not round.sled_freed and convoy.near_sled(feet))):
 			var grip: Vector3 = convoy.hand_position(feet,round.sled_freed)
 			if waiting:
 				# Work across the sweep of the lever rather than chasing its tip.
@@ -355,10 +356,8 @@ func advance(delta: float) -> void:
 		if not pack.delivery_safe and round.delivered:
 			pack.delivery_safe = true
 			_cue("bell", convoy.sled.position, -6)
-	var using := repair_held and _cooldown <= 0 and _reload <= 0 and _switch <= 0
-
 	if field:
-		var operating: bool = not danger.interrupted and repair_held and _hud._action.visible and not _hud._action.disabled
+		var operating: bool = using and _hud._action.visible and not _hud._action.disabled
 		var stage: int = field.stage
 		if operating:
 			var point: Vector3 = field.hand_position(_player.global_position)
@@ -374,7 +373,7 @@ func advance(delta: float) -> void:
 			else:
 				var pressing: bool = stage==1 if field is Iron else field.task in ["lamps","last","ridge","harbour"] or (field.task=="river" and stage==2)
 				gesture = "press" if pressing else "grip"
-			using = _player.hold_point(point,gesture) and using
+			using = _player.hold_point(point,gesture)
 		else:
 			using = false
 		field.advance(delta, round, _player, using)
@@ -393,7 +392,8 @@ func advance(delta: float) -> void:
 		if round.phase == "complete":
 			return
 	else:
-		_repair(delta)
+		if using: _repair(delta)
+		else: _timber_hold = 0.0
 	round.crew_repair(delta)
 	round.advance(delta)
 	if round.phase in ["rush","peak"]:
@@ -434,8 +434,17 @@ func _visit_post() -> void:
 	_hud.context_action("supply" if at.distance_to(target) < 2.15 else "", "Open territory")
 
 
+func release_work() -> void:
+	repair_held = false
+	action.busy = false
+	_timber_hold = 0.0
+	_player.reach.release()
+	if _player._turning:
+		_player.set_view(_player._yaw,_player._pitch)
+
 func press_action() -> void:
 	if not _started or visiting or braces.active or round.phase=="complete": return
+	release_work()
 	# Let a slightly early tap survive the last frames of an animation.
 	# Holding or repeating it never builds a backlog across the next action.
 	var recovery := maxf(maxf(_switch,_cooldown),_reload)
@@ -474,6 +483,7 @@ func reload() -> void:
 		return
 	if not _started or round.phase == "complete" or not rifle or mag>=MAGAZINE or reserve<=0 or maxf(_reload,_switch)>0.0:
 		return
+	release_work()
 	_buffered = false
 	_reload = LOAD_SECONDS
 	_player._hands.rifle_reload()
@@ -484,6 +494,7 @@ func switch_weapon() -> void:
 		return
 	if not _started or round.phase == "complete" or _switch>0.0:
 		return
+	release_work()
 	_buffered = false
 	rifle = not rifle
 	if is_instance_valid(_loading_audio): _loading_audio.queue_free()
@@ -505,9 +516,6 @@ func _repair_time() -> float:
 	return 0.36 if _spec.get("perk","")=="ember" else 0.60
 
 func _repair(delta:float) -> void:
-	if not repair_held:
-		_timber_hold = 0.0
-		return
 	var at: Vector3 = _player.global_position
 	var post := posts.closest(at)
 	if post.is_empty() or round.health[post]>=round.max_health[post] or round.timber<=0 or not posts.can_restore(post):

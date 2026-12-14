@@ -32,6 +32,7 @@ func run() -> void:
 	await collect("stock",Vector3(4.6,0.03,-0.21),-0.4)
 	await collect("bell",Vector3(5.8,0.03,3.15),PI)
 	await bridge_contact()
+	await break_contact()
 	await sled_contact()
 	plant()
 	for rate in [30,60,120]:
@@ -211,6 +212,44 @@ func bridge_contact() -> void:
 	for frame in 26: await physics_frame
 	player.touch_input=Vector2.ZERO
 	check(player.global_position.z>1.18 and player.global_position.z<1.30,"The rope still stops a sprint off the bridge")
+
+func break_contact() -> void:
+	var night = game._night
+	var cart = night.convoy
+	for interruption in ["attack","reload","switch","turn"]:
+		night.round.remaining = 45
+		player.position = cart.sled.position + Vector3(-1.86,0,0.53)
+		player.velocity = Vector3.ZERO
+		player.set_view(-1.26)
+		player.reach.reset()
+		night.round.sled_freed = false
+		cart._hold = 0
+		cart._pulling = -1
+		for loop in cart._loops: loop.show()
+		for i in 6: await physics_frame
+		night.interact()
+		for i in 90:
+			await physics_frame
+			if player.reach.contact: break
+		check(player.reach.contact and night.action.busy, "The grip is engaged before " + interruption)
+		var count: int = night.mag
+		match interruption:
+			"attack":
+				game._attack()
+				check(night.mag == count-1, "The first press is accepted on the same frame")
+			"reload": night.reload()
+			"switch": night.switch_weapon()
+			"turn":
+				for i in 5: player.look_delta(Vector2(24,0),true)
+				await physics_frame
+		var goal := Vector2(player._yaw_goal,player._pitch_goal)
+		check(not night.repair_held and not night.action.busy and not player.reach.requested and not player.reach.contact, "Release the rope on " + interruption)
+		check(player.reach.weight>0, "The glove blends out on " + interruption)
+		for frame in 112: await physics_frame
+		var final_view := Vector2(player._yaw_goal,player._pitch_goal)
+		check(player.reach.weight == 0 and not night.round.sled_freed and final_view.is_equal_approx(goal), "No re-grab or camera pull after " + interruption)
+	night.switch_weapon()
+	for frame in 20: await physics_frame
 
 func sled_contact() -> void:
 	var night = game._night

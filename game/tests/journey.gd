@@ -287,8 +287,8 @@ func play(night):
 		if target:
 			var aim: Vector3 = visible - eye
 			hero.set_view(atan2(-aim.x,-aim.z),atan2(aim.y,Vector2(aim.x,aim.z).length()),true)
-			if night.mag: night.fire()
-			else: night.reload()
+			if not night.mag: night.reload()
+			elif night._cooldown <= 0 and night._reload <= 0: night.press_action()
 		var goal: Vector3 = hero.position
 		if not district: night.repair_held = false
 		if night.convoy and not state.delivered:
@@ -307,8 +307,9 @@ func play(night):
 			if district:
 				var action = game._hud._action
 				var use: bool = action.visible and not action.disabled
-				if not use: tapped_stage = -1
-				elif field.stage != tapped_stage:
+				# A combat input releases a grip. Return to the job once the lane is clear.
+				if not use or target: tapped_stage = -1
+				elif field.stage != tapped_stage and not night.action.busy:
 					tapped_stage = field.stage
 					interact.pressed = true
 					game._input(interact)

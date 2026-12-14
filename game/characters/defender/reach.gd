@@ -20,32 +20,55 @@ var _pivoting := false
 var _time := 0.0
 var _close := false
 var _manual := 0.0
+var _look_stroke := Vector2.ZERO
+var _look_gap := 0.0
 var _recover := 0.0
 var _blocked := false
 var _align := false
 
-func reset() -> void:
+func release() -> void:
+	# Hand and posture return through advance(), the view is free immediately.
 	requested = false
 	contact = false
+	_align = false
+	_recover = 0.0
+	_time = 0.0
+	_look_stroke = Vector2.ZERO
+	_look_gap = 0.0
+	_close = false
+	_manual = 0.0
+	stance = Vector3.INF
+	pivot = Vector3.INF
+
+func reset() -> void:
+	release()
 	mode = ""
 	grip_axis = Vector3.ZERO
 	weight = 0.0
 	grasp = 0.0
-	_time = 0.0
-	_manual = 0.0
-	_recover = 0.0
-	_close = false
 	lean = Vector3.ZERO
 
-func look_input(amount: float) -> void:
-	if amount > 0.001: _recover = 0.0
-	if _time > 0 and amount > 0.008:
-		_manual = 0.26
+func look_input(movement: Vector2) -> void:
+	if movement.is_zero_approx(): return
+	_recover = 0.0
+	if _time <= 0: return
+	if _look_gap > 0.26: _look_stroke = Vector2.ZERO
+	_look_gap = 0.0
+	_look_stroke += movement
+	if _look_stroke.length_squared() > 0.008 * 0.008: _manual = 0.26
+
+func turned_away() -> bool:
+	return _manual > 0 and _look_stroke.length_squared() >= 0.38 * 0.38
 
 func request(player: CharacterBody3D, target: Vector3, kind: String, align := true) -> bool:
 	if not player.active or not target.is_finite(): return false
 	if mode != kind or point.distance_squared_to(target) > 1.44:
+		# The caller may have already supplied the stance for this grip.
+		var spot := stance
+		var hub := pivot
 		reset()
+		stance = spot
+		pivot = hub
 	mode = kind
 	point = target
 	# The bar moves with the trolley. Keep looking over it as it rolls
@@ -74,6 +97,7 @@ func request(player: CharacterBody3D, target: Vector3, kind: String, align := tr
 	return _close and contact
 
 func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
+	_look_gap += dt
 	_manual = maxf(0.0,_manual-dt)
 	if not player.active: reset()
 	var engaged := requested
@@ -110,6 +134,7 @@ func advance(player: CharacterBody3D, input: Vector3, dt: float) -> Vector3:
 			if player._pitch_goal < -0.17:
 				player._pitch_goal = move_toward(player._pitch_goal,-0.17,dt*2.35)
 		_time = 0.0
+		_look_stroke = Vector2.ZERO
 		_close = false
 	lean = lean.lerp(goal,1.0-exp(-12.0*dt))
 	if lean.length_squared() < 0.0000001: lean = Vector3.ZERO

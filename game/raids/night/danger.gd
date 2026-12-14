@@ -113,8 +113,7 @@ func update(night,_delta:float) -> void:
 	if convoy: convoy.endangered=pinned
 	elif field and not night.pack.worksite and night.district!="pass": field.endangered=pinned
 	if interrupted and not before:
-		night._player.reach.reset()
-		night.repair_held=false
+		night.release_work()
 
 func draw(night,camera:Camera3D) -> void:
 	if not is_instance_valid(source) or source.hp<=0 or warning.is_empty(): return

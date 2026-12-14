@@ -85,6 +85,9 @@ func start() -> void:
 func tick(delta: float, player) -> void:
 	if not busy: return
 	_time += delta
+	if player.in_night and player.reach.turned_away():
+		get_parent().release_work()
+		return
 	# Keep the approach stick held during the reach. A new movement away cancels it.
 	var movement: Vector3 = player._movement_target()
 	if movement.length_squared() < 0.01: _stationary += delta
@@ -93,8 +96,7 @@ func tick(delta: float, player) -> void:
 	if point.is_finite() and _stationary >= 0.12:
 		var away: Vector3 = (player.global_position - point) * Vector3(1,0,1)
 		leaving = movement.dot(away.normalized()) > 2.8
-	# Keep a moving machine engaged while the path is obstructed. Looking
-	# away in combat pauses work, but the same grip can be regained nearby.
+	# A short glance keeps the grip on moving machinery.
 	var working: bool = key.begins_with("work") and not player.reach._blocked and player.reach._close
 	if working and player.reach.contact: _time = 0.0
 	if working or player.reach.contact or player.reach.weight >= 0.05:
