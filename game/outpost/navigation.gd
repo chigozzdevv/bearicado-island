@@ -16,6 +16,9 @@ const POINTS := [
 	Vector2(-13.2,1.0), Vector2(-17.2,1.6), Vector2(-17.5,12.0),
 	Vector2(-2.7,-13.5), Vector2(4.8,-13.9), Vector2(8.8,-13.4), Vector2(11.5,-17),
 	Vector2(-14.2,-3.75), Vector2(-10.6,-3.75), Vector2(-9.15,-3.15),
+	Vector2(-6.14,.24), Vector2(-6.17,-3.67), Vector2(-6.06,-9.21),
+	Vector2(-12.49,-5.75), Vector2(-12.49,-9.6), Vector2(-13.05,-12.71),
+	Vector2(23.41,1.97), Vector2(26.66,-.83), Vector2(26.34,-3.93),
 	Vector2(12.52,-8.8), Vector2(12.52,-2.6), Vector2(12.52,2.0),
 	Vector2(12.52,4.1), Vector2(12.52,8.15),
 	Vector2(-8.94,0.2), Vector2(-9.06,5.4), Vector2(-7.65,6.48), Vector2(-4.1,6.52),
@@ -64,29 +67,36 @@ func _build() -> void:
 				_graph.connect_points(i,j)
 
 func _find_path(space: PhysicsDirectSpaceState3D, start: int, end: int) -> PackedVector2Array:
-	# Discard blocked edges and retry until the shortest path is clear.
-	# Recheck open segments on the next request in case cargo has moved.
+	# Test in travel order. A cast starting inside a closed gate may
+	# ignore it. Restore blocked edges after the search so an opened gate
+	# or a moving load can clear the route on the next request.
+	var cut := PackedInt32Array()
+	var result := PackedVector2Array()
 	var checked := PackedByteArray()
-	checked.resize((end + 1) * POINTS.size())
+	checked.resize((end + 1) * (end + 1))
 	var ids := _graph.get_id_path(start,end)
 	while not ids.is_empty():
 		var clear := true
 		for i in range(1,ids.size()):
-			var high := maxi(ids[i-1],ids[i])
-			var low := mini(ids[i-1],ids[i])
-			var key := high * POINTS.size() + low
+			var from := ids[i-1]
+			var to := ids[i]
+			var key := from * (end+1) + to
 			if checked[key]: continue
-			if _clear(space,_graph.get_point_position(high),_graph.get_point_position(low)):
+			if _clear(space,_graph.get_point_position(from),_graph.get_point_position(to)):
 				checked[key] = 1
 			else:
-				_graph.disconnect_points(high,low)
+				_graph.disconnect_points(from,to)
+				if from < start and to < start:
+					cut.append(from)
+					cut.append(to)
 				clear = false
 		if clear:
-			var result := PackedVector2Array()
 			for id in ids: result.append(_graph.get_point_position(id))
-			return result
+			break
 		ids = _graph.get_id_path(start,end)
-	return PackedVector2Array()
+	for index in range(0,cut.size(),2):
+		_graph.connect_points(cut[index],cut[index+1])
+	return result
 
 func _on_jetty(point: Vector2) -> bool:
 	return point.y >= JETTY_TOE.y - 0.4 and point.distance_to(Geometry2D.get_closest_point_to_segment(point,JETTY_TOE,JETTY_HEAD)) < 1.18
@@ -132,6 +142,14 @@ func advance(delta: float, space: PhysicsDirectSpaceState3D, at: Vector3, target
 		return
 	_cooldown = 0.28
 	_previous = goal
+	# A passer-by yields locally. Planning a detour around them can
+	# reverse the compass twice in a single stride.
+	var nearby: Array[RID] = []
+	var tree := Engine.get_main_loop() as SceneTree
+	for body: CollisionObject3D in tree.get_nodes_in_group(&"walking_crew"):
+		if body.collision_layer & _clearance.collision_mask:
+			nearby.append(body.get_rid())
+	_clearance.exclude = nearby
 	next_point = goal
 	_route = PackedVector2Array([pos,goal])
 	if _clear(space,pos,goal):

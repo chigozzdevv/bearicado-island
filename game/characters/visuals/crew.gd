@@ -8,6 +8,7 @@ func _ready() -> void:
 	super._ready()
 	var body := AnimatableBody3D.new()
 	body.name = "VillagerBody"
+	body.add_to_group(&"walking_crew")
 	body.collision_layer = 4
 	body.collision_mask = 0
 	body.sync_to_physics = false

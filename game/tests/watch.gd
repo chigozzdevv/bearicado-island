@@ -45,6 +45,11 @@ func approach(number: int) -> void:
 		game._physics_process(1.0/60)
 	check(false,"approach reachable")
 
+func length_of(route: PackedVector2Array) -> float:
+	var distance := 0.
+	for i in range(1,route.size()): distance+=route[i].distance_to(route[i-1])
+	return distance
+
 func run() -> void:
 	game = load("res://outpost/outpost.tscn").instantiate()
 	root.add_child(game)
@@ -57,6 +62,15 @@ func run() -> void:
 	for j in range(1,route.path().size()):
 		viable = viable and route._clear(game.get_world_3d().direct_space_state,route.path()[j-1],route.path()[j])
 	check(viable, "Every radar path segment clears the blocking scenery")
+	var gate: Node3D = game.get_node("Winter/GateFront")
+	var original := gate.transform
+	var detour := length_of(route.path())
+	gate.position.y += 4.
+	await physics_frame
+	route.advance(1.0,game.get_world_3d().direct_space_state,Vector3(0,0.05,13.5),Vector3(9.3,0.05,2))
+	check(length_of(route.path())+4.<detour, "An open gate shortens the route without resetting the compass")
+	gate.transform=original
+	await physics_frame
 	game._open({"encounter":"gate_and_river","mode":"training"})
 	game.set_physics_process(false)
 	player = game._player
