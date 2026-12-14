@@ -6,55 +6,6 @@ const Architecture := preload("res://outpost/architecture.gd")
 const Geometry := preload("res://world/geometry.gd")
 const WATCH_SKY := "res://assets/textures/watch-sky.jpg"
 
-var _forest: Array[Dictionary] = []
-var _crown_meshes: Dictionary = {}
-var _needles: Dictionary = {}
-var _crown_material: StandardMaterial3D
-
-
-func spruce(variant: int, detailed := false) -> ArrayMesh:
-	if detailed:
-		if not _needles.has(variant):
-			_needles[variant] = preload("res://outpost/landscape.gd").pine([39167,21740,68741][variant],2)
-		return _needles[variant]
-	if not _crown_meshes.has(variant):
-		_crown_meshes[variant] = _spruce_crown(variant)
-	return _crown_meshes[variant]
-
-
-func register_spruce(instances: MultiMesh, variant: int) -> void:
-	_forest.append({"instances":instances, "variant":variant})
-
-
-func set_detail(compact: bool, night: bool) -> void:
-	for stand in _forest:
-		stand.instances.mesh = spruce(stand.variant, not compact and not night)
-
-
-func _spruce_crown(variant: int) -> ArrayMesh:
-	if not _crown_material:
-		_crown_material = StandardMaterial3D.new()
-		_crown_material.albedo_texture = load("res://assets/textures/watch-spruce.png")
-		_crown_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_crown_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		_crown_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		_crown_material.alpha_scissor_threshold = 0.26
-		_crown_material.roughness = 1.0
-		_crown_material.metallic_specular = 0.0
-	# Orthogonal views baked from the same seed preserve the original needle outline.
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_material(_crown_material)
-	for face in 2:
-		var across := Vector3.RIGHT if face == 0 else Vector3.FORWARD
-		var corners := [Vector2(0,0),Vector2(0,1),Vector2(1,0),Vector2(1,0),Vector2(0,1),Vector2(1,1)]
-		for corner: Vector2 in corners:
-			surface.set_uv(Vector2((variant + corner.x) / 3.0,(face + corner.y) / 2.0))
-			surface.set_normal((Vector3.UP + across * (corner.x - 0.5) * 1.28).normalized())
-			surface.add_vertex(across * ((corner.x - 0.5) * 0.8) + Vector3.UP * (1.035-corner.y*1.08))
-	return surface.commit()
-
-
 # Keep the original colliders and moving parts. A breakable assembly can
 # swap the single intact mesh for its separate boards on the first hit.
 static func fittings(site: Node3D, palette: Dictionary, key: String, moving: Array = []) -> MeshInstance3D:

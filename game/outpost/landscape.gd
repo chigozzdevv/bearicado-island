@@ -2,6 +2,7 @@ extends RefCounted
 ## Terrain and tree meshes use vertex color to keep distant silhouettes inexpensive.
 
 const Geography := preload("res://outpost/geography.gd")
+const SPRUCE := [39167,21740,68741]
 const SNOW := Color("#aab9ce")
 
 
@@ -10,7 +11,8 @@ static func pine(seed_value: int, detail: int = 5) -> ArrayMesh:
 	rng.seed = seed_value
 	var geometry := SurfaceTool.new()
 	geometry.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tier_count := 17 if detail >= 4 else 13
+	var compact := detail<=1
+	var tier_count := 9 if compact else 17 if detail >= 4 else 13
 	var angle := rng.randf_range(0.0, TAU)
 	var growth := Vector3(rng.randf_range(-0.022, 0.021), 0.0, rng.randf_range(-0.024, 0.024))
 	for layer in tier_count:
@@ -18,48 +20,50 @@ static func pine(seed_value: int, detail: int = 5) -> ArrayMesh:
 		var height := 0.10 + pow(age, 0.87) * 0.87 + rng.randf_range(-0.013, 0.016)
 		var crown := smoothstep(0.0, 0.28, age)
 		var reach := lerpf(0.32, 0.025, pow(age, 1.30)) * (0.86 + crown * 0.18)
-		var branches := 7 if layer < tier_count - 4 else 5
+		var branches := (6 if layer<5 else 4) if compact else 7 if layer < tier_count - 4 else 5
 		angle += rng.randf_range(0.33, 1.31)
 		for index in branches:
 			var direction := angle + TAU * index / branches + rng.randf_range(-0.28, 0.28)
 			var outward := Vector3(cos(direction), 0.0, sin(direction))
 			var origin := growth * height + Vector3.UP * (height + rng.randf_range(-0.017, 0.017))
 			var limb := reach * rng.randf_range(0.76, 1.25)
-			var spread := limb * rng.randf_range(0.49, 0.63)
+			var spread := limb * rng.randf_range(0.49, 0.63) * (1.04 if compact else 1.)
 			var rise := lerpf(-0.35, 0.53, pow(age, 1.50)) * limb
 			var droop := rng.randf_range(0.13, 0.24) * limb
 			var tile := rng.randi_range(0, 3)
 			var shade := rng.randf_range(0.74, 1.0)
 			var roll := rng.randf_range(-0.31, 0.31)
-			_spruce_card(geometry, origin, outward, limb, spread, rise, droop, roll, tile, shade)
+			if compact:
+				roll += rng.randf_range(.52,.92) if index % 2 == 0 else -rng.randf_range(.46,.79)
+				rise += limb*rng.randf_range(-.21,.07)
+				tile = [1,2,2,3,3,0][(layer+index)%6]
+			_spruce_card(geometry, origin, outward, limb, spread, rise, droop, roll, tile, shade, 1 if compact else 3)
 			# An oblique set of hanging needles gives the limb thickness when
 			# seen from ground level instead of exposing the flat face of a card.
-			if detail >= 3 or index % 2 == 0:
+			if detail >= 3 or (not compact and index % 2 == 0) or (compact and index == 0):
 				var fork := outward.rotated(Vector3.UP, rng.randf_range(-0.22, 0.28))
 				var shoulder := origin + outward * limb * 0.16 + Vector3.DOWN * limb * 0.04
 				var twist := 0.89 if (layer + index) % 2 == 0 else -0.87
 				_spruce_card(geometry, shoulder, fork, limb * 0.77, spread * 0.78,
-					rise * 0.55, droop * 1.2, twist + roll, (tile + 1) % 4, shade * 0.85)
+					rise * 0.55, droop * 1.2, twist + roll, (tile + 1) % 4, shade * 0.85, 1 if compact else 3)
 	# Upturned leaders close the sparse outline at the tip of each young tree.
 	for leader in range(4):
 		var azimuth := angle + float(leader) * PI * 0.51
 		var outward := Vector3(cos(azimuth), 0.0, sin(azimuth))
 		_spruce_card(geometry, growth * 0.90 + Vector3.UP * (0.889 + 0.008 * leader), outward,
 			0.068 - 0.008 * leader, 0.046 - 0.006 * leader, 0.103 + 0.007 * leader,
-			0.0, -0.23 + 0.11 * leader, leader, 0.96)
-	geometry.set_material(_spruce_material())
+			0.0, -0.23 + 0.11 * leader, leader, 0.96, 1 if compact else 3)
 	return geometry.commit()
 
 
 static func _spruce_card(surface: SurfaceTool, root: Vector3, outward: Vector3,
-		reach: float, spread: float, rise: float, droop: float, roll: float, tile: int, shade: float) -> void:
-	const SEGMENTS := 3
+		reach: float, spread: float, rise: float, droop: float, roll: float, tile: int, shade: float, steps := 3) -> void:
 	var side := outward.cross(Vector3.UP).rotated(outward, roll)
 	var normal := Vector3.UP.rotated(outward, roll * 0.71).lerp(outward, 0.29).normalized()
 	var tile_origin := Vector2(tile % 2, floori(tile / 2.0)) * 0.5
-	for segment in range(SEGMENTS):
-		var a := float(segment) / SEGMENTS
-		var b := float(segment + 1) / SEGMENTS
+	for segment in range(steps):
+		var a := float(segment) / steps
+		var b := float(segment + 1) / steps
 		var base := root + outward * (reach * a) + Vector3.UP * (rise * a - droop * sin(PI * a))
 		var tip := root + outward * (reach * b) + Vector3.UP * (rise * b - droop * sin(PI * b))
 		var center_a := base + side * (0.04 * reach * sin(PI * a))
@@ -76,21 +80,15 @@ static func _spruce_card(surface: SurfaceTool, root: Vector3, outward: Vector3,
 			var tinted := lerpf(shade * 0.89, shade, uv.x)
 			surface.set_color(Color(tinted, tinted * 1.03, tinted * 0.96, 1.0))
 			surface.set_normal(normal)
+			surface.set_uv2(Vector2(uv.x*reach*2.,0))
 			surface.set_uv(tile_origin + Vector2(0.004, 0.004) + uv * 0.492)
 			surface.add_vertex(vertices[vertex])
 
 
-static func _spruce_material() -> StandardMaterial3D:
-	var material := _vertex_surface()
-	material.albedo_texture = preload("res://assets/textures/spruce.png")
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	material.alpha_scissor_threshold = 0.27
-	material.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
-	material.alpha_antialiasing_edge = 0.19
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	material.roughness = 0.94
-	material.backlight_enabled = true
-	material.backlight = Color(0.08, 0.13, 0.10)
+static func spruce_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/materials/branches.gdshader")
+	material.set_shader_parameter("needles",preload("res://assets/textures/spruce.png"))
 	return material
 
 

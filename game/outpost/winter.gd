@@ -26,7 +26,7 @@ var _mode := -1
 var _wood: Array[ShaderMaterial] = []
 var _chimneys: Array[CPUParticles3D] = []
 var _mobile := OS.has_feature("mobile")
-var _phone_scenery := MobileScenery.new()
+var _boughs := Landscape.spruce_material()
 const Daylight := preload("res://outpost/daylight.gd")
 var _route := ""
 var _night_watch := false
@@ -106,9 +106,7 @@ func _apply_detail() -> void:
 	var sun := get_node("LowWinterSun") as DirectionalLight3D
 	sun.shadow_enabled = _mode > 0 and not (_mobile and _night_watch)
 	sun.directional_shadow_max_distance = (18.0 if _mode==1 else 27.0) if _mobile else (36.0 if _mode==1 else 70.0)
-	if _mobile:
-		_phone_scenery.set_detail(_mode==0,_night_watch)
-	elif _mode==2:
+	if not _mobile and _mode==2:
 		for lamp in _lamps: lamp.visible = true
 
 
@@ -332,6 +330,7 @@ func set_story_weather(chapter: String) -> void:
 	snow.position = Vector3(10,7,-13) if chapter == "crossing" else Vector3(0,8.4,4)
 	if chapter == "river": snow.position = Vector3(18, 7.4, -2)
 	if _wind: _wind.volume_db = -17 + exposure*4
+	_boughs.set_shader_parameter("wind",.67+exposure*.88)
 	if _materials.has("ocean"):
 		_materials.ocean.set_shader_parameter("wind_strength",0.75 + exposure*0.65)
 
@@ -637,6 +636,7 @@ func set_market_storm(range_pct: float) -> void:
 	snow.direction = Vector3(0.48 + weight * 1.5, -1.0, -0.27)
 	snow.initial_velocity_max=1.34+weight*3.2
 	_drift.set_wind(weight)
+	_boughs.set_shader_parameter("wind",.57+weight*.98)
 	var sun := get_node("LowWinterSun") as DirectionalLight3D
 	var dusk := Color("#b2c7ec") if _night_watch else Color("#ffdcbe")
 	sun.light_color = dusk.lerp(Color("#bed7ef"),weight)
@@ -975,9 +975,13 @@ func _build_distance() -> void:
 			else:
 				shore_spruce.append(tree)
 	_forest_batch(forest, _unit_cone(0.07, 0.50, 7), trunks, "dark")
-	_forest_batch(forest, _phone_scenery.spruce(0) if _mobile else Landscape.pine(39167,5), close_spruce, "", 0)
-	_forest_batch(forest, _phone_scenery.spruce(1) if _mobile else Landscape.pine(21740,3), ridge_spruce, "", 1)
-	_forest_batch(forest, _phone_scenery.spruce(2) if _mobile else Landscape.pine(68741,2), shore_spruce, "", 2)
+	_materials.needles = _boughs
+	var stands := [close_spruce,ridge_spruce,shore_spruce]
+	for i in Landscape.SPRUCE.size():
+		var variety: int = Landscape.SPRUCE[i]
+		var layers := 1 if _mobile else int([5,3,2][i])
+		var pine := Geometry.shape("spruce/"+str(variety),Landscape.pine.bind(variety,layers))
+		_forest_batch(forest,pine,stands[i],"needles")
 	var scree := MeshInstance3D.new()
 	scree.name = "ShoreStones"
 	scree.mesh = Geometry.shape("stones", Landscape.shore_stones.bind(64491))
@@ -985,7 +989,7 @@ func _build_distance() -> void:
 	add_child(scree)
 	scree.create_trimesh_collision()
 
-func _forest_batch(forest: Node3D, mesh: Mesh, trees: Array[Transform3D], surface := "", variant := -1) -> void:
+func _forest_batch(forest: Node3D, mesh: Mesh, trees: Array[Transform3D], surface := "") -> void:
 	if not _mobile:
 		_batch(forest,mesh,trees,surface)
 		return
@@ -998,8 +1002,7 @@ func _forest_batch(forest: Node3D, mesh: Mesh, trees: Array[Transform3D], surfac
 			stands[grid] = slots
 		stands[grid].append(tree)
 	for cluster: Array[Transform3D] in stands.values():
-		var batch := _batch(forest,mesh,cluster,surface)
-		if variant >= 0: _phone_scenery.register_spruce(batch,variant)
+		_batch(forest,mesh,cluster,surface)
 
 
 func _make_tracks() -> void:

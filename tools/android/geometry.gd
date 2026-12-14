@@ -46,6 +46,8 @@ func build() -> void:
 		"ice": Landscape.shoreline_ice(), "channel": Landscape.river(),
 		"stones": Landscape.shore_stones(64491), "coast": coast.build(true)
 	})
+	for seed_value: int in Landscape.SPRUCE:
+		meshes["spruce/"+str(seed_value)] = Landscape.pine(seed_value,1)
 	coast.free()
 	root.set_meta(Geometry.CACHE,meshes)
 	var island := Winter.new()
