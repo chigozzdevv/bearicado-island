@@ -169,7 +169,12 @@ func wheel(at: Vector3, color := "red_boards", reverse := false) -> Node3D:
 func wheel_stance(drum: Node3D, at: Vector3, lane := 0.0) -> Vector3:
 	var stand := drum.get_parent_node_3d()
 	var pos := stand.to_local(at)
-	if pos.z < 0.34:
+	# If a blow has pushed the keeper up against the front edge, make
+	# room for the crank before centring. Crossing under the axle jams
+	# the player between the post and the rim of a full pan.
+	if pos.z >= .0 and pos.z < .54:
+		return stand.to_global(Vector3(pos.x,0,.92))
+	if pos.z < 0.0:
 		var side := signf(pos.x) if lane == 0.0 else lane
 		if side == 0.0: side = 1.0
 		if pos.x * side < 0.63:

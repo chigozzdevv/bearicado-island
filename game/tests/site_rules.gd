@@ -137,6 +137,9 @@ func run():
 	var side: Vector3 = field.stance(back)
 	check(side.x > field.objective.x + 0.6 and side.z > field.objective.z,
 		"A rear approach steps into the aisle before rounding the support")
+	var rim: Vector3 = axle.get_parent().to_global(Vector3(-.4,.001,.293))
+	var clear: Vector3 = axle.get_parent().to_local(field.stance(rim))
+	check(clear.z>.8 and absf(clear.x+.4)<.02,"A keeper knocked against the wheel first steps clear of the support")
 	var front: Vector3 = field.stance(side)
 	check(front.x > field.objective.x + 0.6 and front.z < field.objective.z,
 		"The second step clears the axle on the working side")
