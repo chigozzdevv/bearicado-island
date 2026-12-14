@@ -12,7 +12,7 @@ var _tint := ShaderMaterial.new()
 var _glow := MeshInstance3D.new()
 
 func _ready() -> void:
-	_tint.shader = preload("res://characters/defender/attention.gdshader")
+	_tint.shader = preload("res://assets/materials/glow.gdshader")
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * 0.52
 	var light := _tint.duplicate() as ShaderMaterial

@@ -266,14 +266,16 @@ func _light_cone() -> void:
 	const LAYERS := [Vector3(.34,.168,.56),Vector3(2.6,.59,.22),Vector3(8.8,1.98,.058),Vector3(16.,3.5,0.)]
 	for i in 18:
 		for n in LAYERS.size()-1:
-			for corner in [0,1,2,2,1,3]:
+			# The sweep is visible from within as well as across the harbour.
+			for corner in [0,1,2,2,1,3,2,1,0,3,1,2]:
 				var level: Vector3 = LAYERS[n+corner/2]
 				var angle := TAU*float(i+corner%2)/18.
 				mist.set_normal(Vector3(sin(angle),cos(angle),.22-.175*cos(angle)).normalized())
 				mist.set_color(Color(1.,.79,.44,level.z))
 				mist.add_vertex(Vector3(level.y*sin(angle),level.y*cos(angle)-level.x*.175,-level.x))
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://assets/materials/beacon.gdshader")
+	mat.shader = preload("res://assets/materials/glow.gdshader")
+	mat.set_shader_parameter("beam",true)
 	mist.set_material(mat)
 	mist.index()
 	var cone := MeshInstance3D.new()

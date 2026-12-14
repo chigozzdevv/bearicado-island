@@ -9,6 +9,13 @@ var _samples: Dictionary = {}
 
 
 func draw_kit(hands: Node3D) -> void:
+	# Several routes first face the lettering on a distant sign during combat.
+	var lettering := Label3D.new()
+	lettering.text = "BEARICADO"
+	lettering.font_size = 30
+	lettering.outline_size = 2
+	lettering.position = Vector3(0,.35,-1.5)
+	add_child(lettering)
 	for surface: MeshInstance3D in hands.find_children("*","MeshInstance3D",true,false):
 		if not surface.mesh: continue
 		for i in surface.mesh.get_surface_count():
@@ -24,6 +31,7 @@ func draw_route(palette: Dictionary) -> void:
 	var mist := ShaderMaterial.new()
 	mist.shader = preload("res://assets/materials/vapour.gdshader")
 	_sample(mist,true)
+	_sample(mist)
 	var river := ShaderMaterial.new()
 	river.shader = RIVER
 	_sample(river)
@@ -37,7 +45,7 @@ func draw_route(palette: Dictionary) -> void:
 	tracks.set_shader_parameter("boots",true)
 	_sample(tracks,true)
 	var signal_light := ShaderMaterial.new()
-	signal_light.shader = preload("res://characters/defender/attention.gdshader")
+	signal_light.shader = preload("res://assets/materials/glow.gdshader")
 	_sample(signal_light)
 	var stain := ShaderMaterial.new()
 	stain.shader = preload("res://raids/night/pack/stain.gdshader")

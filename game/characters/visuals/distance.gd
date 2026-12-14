@@ -109,7 +109,7 @@ static func _make_shape() -> ArrayMesh:
 			var k := (row-1)*SIDES + (j+1)%SIDES
 			for corner in [i,k,i+SIDES,k,k+SIDES,i+SIDES]: surface.add_index(corner)
 	var cloth := StandardMaterial3D.new()
-	cloth.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	# Share the working yard’s vertex-colour material on the small distant silhouette.
 	cloth.vertex_color_use_as_albedo = true
 	cloth.vertex_color_is_srgb = true
 	cloth.roughness = 1.0
