@@ -3,6 +3,7 @@ render_mode diffuse_lambert, specular_disabled, vertex_lighting;
 
 uniform vec4 base_color : source_color;
 uniform bool assembled = false;
+uniform float heat = 0.0;
 uniform sampler2D grain : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D masonry : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D weave : repeat_enable, filter_linear_mipmap;
@@ -29,6 +30,10 @@ void vertex() {
 		UV *= 0.48;
 	} else if (finish < 4.5) {
 		UV = world.xz * 0.61;
+	} else if (finish>8.5) {
+		UV = (VERTEX.xy+VERTEX.z*vec2(.43,.64))*.88;
+	} else if (finish>7.5) {
+		UV = VERTEX.xz;
 	} else if (finish>6.5) {
 		UV = (VERTEX.xy+VERTEX.z*vec2(.19,.81))*5.7;
 	} else {
@@ -56,6 +61,20 @@ void fragment() {
 			color *= .37+.81*sheet+.67*edge+.23*glaze.b;
 			EMISSION = stain*vec3(.072,.111,.156)*(.21+.68*sheet+.61*edge);
 		}
+	} else if (finish>8.5) {
+		float scale = texture(slate,UV).r;
+		float wear = texture(rime,UV*.62).r;
+		color = mix(color,vec3(.39,.212,.118),.52*smoothstep(.43,.68,wear));
+		color *= .46+1.23*scale;
+	} else if (finish>7.5) {
+		float scale = texture(slate,UV*2.7).r;
+		float oxide = texture(rime,UV*vec2(.673,1.3)+vec2(.176,.03)).g;
+		float edge = min(.713-abs(UV.x),.212-abs(UV.y));
+		float crust = smoothstep(.002,.119,edge+.074*(scale-.39));
+		float hot = heat*(.18+.54*crust+.21*oxide+.26*scale);
+		vec3 ember = mix(vec3(.81,.133,.035),vec3(1.06,.617,.204),smoothstep(.41,1.,hot));
+		color = mix(stain*(.57+scale),vec3(.20,.059,.02),heat);
+		EMISSION = ember*hot;
 	} else if (finish>6.5) {
 		vec3 yarn = texture(weave,UV).rgb;
 		color *= .57+.86*yarn.r+.19*(yarn.g-.5);
