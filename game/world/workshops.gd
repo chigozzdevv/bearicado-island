@@ -82,6 +82,7 @@ static func _smokehouse(w, site, batch) -> void:
 	w._crate(site,SMOKER+Vector3(0.38,0,-0.85),0.69)
 
 static func _salt_works(w,site,batch) -> void:
+	preload("res://world/scenery/brine.gd").install(w,site,PANS,KILN)
 	for pan: Vector3 in PANS:
 		# Raised masonry edges and an inset crust keep working brine distinct
 		# from the flat snow, even in a whiteout.
@@ -94,9 +95,6 @@ static func _salt_works(w,site,batch) -> void:
 				batch.box(Transform3D.IDENTITY,kerb+Vector3(0,0.169,-2.02+j*0.81),Vector3(0.213,0.055,0.781),"snow")
 		w._solid(site,pan+Vector3.UP*0.14,Vector3(2.44,0.275,4.85))
 		batch.box(Transform3D.IDENTITY,pan+Vector3.UP*0.045,Vector3(2.18,0.078,4.67),"rime")
-		for i in 22:
-			var patch := pan+Vector3(cos(i*2.27)*0.85,0.093,2.0*sin(i*2.81))
-			batch.box(Transform3D(Basis(Vector3.UP,i*0.46),patch),Vector3.ZERO,Vector3(0.23,0.075+0.08*cos(i),0.22),"snow")
 	# Slatted evaporator and wide chimney framed by a pair of tapered stacks.
 	for i in 2:
 		var chimney := KILN+Vector3(-0.59+i*1.18,0,1.12)

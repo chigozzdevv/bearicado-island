@@ -13,6 +13,8 @@ var _drums: Array[Node3D] = []
 var _heat := Fire.new()
 var _head := 0.0
 var _steam: Array[CPUParticles3D] = []
+var _spouts: Array[CPUParticles3D] = []
+const Vapour := preload("res://characters/visuals/expression.gd")
 
 func supply(spec: Dictionary) -> void:
 	super.supply(spec)
@@ -29,10 +31,28 @@ func build() -> void:
 		_stream.append(world._cylinder(self,inlet+Vector3(0,-0.30,0.47),0.068,0.075,0.59,"rime",9))
 		_stream[i].hide()
 		var pool: MeshInstance3D = world._box(self,pan,Vector3(2.13,0.09,4.52),"ice")
+		var solution := ShaderMaterial.new()
+		solution.shader = preload("res://assets/materials/mobile_ice.gdshader")
+		solution.set_shader_parameter("brine",true)
+		solution.set_shader_parameter("snow_scan",preload("res://assets/textures/snow.jpg"))
+		pool.material_override = solution
 		pool.position.y=0.046
 		_water.append(pool)
-		var smoke := CPUParticles3D.new()
-		add_child(smoke)
+		var jet := Vapour.breath(self)
+		jet.position = inlet+Vector3(0,-.51,.49)
+		jet.direction = Vector3.UP
+		jet.spread = 46.
+		jet.scale_amount_min = 1.16
+		jet.scale_amount_max = 2.71
+		jet.initial_velocity_min=.34
+		jet.initial_velocity_max=.73
+		jet.amount = 11
+		jet.one_shot = false
+		jet.explosiveness = 0.
+		_spouts.append(jet)
+		var smoke := Vapour.breath(self)
+		smoke.one_shot=false
+		smoke.explosiveness=0.
 		smoke.position = Works.KILN+Vector3(-0.59+i*1.18,3.84,1.1)
 		smoke.emitting = false
 		smoke.amount = 18
@@ -42,17 +62,8 @@ func build() -> void:
 		smoke.initial_velocity_min = 0.62
 		smoke.initial_velocity_max = 1.08
 		smoke.spread = 17
-		smoke.scale_amount_min = 0.35
-		smoke.scale_amount_max = 0.93
-		var cloud := SphereMesh.new()
-		var vapor := StandardMaterial3D.new()
-		vapor.albedo_color=Color(0.75,0.83,0.87,0.105)
-		vapor.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		cloud.material=vapor
-		cloud.radial_segments=8
-		cloud.rings=4
-		smoke.mesh=cloud
-		smoke.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		smoke.scale_amount_min = 2.25
+		smoke.scale_amount_max = 5.42
 		_steam.append(smoke)
 	add_child(_heat)
 	_heat.build(world,Works.KILN)
@@ -77,11 +88,18 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 		var pool := _water[i]
 		var filling := feed and stage<3 and pool.position.y<0.192
 		_stream[i].visible = filling
+		_spouts[i].emitting = filling
+		var liquid := clampf((pool.position.y-.046)/.152,0.,1.)
+		if feed and stage==1: liquid *= smoothstep(0.,4.,window)
+		var surface := pool.material_override as ShaderMaterial
+		surface.set_shader_parameter("flow",liquid)
 		pool.position.y = move_toward(pool.position.y,0.198 if feed else 0.046,delta*0.057)
 		if filling: _stream[i].scale.x = 1.14+0.16*cos(clock*19)
 	if stage<2:
 		if not progress(delta,using,2.65,0.09): return
 		cue.call("ice",objective,-12.0,0.72)
+		# Opening a pressurised intake drives bears back from that wheel.
+		startled.emit(Works.VALVES[active]+Vector3.UP*.71,3.8)
 		if stage==0:
 			active=1-active
 			window=freeze_time
