@@ -67,7 +67,8 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 		if window<=0:
 			cue.call("ice",objective,-6)
 			stage = 0
-			work = 0
+			# Only the unattended valve freezes. Keep the current turn.
+			if not using: work = 0
 			goal(Works.VALVES[active],"Sluice froze  ·  Reopen either","reopen the sluice")
 	for i in 2:
 		var feed: bool = stage>=2 or (stage==1 and i!=active)
@@ -99,6 +100,12 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 		_head=minf(1.0,_head+delta/8.0)
 		for pool in _water: pool.position.y=lerpf(0.198,0.082,_head)
 		if _head>=1: earned(state,"Guard the SOLdium",10)
+
+func grip_key() -> String:
+	return "work-sluice%d" % active if stage<2 else super.grip_key()
+
+func focus() -> Vector3:
+	return wheel_center(_drums[active]) if stage<2 else Vector3.INF
 
 func hand_position(at:Vector3) -> Vector3:
 	return wheel_grip(_drums[active]) if stage<2 else _heat.rim(at)

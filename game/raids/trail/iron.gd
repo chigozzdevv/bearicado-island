@@ -213,6 +213,9 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 		hud.guide(camera,cargo+Vector3.UP*1.85,feet.distance_to(cargo)<2.2)
 		hud._condition.text = "Protect the %s  ·  %d%%" % [cargo_name,ceili(strength*100.0/capacity)]
 
+func focus() -> Vector3:
+	return _drum.to_global(Vector3(0,0,.438)) if stage==0 else Vector3.INF
+
 func hand_position(_at: Vector3) -> Vector3:
 	if _waiting: return Vector3.INF
 	match stage:

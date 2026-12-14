@@ -103,6 +103,9 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 	_angle += _omega*delta
 	_pose()
 
+func focus() -> Vector3:
+	return wheel_center(_lift if stage==0 else _lower)
+
 func hand_position(_at:Vector3) -> Vector3:
 	return wheel_grip(_lift if stage==0 else _lower)
 

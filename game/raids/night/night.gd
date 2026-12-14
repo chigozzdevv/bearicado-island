@@ -365,6 +365,7 @@ func advance(delta: float) -> void:
 				_player.reach.stance = field.objective+Vector3(0,0,1.49)
 			if field is Iron and stage==0 and point.is_finite():
 				_player.reach.stance = field._drum.global_position+Vector3(0,0,1.04)
+			if field is Site: _player.reach.pivot = field.focus()
 			var gesture: String
 			if field is Site and not field is Iron:
 				gesture = field.gesture
@@ -564,7 +565,8 @@ func _offer_action() -> void:
 	if not _hud._action.visible or _hud._action.disabled or danger.interrupted:
 		action.offer("",Vector3.INF)
 	elif field:
-		action.offer("work%d" % field.stage,field.hand_position(at))
+		var key: String = field.grip_key() if field is Site else "work%d" % field.stage
+		action.offer(key,field.hand_position(at))
 	elif convoy and (convoy.needs_ramp() or convoy.can_lower(at) or not round.sled_freed):
 		var point := convoy.hand_position(at,round.sled_freed)
 		if convoy.needs_ramp() or convoy.can_lower(at):

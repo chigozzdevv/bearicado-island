@@ -200,6 +200,15 @@ func wheel_stance(drum: Node3D, at: Vector3, lane := 0.0) -> Vector3:
 		return stand.to_global(Vector3(side * 0.79, 0, 0.62))
 	return stand.to_global(Vector3(0,0,0.98))
 
+func grip_key() -> String:
+	return "work%d" % stage
+
+func focus() -> Vector3:
+	return Vector3.INF
+
+func wheel_center(drum: Node3D) -> Vector3:
+	return drum.to_global(Vector3(0,0,0.235))
+
 func wheel_grip(drum: Node3D) -> Vector3:
 	return drum.to_global(Vector3(0.285,0,0.235))
 

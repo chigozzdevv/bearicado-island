@@ -7,6 +7,7 @@ const PALM := Vector3(0.005, -0.038, -0.102)
 const PAD := Vector3(0.004, -0.036, -0.135)
 var point := Vector3.ZERO
 var stance := Vector3.INF
+var pivot := Vector3.INF
 var grip_axis := Vector3.ZERO
 var requested := false
 var contact := false
@@ -48,7 +49,12 @@ func request(player: CharacterBody3D, target: Vector3, kind: String, align := tr
 	point = target
 	# The bar moves with the trolley. Keep looking over it as it rolls
 	# instead of turning back toward the place where the hand first landed.
-	if _time == 0.0 or kind == "push": _focus = target
+	if pivot.is_finite():
+		# Frame the spindle while the hand follows a moving handle.
+		_focus = pivot
+		pivot = Vector3.INF
+	elif _time == 0.0 or kind == "push" or (not contact and _manual<=0 and weight<=0.01):
+		_focus = target
 	_align = align
 	requested = true
 	var flat := target - player.global_position
