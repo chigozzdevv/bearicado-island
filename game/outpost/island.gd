@@ -113,23 +113,11 @@ func _load_village() -> void:
 	_village.show()
 	_apply_preferences()
 	if warm:
-		_village._player.hide()
-		_overlook.make_current()
-		_pan_camera()
+		_framing("home")
 		var preview := Warmup.new()
 		_overlook.add_child(preview)
-		_menu.progress(0.53)
-		await RenderingServer.frame_post_draw
-		preview.draw_kit(_village._player._hands)
-		_menu.progress(0.71)
-		await RenderingServer.frame_post_draw
-		preview.draw_route(_village.get_node("Winter")._materials)
-		_menu.progress(0.85)
-		await RenderingServer.frame_post_draw
+		await preview.present(_village, _overlook, _menu.progress)
 		preview.free()
-		_village.get_node("Winter").set_evening(true)
-		_menu.progress(0.97)
-		await RenderingServer.frame_post_draw
 	_menu.progress(1.0)
 	await get_tree().process_frame
 	_booting = false
