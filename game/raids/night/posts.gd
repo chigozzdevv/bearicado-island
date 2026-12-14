@@ -157,7 +157,7 @@ func sync(health: Dictionary) -> void:
 		for index in _cracks[post].size():
 			var crack: Node3D = _cracks[post][index]
 			crack.visible = float(hp) / maximum[post] < 0.79 - index * 0.12 and (post == "river" or hp > 0)
-		_paint_bar(post, hp)
+		_update_marker(post)
 
 func retire() -> void:
 	if not _active:
@@ -300,13 +300,9 @@ func _river_damage(hp: int) -> void:
 	_crossrails.rotation = Vector3(1.55,0.09,0) if hp == 0 else Vector3(strain * 0.08,0,strain * 0.035)
 
 func _make_bar(post: String, at: Vector3) -> void:
-	var bar := Sprite3D.new()
+	var bar := Marker3D.new()
 	bar.name = post.capitalize() + "Integrity"
-	bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	bar.shaded = false
-	bar.pixel_size = 0.010
 	bar.position = at
-	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(bar)
 	_bar[post] = bar
 	bar.hide()
@@ -325,16 +321,11 @@ func _update_marker(post: String) -> void:
 	# The broken model and the current objective already communicate a breach.
 	_bar[post].visible = _markers_enabled and _hp[post] > 0 and _hp[post] < maximum[post]
 
-func _paint_bar(post: String, hp: int) -> void:
-	var image := Image.create_empty(158,9,false,Image.FORMAT_RGBA8)
-	image.fill(Color("#17232b"))
-	if hp > 0:
-		var ratio := float(hp) / float(maximum[post])
-		var tone := Color("#e7694e") if ratio <= 0.30 else Color("#e8b563") if ratio <= 0.60 else Color("#89cbb9")
-		image.fill_rect(Rect2i(2,2,roundi(154.0*ratio),5),tone)
-	var bar: Sprite3D = _bar[post]
-	if bar.texture:
-		(bar.texture as ImageTexture).update(image)
-	else:
-		bar.texture = ImageTexture.create_from_image(image)
-	_update_marker(post)
+func meter(post: String,camera: Camera3D) -> Vector3:
+	if not _active or not _markers_enabled or not _bar[post].visible: return Vector3.INF
+	var point: Vector3 = _bar[post].global_position
+	if not camera.is_position_in_frustum(point): return Vector3.INF
+	var ray := PhysicsRayQueryParameters3D.create(camera.global_position,point,1|4)
+	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return Vector3.INF
+	var pixel := camera.unproject_position(point).round()
+	return Vector3(pixel.x,pixel.y,float(_hp[post])/float(maximum[post]))

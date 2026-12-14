@@ -545,6 +545,7 @@ func _show() -> void:
 	_hud.show_pack(pack.positions(),_player.global_position,look)
 	_hud.low_health(round.player_health,_clock)
 	_indicator(look)
+	_hud._aim.integrity(posts.meter("gate",camera),posts.meter("river",camera))
 	if field:
 		field.draw_status(_hud, camera, _player.global_position)
 		danger.draw(self,camera)

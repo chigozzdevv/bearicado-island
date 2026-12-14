@@ -314,6 +314,7 @@ func chapter_mode(exploring: bool) -> void:
 		_player_meter.value = 100
 		_player_number.text = "100"
 	_enemy.visible = false
+	_aim.integrity(Vector3.INF,Vector3.INF)
 	_aim.target = false
 	_aim.danger = 0
 	_aim.flanked = false

@@ -67,6 +67,19 @@ func run() -> void:
 	check(not posts._bar.gate.visible and not posts._bar.river.visible,"undamaged entrances keep the view clear")
 	posts.sync({"gate":72,"river":100})
 	check(posts._bar.gate.visible and not posts._bar.river.visible, "only the damaged entrance carries a meter")
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	var above: Vector3 = posts._bar.gate.global_position
+	eye.position = above+Vector3(0,0,-6.)
+	eye.look_at(above)
+	await physics_frame
+	var meter := posts.meter("gate",eye)
+	check(meter.is_finite() and is_equal_approx(meter.z,.72),"The visible gate reports its current fraction without creating a texture")
+	var occluder := island._solid(island,above+Vector3(0,0,-2.),Vector3.ONE)
+	await physics_frame
+	check(not posts.meter("gate",eye).is_finite(),"The gate meter stays behind walls")
+	occluder.free()
+	eye.free()
 	posts.sync({"gate":100,"river":100})
 	check(not posts._bar.gate.visible,"finishing repairs removes the meter")
 	pack.configure({"gate":Posts.GATE,"river":Posts.RIVER},STARTS,STORE)

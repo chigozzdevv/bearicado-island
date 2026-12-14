@@ -9,6 +9,22 @@ var flanked := false
 var threat_angle := 0.0
 var damage_angle := 0.0
 var urgency := 0.0
+var _gate := Vector3.INF
+var _bridge := Vector3.INF
+
+func integrity(gate: Vector3,bridge: Vector3) -> void:
+	if gate==_gate and bridge==_bridge: return
+	_gate = gate
+	_bridge = bridge
+	queue_redraw()
+
+func _meter(value: Vector3) -> void:
+	if not value.is_finite() or value.y<65. or value.y>size.y-36.: return
+	if value.x<36. or value.x>size.x-36.: return
+	var tone := Color("#e7694e") if value.z<=.30 else Color("#e8b563") if value.z<=.60 else Color("#89cbb9")
+	var point := Vector2(value.x-34.,value.y-2.)
+	draw_rect(Rect2(point-Vector2(2,2),Vector2(72,8)),Color("#17232b"))
+	draw_rect(Rect2(point,Vector2(maxf(1.,roundf(68.*value.z)),4)),tone)
 
 func _process(delta: float) -> void:
 	if flash > 0 or danger > 0 or ring > 0:
@@ -18,6 +34,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
+	_meter(_gate)
+	_meter(_bridge)
 	var c := size * 0.5
 	draw_circle(c,3,Color(0.03,0.04,0.04,0.65),true,-1,true)
 	draw_circle(c,2,Color("#eeb373") if target else Color("#e8ebde"),true,-1,true)
