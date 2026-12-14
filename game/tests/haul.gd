@@ -61,6 +61,12 @@ func mobile_rig() -> void:
 	check(meshes.size() == 1 and meshes[0].is_visible_in_tree() and meshes[0].mesh.get_surface_count() == 1, "The selected handle highlights as one surface")
 	for i in 36: cart.advance(1.0/60,state,guard,true)
 	check(grip.distance_to(cart.hand_position(guard.position,false)) > 0.05, "The compact handle still lifts under the hand")
+	var initial := cart._pulling
+	var far_side := Convoy.START + Vector3.FORWARD * 1.7
+	var other := cart.hand_position(far_side,false)
+	check(cart._pulling!=initial and other.distance_to(far_side)<grip.distance_to(far_side),
+		"An interrupted pull can resume on the other side of the sled")
+	cart.hand_position(guard.position,false)
 	for i in 36: cart.advance(1.0/60,state,guard,true)
 	check(state.sled_freed and not loop.visible and cart.cargo.visible, "Releasing the handles leaves the timber on the sled")
 	guard.position = Convoy.LATCH + Vector3.BACK
@@ -279,6 +285,6 @@ func exercise(rate: int) -> void:
 		clearance = minf(clearance,person.position.distance_to(guard.position))
 	check(clearance>.65 and clearance<1.4, "Mara steps around a stationary keeper on the way home (%.2f m)" % clearance)
 	check(reacts and clear, "Mara reacts to danger and clears the booth, wall and north opening")
-	check(cart.sled.position == parked and person.position.distance_to(Convoy.Rescue.SHELTER) < 0.02 and person._pose == "idle", "Mara gets behind the lodge without dragging the parked sled")
+	check(cart.sled.position == parked and person.position.distance_to(Convoy.HAVEN) < 0.02 and person._pose == "idle", "Mara gets behind the lodge without dragging the parked sled")
 	cart.retire(guard)
 	cart.free()

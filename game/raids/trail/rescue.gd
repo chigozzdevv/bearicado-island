@@ -24,6 +24,7 @@ var _speed := 0.0
 var _age := 0.0
 var ratio := 0.0
 var ashore := false
+var guided := false
 var _standing := 0.0
 var _on_planks := false
 
@@ -142,13 +143,12 @@ func _disembark(delta: float, player: Vector3) -> void:
 		_on_planks = Villagers.walk(iven, LANDING, 1.26, delta)
 	elif not ashore:
 		ashore = Villagers.walk(iven, SHORE, 1.68, delta)
-	else:
+	elif not guided:
 		_escape = retreat(iven, threat, _escape, delta, player)
 
 
-# The bridge is barred. Both survivors round the north end of the palisade
-# and get behind the lodge, without delaying completion of either rescue.
-static func retreat(person: Human, bear: Vector3, leg: int, delta: float, player := Vector3.INF) -> int:
+# The bridge is barred. Round the north end of the palisade behind the lodge.
+static func retreat(person: Human, bear: Vector3, leg: int, delta: float, player := Vector3.INF, shelter := SHELTER) -> int:
 	if leg >= RETREAT.size():
 		if person.recovery: person.recovery.shelter()
 		person.watch_pack(bear,bear.distance_squared_to(person.global_position)<18.)
@@ -156,7 +156,7 @@ static func retreat(person: Human, bear: Vector3, leg: int, delta: float, player
 		return leg
 	var gap := person.global_position.distance_squared_to(bear)
 	person.watch_pack(bear, gap < 18.0)
-	var target: Vector3 = RETREAT[leg]
+	var target: Vector3 = shelter if leg==RETREAT.size()-1 else RETREAT[leg]
 	var speed := 4.65 if gap < 49.0 else 3.64
 	if Villagers.walk(person, target, speed, delta, "flee",player):
 		return leg+1

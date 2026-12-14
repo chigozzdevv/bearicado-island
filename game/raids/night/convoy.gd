@@ -8,6 +8,7 @@ const Fittings := preload("res://characters/visuals/mesh.gd")
 const Prints := preload("res://outpost/bootprints.gd")
 const DEPARTURE := Vector3(17.25, 0.14, -4.12)
 const START := Vector3(27.85, 0.04, -6.2)
+const HAVEN := Rescue.SHELTER+Vector3.RIGHT*1.04
 const BANK := Vector3(14.61, 0.04, -6.2)
 const RAMP_STOP := 19.12
 const ESCORT_RANGE := 5.25
@@ -296,10 +297,10 @@ func _mark_channel() -> void:
 		floe.scale = Vector3(0.53 + 0.41 * cos(n), 1, 0.7 + 0.46 * sin(n * 3.6))
 		floe.rotation.y = n * 1.67
 
-func launch(player: CharacterBody3D) -> void:
+func launch(player: CharacterBody3D, face_sled := true) -> void:
 	if story:
 		_ramp()
-		if player.has_method("set_view"):
+		if face_sled and player.has_method("set_view"):
 			var focus := sled.global_position - player.global_position
 			player.set_view(atan2(-focus.x,-focus.z), -0.064, true)
 	_thaw.set_shader_parameter("tow_path", true)
@@ -360,10 +361,19 @@ func _unhitch(delta: float, player: Vector3) -> void:
 			_handles[i].transform = _drops[i].interpolate_with(rest,_released*_released)
 		_draw_ropes()
 		return
-	_escape = Rescue.retreat(runner, threat, _escape, delta, player)
+	_escape = Rescue.retreat(runner, threat, _escape, delta, player, HAVEN)
 	if runner.position.z>-8.58:
 		runner.position.y = lerpf(.012,.104,smoothstep(-7.87,-7.54,runner.position.z))
 	runner.follow_ground(runner.position.z>-8.58)
+
+func ashore(delta: float, player: Vector3) -> bool:
+	_effort = move_toward(_effort,0.,delta*2.)
+	if _effort > 0. or runner.swing != -1:
+		runner.advance_pull(delta,0.,_effort,0.)
+	else:
+		_unhitch(delta,player)
+	return _escape >= Rescue.RETREAT.size()
+
 
 func _pull(delta: float, moving: bool, damaged: bool) -> void:
 	# The snow at both landings yields under the runners. The middle
@@ -413,7 +423,9 @@ func hand_position(at: Vector3, freed: bool) -> Vector3:
 	if needs_ramp() or can_lower(at): return _lever.to_global(Vector3(0.41,0.48,0))
 	if freed: return Vector3.INF
 	var grip := Vector3(0,0.12,0.27)
-	if _hold == 0 or _pulling < 0:
+	var side := at.z - sled.position.z
+	var changed_sides := _pulling >= 0 and absf(side) > .65 and side * (_loops[_pulling].global_position.z - sled.position.z) < 0.
+	if _hold == 0 or _pulling < 0 or changed_sides:
 		_pulling = 0
 		for i in _loops.size():
 			if at.distance_squared_to(_loops[i].to_global(grip)) < at.distance_squared_to(_loops[_pulling].to_global(grip)):

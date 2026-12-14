@@ -17,6 +17,7 @@ var _gate_parts: Array[Node3D] = []
 var _falls: Dictionary = {}
 var _river: Node3D
 var _river_body: StaticBody3D
+var wicket: Node3D
 var _slats: Array[Node3D] = []
 var _rest: Array[Transform3D] = []
 var _crossrails: Node3D
@@ -208,13 +209,14 @@ func _make_river() -> void:
 		_solid(frame,Vector3(side * 1.58, 0.71, -0.47),Vector3(0.25,1.55,1.18))
 	# A low timber sill keeps the crossing visible even when the smaller
 	# bears reach the boards. Match the solid top to the snow line.
-	_river_body = _solid(_river,Vector3(0,0.50,0),Vector3(2.94,1.16,0.30))
+	wicket = Sculpt.joint(_river,Vector3.ZERO,"Wicket")
+	_river_body = _solid(wicket,Vector3(0,0.50,0),Vector3(2.94,1.16,0.30))
 	_river_body.name = "TimberStop"
 	_river_body.set_meta("night_post", "river")
 	_cracks["river"] = []
 	for index in 9:
 		var x := (index - 4) * 0.319
-		var board := Sculpt.joint(_river,Vector3(x,0,0), "Board" + str(index))
+		var board := Sculpt.joint(wicket,Vector3(x,0,0), "Board" + str(index))
 		var high := 1.08 + cos(index * 2.2) * 0.042
 		var color := OAK.lightened(0.035 * (index % 4))
 		craft.box(board,Vector3(0,high * 0.5,0),Vector3(0.298,high,0.168),color)
@@ -227,7 +229,7 @@ func _make_river() -> void:
 			_cracks.river.append(_split(craft,board,Vector3(0,0.91,0),0.087))
 		_slats.append(board)
 		_rest.append(board.transform)
-	_crossrails = Sculpt.joint(_river,Vector3.ZERO,"PinnedRails")
+	_crossrails = Sculpt.joint(wicket,Vector3.ZERO,"PinnedRails")
 	for y: float in [0.38, 0.90]:
 		craft.box(_crossrails,Vector3(0,y,-0.117),Vector3(2.98,0.115,0.105),OAK.darkened(0.19))
 	var diagonal := Vector3(1.36,0.87,0.096) - Vector3(-1.36,0.39,0.096)

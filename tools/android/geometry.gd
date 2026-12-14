@@ -65,6 +65,8 @@ func build() -> void:
 	island.add_child(store)
 	store.build(island._materials)
 	preload("res://raids/sites/davit.gd").prepare(island,island._materials)
+	preload("res://raids/night/bundles.gd").prepare(island,island._materials)
+	preload("res://world/scenery/postern.gd").prepare(island,island._materials)
 	preload("res://world/scenery/catch.gd").prepare(island,island._materials)
 	preload("res://world/scenery/smoker.gd").prepare(island,island._materials)
 	preload("res://world/scenery/watchfire.gd").prepare(island,island._materials)
