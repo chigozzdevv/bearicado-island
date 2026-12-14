@@ -1,11 +1,13 @@
 package com.bearricade.app
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
+import java.net.UnknownHostException
 
 internal class RaidApi(private val baseUrl: String = BuildConfig.BACKEND_URL) {
     suspend fun callout(): JSONObject = request("/callouts/current")
@@ -40,9 +42,21 @@ internal class RaidApi(private val baseUrl: String = BuildConfig.BACKEND_URL) {
         request("/island/plan",JSONObject().put("parcel",parcel).put("session",session))
 
     suspend fun walletRequest(owner: String, parcel: String): JSONObject =
-        request("/island/request",JSONObject().put("playerId",owner).put("parcel",parcel))
+        walletPost("/island/request",JSONObject().put("playerId",owner).put("parcel",parcel))
     suspend fun walletReceipt(challenge: String, signature: String): JSONObject =
-        request("/island/confirm",JSONObject().put("challengeId",challenge).put("signature",signature))
+        walletPost("/island/confirm",JSONObject().put("challengeId",challenge).put("signature",signature))
+
+    private suspend fun walletPost(path: String, body: JSONObject): JSONObject {
+        // Network resolution can briefly fail while Android switches apps.
+        repeat(2) { attempt ->
+            try {
+                return request(path, body)
+            } catch (_: UnknownHostException) {
+                delay(600L * (attempt + 1))
+            }
+        }
+        return request(path, body)
+    }
 
     private suspend fun request(path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
         if (baseUrl.isBlank()) throw IOException("Daily service is unavailable. Practice is ready.")

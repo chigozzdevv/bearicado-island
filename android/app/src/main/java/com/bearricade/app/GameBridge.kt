@@ -3,9 +3,11 @@ package com.bearricade.app
 import android.content.Context
 import com.bearricade.app.island.Watch
 import com.bearricade.app.island.IslandWidget
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.bearricade.app.wallet.DefenseWallet
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.godotengine.godot.Godot
 import org.godotengine.godot.plugin.GodotPlugin
@@ -104,6 +106,7 @@ internal class GameBridge(engine: Godot, private val host: GameActivity) : Godot
                 owner = key
                 api.walletRequest(key,parcel)
             }
+            host.lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
             val record = api.walletReceipt(signed.challengeId,signed.signature)
             require(owner == record.getString("playerId")) { "Wallet mismatch." }
             record.put("success",true).put("requested",parcel)
