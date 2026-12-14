@@ -157,7 +157,7 @@ func collect(key: String, start: Vector3, yaw: float) -> void:
 	check(action.busy and not action.visible, "Tap and release starts one "+key+" interaction")
 	for frame in 130:
 		await physics_frame
-		if game._passage>0 or prep.stores.has(key): break
+		if not prep.active or game._passage>0 or prep.stores.has(key): break
 		if prep._lift<0.02 or prep._lift>0.85: continue
 		if key=="timber" and not planted:
 			check(player.global_position.z>4.73,"Walk around the bench corner without entering the collider")
@@ -179,13 +179,23 @@ func collect(key: String, start: Vector3, yaw: float) -> void:
 	print(key," frames=",anchors," max palm error=",gap," glove distance=",mesh_gap," shoulder to wrist=",wrist_distance)
 	check(anchors>12 and gap<0.009 and mesh_gap<0.028 and wrist_distance<0.91,"Glove follows the physical "+key+" grip")
 	check(moved>0.06,"Visible load or rope moves with "+key)
-	check((game._passage>0 if key=="bell" else prep.stores.has(key) and not item.visible),"Completed "+key)
+	check((not prep.active and game._night.on_foot if key=="bell" else prep.stores.has(key) and not item.visible),"Completed "+key)
 	game._night.repair_held=false
 
 func bridge_contact() -> void:
 	while prep.active or game._passage>0: await physics_frame
 	var night=game._night
-	# Run actual holds while the opening pack is still on the far bank.
+	# Isolate contact from the first incoming pack for both banks.
+	night.round.remaining = 45.
+	# Cross the bridge and let the wicket close before damaging it.
+	for frame in 690:
+		await physics_frame
+		if night.departure._shut: break
+		var goal: Vector3 = night.departure.goal
+		var walk: Vector3 = player._head.global_basis.inverse() * (goal-player.position)
+		player.touch_input = Vector2(walk.x,walk.z).limit_length()
+	player.touch_input = Vector2.ZERO
+	check(night.departure._shut and player.position.x>25.,"The keeper can cross the swinging bridge gate")
 	for side in [-1,1]:
 		player.global_position = Vector3(14.51,0.012,2.03+side*2.37)
 		player.velocity = Vector3.ZERO

@@ -61,6 +61,19 @@ func run() -> void:
 		signals.advance(1.0)
 		check(signals.phase=="rush" and signals._arrived==1,"Fire draws one group")
 		signals.bear_down(signals._kinds[0])
+	for task in ["winch","guide"]:
+		var party := Round.new()
+		party.configure({"journey":task,"island":true,"hunt":true,"old_red":false,"wave_sizes":[1,1,1,1]},6)
+		for index in 4:
+			party.advance(23.)
+			if task=="winch" and index==0:
+				check(party._arrived==1,"The first pack attacks at the winch")
+			else:
+				check(party.phase=="build" and party.bears_stopped==index,"No pack before the next " + task + " milestone")
+				party.work_changed(index if task=="winch" else index+1,false)
+				party.advance(4.5)
+				check(party.phase=="rush" and party._arrived==1,"A rescue under way draws the next group")
+			party.bear_down(party._kinds[0])
 	var gate := Round.new()
 	gate.configure({"journey":"gate","island":true,"old_red":false,"wave_sizes":[1,1]},6)
 	gate.advance(6.1)

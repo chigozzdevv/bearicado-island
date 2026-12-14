@@ -334,6 +334,8 @@ func _draw(delta: float) -> void:
 			_put_back()
 			if delivery.carried and remaining > 0.0:
 				stores["delivery"] = delivery.parcel
+			if _game._night.journey in ["crossing","lamps"]:
+				_game._night.on_foot = true
 			_game._villagers.spot("gate", at)
 			_game._villagers.advance(0.0, true, false, at)
 			remaining = 0.0

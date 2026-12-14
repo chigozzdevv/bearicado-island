@@ -37,6 +37,7 @@ class Worker:
 	var foot := 0
 	var windup := 0.0
 	var taking_cover := false
+	var arrival: Array[Vector3] = []
 
 var members := {}
 var _round
@@ -65,12 +66,23 @@ func begin(night: Node3D) -> void:
 			var w := Worker.new()
 			w.role = role
 			w.slot = index
-			w.actor = Crew.new()
-			w.actor.name = id
-			w.actor.identity = id
-			w.actor.role = "runner" if role == "supply" else "wall"
-			add_child(w.actor)
+			if night.returning.has(id):
+				w.actor = night.returning[id]
+				w.actor.reparent(self)
+				w.actor.recovery = null
+				w.actor.watch_pack(Vector3.INF,false)
+				# The lodge blocks a direct run to either entrance.
+				var x := -5.68 if role=="gate" else -6.38
+				w.arrival.assign([Vector3(x,0,-8.89 if role=="gate" else -9.57),Vector3(x,0,-0.05),Vector3(-1.78,0,.54)])
+				if role=="river": w.arrival.append(Vector3(8.15,0,1.63))
+			else:
+				w.actor = Crew.new()
+				w.actor.name = id
+				w.actor.identity = id
+				w.actor.role = "runner" if role == "supply" else "wall"
+				add_child(w.actor)
 			w.body = w.actor.get_node("VillagerBody")
+			w.body.collision_layer = 4
 			# Different stances at rest, even for workers sharing an assignment.
 			w.actor._cycle = fposmod(0.31 * members.size(), 1.0)
 			w.actor._clock = 0.63 * members.size()
@@ -103,13 +115,14 @@ func _station(w: Worker) -> void:
 	else:
 		w.site = STATIONS[w.role][n]
 		var along := Vector3.BACK if w.role == "gate" else Vector3.RIGHT
-		w.actor.rotation.y = PI if w.role == "gate" else -PI/2
-		w.actor.position = w.site - along * (1.29 if n < 2 else 0.46)
+		if w.arrival.is_empty():
+			w.actor.rotation.y = PI if w.role == "gate" else -PI/2
+			w.actor.position = w.site - along * (1.29 if n < 2 else 0.46)
 		w.time = -fposmod(0.39 * n, 0.91)
 		w.shelter = Vector3(side * (1.07 + floori(n * 0.5) * 0.83), 0, 4.34)
 		if w.role == "river":
 			w.shelter = Vector3(6.24 + floori(n * 0.5) * 0.74, 0, 0.12 if side < 0 else 5.73)
-		if n < 2:
+		if n < 2 and w.arrival.is_empty():
 			_carry(w)
 		w.labour = 3.45 + n * 0.19
 	w.actor.position.y = _ground(w.actor.position)
@@ -257,6 +270,27 @@ func exposed(post: String, at: Vector3, engaged: Dictionary) -> Node3D:
 
 
 func _hold(w: Worker, delta: float) -> void:
+	if not w.arrival.is_empty():
+		var marker: Vector3 = w.arrival[0]
+		var onward := w.arrival[1] if w.arrival.size()>1 else Vector3.INF
+		var speed := 2.58
+		if w.role=="river":
+			speed = 3.27
+			var leader: Worker = members.get("Iven")
+			if leader and leader!=w and not leader.retreat:
+				var gap := leader.actor.position - w.actor.position
+				if gap.dot(marker - w.actor.position)>0.:
+					speed = minf(speed,sqrt(maxf(0.,13.*(gap.length()-.87))))
+		var reached := _walk(w,marker,speed,delta,onward)
+		if w.speed<.05 and not reached and not w.cargo: w.actor.set_pose("idle")
+		if reached or w.actor.position.distance_squared_to(marker)<.06:
+			# Coming within reach of the keeper is enough to hand something
+			# over, but not enough to cut a corner through the lodge.
+			if w.arrival.size()>1 and not w.actor.passing.clears(w.actor,w.actor.global_position,w.arrival[1]):
+				return
+			w.arrival.pop_front()
+			if marker.z>0 and not w.cargo: _carry(w)
+		return
 	if w.time < 0: return
 	w.labour = maxf(0.0, w.labour-delta)
 	w.startled = maxf(0.0, w.startled-delta)
@@ -339,9 +373,9 @@ func _retire(w: Worker, delta: float) -> void:
 		_face(w, w.site-w.actor.position, delta)
 
 
-func _walk(w: Worker, destination: Vector3, speed: float, delta: float) -> bool:
+func _walk(w: Worker, destination: Vector3, speed: float, delta: float, onward := Vector3.INF) -> bool:
 	var person := w.actor
-	destination = person.passing.approach(person,destination,_player.global_position)
+	destination = person.passing.approach(person,destination,_player.global_position,onward)
 	var offset := destination - person.position
 	offset.y = 0.0
 	var distance := offset.length()

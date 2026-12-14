@@ -1,6 +1,7 @@
 extends Node3D
 ## Map-space objectives advance with the simulation, including pause and checkpoint retries.
 const SignalFire := preload("res://raids/trail/signals.gd")
+const North := preload("res://raids/trail/north.gd")
 const Rescue := preload("res://raids/trail/rescue.gd")
 const Human := preload("res://characters/visuals/crew.gd")
 const Villagers := preload("res://outpost/villagers.gd")
@@ -22,6 +23,8 @@ const START := {"winch":Vector3(14.2,0.1,-5.5), "lamps":Vector3(-8.7,0.12,15.15)
 var task: String
 var stage := 0
 var cargo: Rescue
+var crossing: Node3D
+var north: North
 var tova: Node3D
 var helper: Human
 var _safe := 0.0
@@ -80,6 +83,10 @@ func configure(key: String, winter, cue: Callable) -> void:
 		cargo = Rescue.new()
 		add_child(cargo)
 		cargo.build(winter)
+		cargo.guided = true
+		north = North.new()
+		add_child(north)
+		north.build(winter,crossing!=null)
 		objective = Rescue.RELAY
 	elif task == "lamps" or task == "guide":
 		if lamps.is_empty():
@@ -145,6 +152,7 @@ func hand_position(at: Vector3) -> Vector3:
 	match task:
 		"winch":
 			if stage == 0: return Rescue.RELAY+Vector3(0.24,0.873,0)
+			if stage == 2 and objective==North.WHEEL: return north.gate.grip()
 			if stage == 1: return cargo.crank.to_global(Vector3(0,0.32,0.91))
 		"guide":
 			if stage == 0: return tova._elbows[0].to_global(Human.WRIST)
@@ -160,6 +168,20 @@ func _within_reach(feet: Vector3) -> bool:
 	return feet.distance_to(objective) < 2.3
 
 var endangered := false
+
+func ambush_step() -> int:
+	# A pull across the ice and the turn towards the gate expose new approaches.
+	if task=="winch":
+		if cargo.ashore: return 3
+		if cargo.ratio >= .50: return 2
+		if cargo.ratio >= .17: return 1
+		return 0
+	if task=="guide":
+		if stage > PATH.size(): return 4
+		if stage >= 5: return 3
+		if stage >= 3: return 2
+		return mini(stage,1)
+	return stage
 
 func advance(delta: float, state, player, holding: bool) -> void:
 	_elapsed += delta
@@ -179,14 +201,24 @@ func advance(delta: float, state, player, holding: bool) -> void:
 			_surface.set_shader_parameter("boots", Vector2(feet.x, feet.z))
 			_surface.set_shader_parameter("stride", clampf(player.velocity.length()*0.25,0,1))
 			_surface.set_shader_parameter("tow_speed", cargo._speed)
+			var clear: bool = not crossing or crossing.ashore(delta,feet)
+			north.follow(cargo,feet,clear,delta,stage==3,work if stage==2 else 0.)
 			if stage < 2:
 				if floori(cargo.ratio * 12) > _previous:
 					_previous += 1
 					_cue.call("gate", Rescue.WINCH + Vector3.UP, -18)
 				if cargo.ratio >= 1.0:
 					stage = 2
-			if stage == 2:
-				state.objective_done = cargo.ashore
+					work = 0.
+					objective = north.approach(feet)
+			elif stage == 2:
+				objective = north.approach(feet)
+				if objective==North.WHEEL and _charge(delta,use,2.1):
+					north.gate.set_stroke(1.)
+					_cue.call("gate",North.Gate.SILL+Vector3.UP,-5)
+			else:
+				objective = north.passage(feet)
+				state.objective_done = north.sheltered and north.through
 		"lamps":
 			if stage < LIGHTS.size():
 				if _charge(delta, use, 1.4 if stocked else 2.4):
@@ -317,8 +349,13 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 			if stage < 2:
 				action = "release Iven’s line" if stage == 0 else "pull Iven ashore"
 				detail = "   ·   %ds" % ceili(_time_left())
+			elif stage==2:
+				escort = true
+				instruction = "Raise the north gate"
+				if objective==North.WHEEL: action = "raise the north gate"
 			else:
-				instruction = "Clear the bank" if cargo.ashore else "Protect Iven"
+				escort = not north.through
+				instruction = "Get inside" if escort else ("Protect Iven" if not north.sheltered else "Clear the north trail")
 		"lamps":
 			if stage < LIGHTS.size():
 				action = "light the last signal fire" if stage == LIGHTS.size()-1 else "light the signal fire"

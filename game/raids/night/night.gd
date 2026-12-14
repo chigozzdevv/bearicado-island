@@ -164,7 +164,10 @@ func configure(player: Node3D, hud: CanvasLayer, winter: Node3D, spec: Dictionar
 	_setup_audio()
 
 var danger := preload("res://raids/night/danger.gd").new()
+const Departure := preload("res://raids/night/departure.gd")
+var departure: Departure
 var on_foot := false
+var returning := {}
 var _staged := false
 
 func prepare_pack(waves: Array) -> void:
@@ -214,7 +217,7 @@ func begin() -> void:
 		if convoy:
 			_winter.set_evening(true)
 			_winter.set_story_weather("river")
-			convoy.launch(_player)
+			convoy.launch(_player,not on_foot)
 			posts.hide_markers()
 		else:
 			posts.retire()
@@ -245,7 +248,7 @@ func begin() -> void:
 		pack.paths = pack.Paths.new(Vector3(-7.3,0,18.3),true)
 	if _spec.get("island",false):
 		if district.is_empty():
-			if convoy or journey == "winch": _winter.set_route_light("river")
+			if convoy or journey in ["winch","gate"]: _winter.set_route_light("river")
 			elif journey in ["lamps","guide","last"]: _winter.set_route_light("ridge")
 		pack.freeze = str(_spec.get("conditions", "offline"))
 		var visiting_site := district if _spec.has("route") and district!="harbour" else ""
@@ -266,6 +269,9 @@ func begin() -> void:
 	posts.maximum = round.max_health
 	posts.sync(round.health)
 	get_parent()._villagers.begin_defense(self)
+	if on_foot and journey in ["crossing","lamps"]:
+		departure = Departure.new(_winter,posts,convoy!=null)
+		departure.advance(self,0.)
 	braces.begin(self)
 	if not braces.active: _show()
 
@@ -323,6 +329,13 @@ func advance(delta: float) -> void:
 				_player.impact(.052)
 				_hitstop = 0.05
 				if _power <= 0.0: _aurora = mini(3,_aurora+1)
+	if departure:
+		departure.advance(self,delta)
+		if departure.travelling:
+			# Record the whole journey, starting the rescue clock at the bank.
+			round.elapsed += delta
+			_show()
+			return
 	danger.update(self,delta)
 	if convoy and round.delivered:
 		convoy.threat = _nearest_bear(convoy.runner.global_position)
@@ -369,6 +382,9 @@ func advance(delta: float) -> void:
 			var point: Vector3 = field.hand_position(_player.global_position)
 			if field is Field and field.task=="winch" and stage==1:
 				_player.reach.stance = field.objective+Vector3(0,0,1.49)
+			if journey=="winch" and stage==2:
+				_player.reach.pivot = field.north.gate.crank.global_position
+				_player.reach.stance = Field.North.Gate.TURN
 			if field is Site: _player.reach.pivot = field.focus()
 			var gesture: String
 			if field is Site:
@@ -388,6 +404,10 @@ func advance(delta: float) -> void:
 		else:
 			using = false
 		field.advance(delta, round, _player, using)
+		if journey=="winch":
+			if not pack.on_trail and field.cargo.ashore:
+				pack.follow_north()
+			if field.stage==3 and stage==2: pack.paths.refresh(Field.North.Gate.SILL)
 		if journey=="last" and field.stage>stage and not field.loaded:
 			# A burst of heat buys breathing room. Old Red stands his ground.
 			pack.scatter(field.FIRE,6.8)
@@ -396,7 +416,8 @@ func advance(delta: float) -> void:
 			var lit: Vector3 = field.LIGHTS[stage]
 			pack.scatter(lit,5.6)
 			_cue("aurora",lit,-11.0,0.87)
-		if district or journey=="lamps": round.work_changed(field.stage,round.objective_done)
+		if district: round.work_changed(field.stage,round.objective_done)
+		elif journey in ["lamps","guide","winch"]: round.work_changed(field.ambush_step(),round.objective_done)
 		if operating and stage == field.stage:
 			var followed: Vector3 = field.hand_position(_player.global_position)
 			if followed.is_finite(): _player.reach.point = followed
@@ -556,6 +577,9 @@ func _show() -> void:
 	_hud.low_health(round.player_health,_clock)
 	_indicator(look)
 	_hud._aim.integrity(posts.meter("gate",camera),posts.meter("river",camera))
+	if departure and departure.travelling:
+		departure.guide(_hud,camera)
+		return
 	if field:
 		field.draw_status(_hud, camera, _player.global_position)
 		danger.draw(self,camera)
@@ -835,6 +859,7 @@ func _finish(held: bool) -> void:
 		finished.emit(held)
 
 func retire() -> void:
+	if departure: departure.close()
 	if pack != null: pack.release_pool()
 	if not visiting:
 		posts.retire()
@@ -845,6 +870,8 @@ func retire() -> void:
 	_winter.set_night_watch(false)
 	if convoy:
 		convoy.retire(_player)
+	if journey=="winch" and field.crossing:
+		field.crossing.retire(_player)
 	if convoy or field:
 		_winter.set_evening(false)
 	_winter.set_thaw(false)

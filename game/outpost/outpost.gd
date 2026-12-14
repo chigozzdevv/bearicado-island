@@ -895,19 +895,28 @@ func _prime_pack() -> void:
 	_priming = false
 
 
-# Change the saved objective on the next physics tick, after the last hit
-# has finished. The keeper, the wounded scout and her fires stay in place.
+# Move the people and equipment to the next checkpoint after the last hit.
 func _walk_on() -> void:
 	var spec := current_raid()
 	_expansion.selected = spec.territory
 	var next := Cycle.build(_expansion,_winter_watch,spec.territory if spec.replay else "")
-	var survivors: Node3D = _night.field
+	var survivors: Node3D = _night.convoy if _night.convoy else _night.field
 	survivors.reparent(self)
 	var stick: Vector2 = _player.touch_input
 	_open(next,true)
 	_night.on_foot = true
-	_night.field.continue_patrol(survivors)
-	survivors.queue_free()
+	if spec.journey=="crossing":
+		_night.field.crossing = survivors
+		survivors.reparent(_night.field)
+		_player.collision_mask |= 16
+	elif spec.journey=="winch":
+		survivors.north.gate.reparent(_night)
+		_night.returning["Iven"] = survivors.cargo.iven
+		if survivors.crossing: _night.returning["Mara"] = survivors.crossing.runner
+		survivors.queue_free()
+	else:
+		_night.field.continue_patrol(survivors)
+		survivors.queue_free()
 	begin_session()
 	_player.touch_input = stick
 
@@ -958,11 +967,7 @@ func _finish_chapter(spec: Dictionary, result) -> void:
 			detail = "Could not save this section. Check available storage."
 			result.held = false
 		elif spec.get("island",false):
-			if spec.journey in ["lamps","guide"]:
-				_walking_on = true
-				return
-			var destination := {"crossing":"Mara’s safe. Rescue Iven upstream.", "winch":"Iven’s safe. Defend the gates with %d logs." % spec.cargo}
-			_transition(destination[spec.journey])
+			_walking_on = true
 			return
 		else:
 			title = {"crossing":"Timber ashore", "winch":"Iven rescued", "lamps":"Patrol found", "guide":"Tova is safe"}[spec.journey]
@@ -994,7 +999,7 @@ func _on_night_end(held: bool) -> void:
 	if held: _watch_record.finish(_night,_registry)
 	_finished = true
 	var spec := current_raid()
-	if not (held and spec.get("island",false) and spec.get("journey","") in ["lamps","guide"]):
+	if not (held and spec.get("island",false) and spec.get("journey","") in ["crossing","winch","lamps","guide"]):
 		_player.active = false
 		_player.touch_input = Vector2.ZERO
 		_set_capture(false)

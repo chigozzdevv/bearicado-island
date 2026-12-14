@@ -34,6 +34,7 @@ const LANES := {
 	"pass": [Vector3(-2.9,0.04,-24.5),Vector3(4,0.06,-14.35),Vector3(-17.09,0.05,-15.71),Vector3(-11,0.06,-12)]
 }
 var convoy: Node3D
+var on_trail := false
 var escort: Node3D
 var watch: Node3D
 var _chaser := -1
@@ -273,7 +274,9 @@ func _trail_route(b: Bear) -> void:
 		if b.id%3==0 and b.kind!="old_red": b.assignment="pursue"
 		b.face(worksite.objective-b.global_position,TAU)
 		return
-	if route_name == "winch":
+	if on_trail:
+		points = [Vector3(8.9,.05,-20.3),Vector3(-5.4,.05,-18.7),Vector3(13.45,.05,-18.20),Vector3(4.13,.05,-20.1)]
+	elif route_name == "winch":
 		points = [Vector3(22,0.07,-20),Vector3(26,0.07,-3),Vector3(13,0.07,-20),Vector3(15,0.07,0)]
 	elif route_name == "last":
 		points = [Vector3(-16,0.07,21),Vector3(11,0.07,26),Vector3(-4,0.07,28),Vector3(14,0.07,14)]
@@ -296,6 +299,9 @@ func _trail_route(b: Bear) -> void:
 	elif route_name == "last" and i == 0:
 		b.route.assign([Vector3(-5,0.07,18)])
 	var center: Vector3 = {"winch":Vector3(15,0,-9), "pass":Vector3(-7.2,0,-16.2), "river":Vector3(18,0,2), "harbour":Vector3(-16,0,17)}.get(route_name, Vector3(-6,0,17))
+	if on_trail:
+		center = escort.global_position if is_instance_valid(escort) else Vector3(3.35,0,-11.53)
+		b.global_position = paths.spawn(b.global_position,Vector3(5.,0,-11.4))
 	b.face(center-b.global_position,TAU)
 
 
@@ -340,6 +346,10 @@ func _crossing_route(b: Bear) -> void:
 			b.route.assign([Vector3(13.8, 0.05, 6.5)])
 	b.face((b.route.front() if not b.route.is_empty() else Vector3(19, 0, 0)) - b.global_position, TAU)
 
+
+func follow_north() -> void:
+	on_trail = true
+	paths = Paths.new(Vector3(5,0,-13),true)
 
 func enable_river_paths() -> void:
 	paths = Paths.new(Vector3(19,0,-4) if convoy else Vector3(18,0,-9), true)

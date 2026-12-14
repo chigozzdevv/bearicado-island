@@ -90,7 +90,7 @@ var _counterattack := false
 # Work can call an already budgeted group out of cover. The last group
 # waits for the cargo instead of leaving a cleared site full of errands.
 func work_changed(step: int, finished: bool) -> void:
-	if journey == "crossing":
+	if journey in ["crossing","winch","guide"]:
 		_work_step = maxi(_work_step, step)
 		return
 	if not _on_site and journey != "lamps": return
@@ -106,7 +106,9 @@ func _waiting_for_load() -> bool:
 	# Only the first group starts on a clock. The other four follow
 	# the release, the pack ice, the opening ramp and the safe landing.
 	if journey == "crossing": return wave_number > _work_step + 1
-	if _island and journey=="lamps": return wave_number > _work_step
+	if _island and not objective_done:
+		if journey=="winch": return wave_number > _work_step + 1
+		if journey in ["lamps","guide"]: return wave_number > _work_step
 	if not _island or not _on_site or objective_done or wave_count<2: return false
 	# Don't send the last group to an empty dock or unopened ice holes.
 	if _workplace=="harbour" and wave_number==wave_count: return _work_step < 7
@@ -305,8 +307,13 @@ func _next_wave() -> void:
 	elif _island and crossing and wave_number==1:
 		remaining=float({"storm":2.8,"red":3.15,"frost":3.65,"thaw":5.2}.get(_weather,4.1))
 	if _island and journey=="lamps": remaining = 0.85
-	if journey == "crossing" and wave_number > 1:
-		remaining = 1.5
+	if journey == "crossing" and wave_number > 1: remaining = .90
+	if _island:
+		match journey:
+			"winch": remaining = 4.65 if wave_number==1 else 1.20
+			"guide": remaining = 2.45 if wave_number==1 else 1.25
+			"gate","last":
+				if wave_number>1: remaining = 2.50
 	bell.emit(lanes)
 
 func advance(delta: float) -> void:
@@ -350,6 +357,9 @@ func advance(delta: float) -> void:
 				if journey == "crossing" and arrivals >= 2:
 					arrivals = 1 if wave_number == 1 else mini(2,arrivals-1)
 					remaining = 6.0 if wave_number == 1 else 4.2
+				elif _island and journey in ["guide","winch","gate"] and arrivals>=3:
+					arrivals = clampi(arrivals-2,1,3)
+					remaining = 4.1 if journey=="gate" else 3.8
 				elif _on_site and _island and arrivals>=3:
 					arrivals = 3 if arrivals>=5 else 2
 					remaining=3.5 if _weather in ["red","storm"] else 4.75
@@ -408,8 +418,10 @@ func bear_down(kind: String) -> void:
 		phase = "repair"
 		remaining = 4.0 if crossing else QUIET_SECONDS
 		if journey == "crossing": remaining = 2.5
-		if _island and journey=="gate" and health==max_health:
-			remaining = 2.0
+		if _island and journey=="gate":
+			remaining = 2.0 if health==max_health else 4.6
+		if _island and journey in ["guide","winch"]:
+			remaining = 2.8
 		if _island and journey=="lamps":
 			remaining = 2.5
 		if _on_site:

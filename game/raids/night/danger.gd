@@ -34,7 +34,7 @@ func update(night,_delta:float) -> void:
 			_actor=convoy.runner
 			_name="Mara"
 			protects=_actor.global_position
-	elif night.journey=="winch" and not night.round.objective_done:
+	elif night.journey=="winch" and not field.north.sheltered:
 		_actor=field.cargo.iven
 		_name="Iven"
 		protects=_actor.global_position

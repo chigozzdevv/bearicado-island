@@ -76,6 +76,9 @@ func run():
 		var before_bell := bells
 		await gather("bell",Vector3(5.1,0,3.15))
 		check(bells > before_bell, "Early start sounds the bell")
+		check(game._night.departure and game._night.departure.travelling and game._passage==0 and
+			game._player.position.distance_to(game._villagers.bell_position()) < 2.,
+			"The bell opens the way without moving the keeper")
 		for i in 120: await physics_frame
 		if game.preparation.active:
 			check(false,"Bell starts watch")
@@ -93,7 +96,25 @@ func run():
 			check(watches.size()==index+1 and watches[index].run.length()==64 and watches[index].kills.size()==mission.round.bears_stopped and watches[index].hp==mission.round.player_health,"Route record matches "+mission.journey)
 			if index < 2:
 				check(not game._expansion.practice_can_claim(id) and Journey.index(id) == index + 1, "Saved progress without granting territory")
-			if id=="ridge" and index<2:
+			if id=="river" and index<2:
+				var camera: Camera3D = game._player.view_camera()
+				var eye := camera.global_transform
+				var sled: Node3D = mission.convoy.sled if index==0 else mission.field.crossing.sled
+				var mara: Node3D = mission.convoy.runner if index==0 else mission.field.crossing.runner
+				var iven: Node3D = mission.field.cargo.iven if index==1 else null
+				for f in 3: await physics_frame
+				var next = game._night
+				if index==0:
+					check(next.field.crossing.sled==sled and next.field.crossing.runner==mara,
+						"Mara leaves the same sled at the landing")
+				else:
+					var crew: Dictionary = game._villagers.defense.members
+					check(crew.Mara.actor==mara and crew.Iven.actor==iven,
+						"The people rescued at the river take up their own posts")
+				check(not game._fade.visible and camera.global_position.distance_to(eye.origin)<.21 and camera.global_basis.z.dot(eye.basis.z)>.968,
+					"The keeper continues on foot at the river")
+				for f in 107: await physics_frame
+			elif id=="ridge" and index<2:
 				var scout: Node3D = mission.field.tova
 				var lamp: Node3D = mission.field.lamps[0]
 				var camera: Camera3D = game._player.view_camera()
@@ -193,14 +214,14 @@ func gather(key: String, goal: Vector3) -> void:
 	var tapped := false
 	for frame in 500:
 		await physics_frame
-		if game.preparation.stores.has(key) or game._passage > 0: break
+		if game.preparation.stores.has(key) or not game.preparation.active or game._passage > 0: break
 		var stick: Vector3 = hero._head.global_basis.inverse() * (goal - hero.global_position)
 		hero.touch_input = Vector2(stick.x,stick.z).limit_length()
 		if game.preparation._near == key and not tapped:
 			tapped = true
 			use_action()
 	hero.touch_input = Vector2.ZERO
-	check(game.preparation.stores.has(key) or (key=="bell" and game._passage>0),"Reached "+key+" at "+str(hero.position))
+	check(game.preparation.stores.has(key) or (key=="bell" and (not game.preparation.active or game._passage>0)),"Reached "+key+" at "+str(hero.position))
 
 func hike(id: String) -> void:
 	var previous: Vector3 = game._player.position
@@ -298,6 +319,19 @@ func play(night):
 	var fence_contact := false
 	var feed_delta := 0.
 	var seen_split := false
+	var returning := PhysicsShapeQueryParameters3D.new()
+	var torso := CapsuleShape3D.new()
+	torso.height = 1.33
+	torso.radius = .21
+	returning.shape = torso
+	returning.collision_mask = 1
+	var blocked := {}
+	var visits := {}
+	var separation := INF
+	var start := hero.global_position as Vector3
+	var previous := start
+	var stride := 0.
+	var went_through := false
 	var reaching: bool = night.journey=="guide" or (district=="harbour" and not medic)
 	var contact_frames := 0
 	var lift := 0.
@@ -322,6 +356,24 @@ func play(night):
 				var height := root.get_visible_rect().size.y
 				min_height = minf(min_height,camera.unproject_position(eyes).y/height)
 				max_height = maxf(max_height,camera.unproject_position(palm).y/height)
+		if night.departure and not night.departure._shut:
+			stride = maxf(stride,hero.global_position.distance_to(previous))
+			previous = hero.global_position
+			if night.departure.crossing:
+				if absf(previous.x-17.)<.25 and absf(previous.z-2.03)<1.: went_through=true
+			elif absf(previous.z-10.)<.25 and absf(previous.x)<1.9: went_through=true
+		if night.journey=="gate" and i%6==0:
+			if night.returning.size()==2:
+				separation = minf(separation,night.returning.Mara.position.distance_to(night.returning.Iven.position))
+			for id in night.returning:
+				var w = game._villagers.defense.members[id]
+				if w.arrival.is_empty():
+					visits[id] = true
+				elif not blocked.has(id):
+					returning.transform.origin = w.actor.global_position + Vector3.UP*.94
+					var hit := game.get_world_3d().direct_space_state.intersect_shape(returning,1) as Array
+					if not hit.is_empty():
+						blocked[id] = [w.actor.global_position,hit.front().collider.get_path()]
 		if district and field.stage not in stages:
 			stages.append(field.stage)
 			if night.pack.worksite: print("STAGE ",district," ",field.stage," ",i/60.0," ",hero.position," ",field.instruction)
@@ -356,6 +408,12 @@ func play(night):
 			if site == "gate" and hero.position.z>6.0: goal = Vector3(0,0,7.5)
 			if site == "river" and hero.position.x>7.6: goal = Vector3(10.6,0,2.03)
 			if site == "gate" and hero.position.x>9.1 and hero.position.z<2.6: goal=Vector3(8.7,0,2.04)
+			if night.braces.supplies:
+				if not night.braces.supplies.loaded():
+					site = "timber"
+					goal = night.braces.supplies.pickup_goal(hero.position)
+				else:
+					goal = Vector3(0,0,8.05) if site=="gate" else Vector3(10.68,0,2.03)
 			var walk: Vector3 = hero._head.global_basis.inverse() * (goal-hero.global_position)
 			hero.touch_input = Vector2(walk.x,walk.z).limit_length()
 			if not night.action.busy and night.action.key==site and i>=retry:
@@ -391,7 +449,9 @@ func play(night):
 			elif night._cooldown <= 0 and night._reload <= 0: night.press_action()
 		var goal: Vector3 = hero.position
 		var work_now := false
-		if night.convoy and not state.delivered:
+		if night.departure and night.departure.travelling:
+			goal = night.departure.goal
+		elif night.convoy and not state.delivered:
 			goal = night.convoy.sled.position + Vector3(-0.65,0,1.7)
 			work_now = not state.sled_freed
 			if night.convoy.needs_ramp():
@@ -399,6 +459,7 @@ func play(night):
 				goal = night.convoy.LATCH + Vector3(0.4,0,0.91)
 		elif field:
 			goal = field.objective + Vector3(1.12,0,0.55)
+			if night.journey=="winch" and field.stage>=2: goal = field.objective
 			if night.pack.worksite or district=="pass":
 				goal = site_goal(field,hero.position)
 			if district == "river" and field.stage <= 1:
@@ -454,13 +515,19 @@ func play(night):
 		check(pickup_error < .015, "The case lands in the glove (%.1f mm)" % (1000*pickup_error))
 		check(runner_faced_pack and clear_path, "The pack reaches the runner on an open path")
 		check(field.runner._placing>=1.0 and field.davit.case.global_position.distance_to(field.port.get_node("FishersSledge").position)<1.17,"The same case reaches the sled")
+	if night.departure:
+		check(went_through and stride<.24 and night.departure._shut and night.departure._door.transform.is_equal_approx(night.departure._rest),
+			"The keeper walks through a moving gate that swings shut behind them (%.3f m)" % stride)
 	if night.journey == "gate":
+		check(separation>.68,"Mara and Iven leave space for each stride (%.3f m)" % separation)
+		check(blocked.is_empty() and visits.size()==2, "Both runners pass the lodge and reach their posts unhindered %s" % str(blocked))
 		check(night.braces.left == 0 and night.braces._fitted.size() == int(night._spec.cargo / 6), "Every delivered bundle fitted on the walk between posts")
 		check(state._crew_members.gate.front() == "Iven" and state._crew_members.river.front() == "Mara", "Both rescues return to lead their posts")
 	if night.journey == "lamps":
 		check(field.found and field.objective==field.tova.position and state._work_step==3, "All three signals lead to the missing patrol")
 	if night.journey == "winch":
 		check(field.cargo.ashore and field.cargo.iven.global_position.x < 13.4, "The rescue completes on the bank")
+		check(field.north.through and field.north.sheltered, "Iven and the keeper are both inside the palisade")
 	if reaching and state.held:
 		check(min_height>.08 and max_height<.94,"The face and grip remain on screen during the lift (%.3f to %.3f)" % [min_height,max_height])
 		check(contact_frames>45 and lift>.95 and grip_error<.006,
