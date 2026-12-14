@@ -341,9 +341,15 @@ func rear(direction: Vector3, delta: float) -> void:
 
 func follow_shoulders() -> void:
 	var lift := pelt._rise if pelt._rise>.001 else 0.
-	if lift==0. and _body.position.z==0.: return
+	# Load the front shoulder before the paw extends, leaving space
+	# between the keeper's head and the muzzle even on a forward step.
+	var lean := 0.
+	if target=="player" and kind!="cub":
+		var load := 1.-left/warning_time if state=="warn" else 0.
+		lean = .364*smoothstep(.01,.37,maxf(load,pelt._coil+pelt._swipe))
+	if lift==0. and lean==0. and _body.position.z==0.: return
 	_body.rotation.x = PI*.5+lift*1.24
-	_body.position = Vector3(0,.83+.72*lift,.694*lift)*size
+	_body.position = Vector3(0,.83+.72*lift,.694*lift-lean)*size
 
 
 func stamp() -> void:

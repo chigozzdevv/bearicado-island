@@ -275,8 +275,9 @@ func _animate(delta: float) -> void:
 	# Push off the opposite shoulder. The weight stays forward a moment
 	# after contact before the heavy front end rocks back onto four feet.
 	_brace = lerpf(_brace,_swipe,1.0-exp(-delta*12.0/weight_shift))
-	var twist := hand*(.18*_coil-.21*_swipe-.046*_brace+.087*_call)
-	var dip := .058*_pace+.11*_coil+.12*_collapse+.055*_stagger+.052*_landing+.069*_hind_load
+	var lash := sin(PI*_swipe)*(0. if recovering else 1.)
+	var twist := hand*(.18*_coil-.254*_swipe-.046*_brace+.087*_call)
+	var dip := .058*_pace+.026*_coil+.12*_collapse+.055*_stagger+.052*_landing+.069*_hind_load
 	dip += .14*_plant + .045*absf(limp) + .085*recoil*(1.0-_high_hit)
 	var bound := -cos(TAU*_phase-0.63)*sprint
 	var bounce := .045*bound + .021*sin(2.0*TAU*_phase)*_pace - .044*weight_shift*load
@@ -288,13 +289,13 @@ func _animate(delta: float) -> void:
 	var rest := _skeleton.get_bone_rest(_pelvis).origin
 	_skeleton.set_bone_pose_position(_pelvis,rest + Vector3(.044*swing*_pace+hand*(.095*_coil-.052*_brace)+.11*_recoil+.065*limp,
 		terrain.rise+.009*breathing-dip+bounce+.209*_rise,.245*_rise+.145*_coil-.16*_swipe-.061*_brace+.095*recoil+.18*_plant))
-	_rotate(_pelvis,terrain.tilt+.945*_rise+.017*swing*_pace, .033*swing*_pace, .049*swing*_pace-.09*hand*_coil)
-	_rotate(_spine,.14*_rise+.058*bound-.085*_coil-.055*_collapse+.125*(_hind_load-_chest_lag), -.05*swing*_pace+.49*twist)
-	_rotate(_chest,.12*_rise+.066*bound+.12*_coil-.11*_swipe-.052*load-.06*_landing-.098*_chest_lag+.08*recoil-.1*_plant-.191*_feeding,
+	_rotate(_pelvis,terrain.tilt+.945*_rise+.067*_coil+.037*lash+.017*swing*_pace, .033*swing*_pace, .049*swing*_pace-.09*hand*_coil)
+	_rotate(_spine,.14*_rise+.058*bound-.033*_coil+.075*_swipe-.055*_collapse+.125*(_hind_load-_chest_lag), -.05*swing*_pace+.49*twist)
+	_rotate(_chest,.12*_rise+.066*bound+.12*_coil-.052*_swipe-.052*load-.06*_landing-.098*_chest_lag+.08*recoil-.1*_plant-.191*_feeding,
 		.77*twist+.12*_bank-.199*smoothstep(.76,1.,_collapse)*fall_side,.86*twist+.12*_bank+.065*swing*_pace*weight_shift-.2*_recoil-.1*limp)
 	_look_ahead = lerpf(_look_ahead, head_lead*(1.0-_collapse), 1.0-exp(-delta*10.0))
 	var tracking := .062*sin(_age*1.09+breath_offset)*(1.0-_pace)*(1.0-_collapse)+_look_ahead*0.54
-	_rotate(_neck,-.55*_rise+.195*wading-.116*_head_lag+.026*breathing+.054*swing*_pace-.15*_coil-.08*_swipe-.18*_rush+.18*_stagger-.546*_feeding,
+	_rotate(_neck,-.55*_rise+.195*wading-.116*_head_lag+.026*breathing+.054*swing*_pace-.053*_coil+.081*_swipe-.14*_rush+.18*_stagger-.546*_feeding,
 		tracking-.53*twist-.35*_recoil+.20*_bank-(.47+.28*smoothstep(.71,1.,_collapse))*_collapse*fall_side,.13*_recoil)
 	_rotate(_head,-.73*_rise+.145*_call+.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+(.10+.26*_high_hit)*recoil+.10*_rush-.10*_collapse+.22*_coil-_feeding*(.21+.047*sin(_age*15.65)),
 		tracking*.5-.32*twist-.074*_collapse*fall_side,hand*.07*_coil-.047*swing*_pace-.22*_collapse*fall_side)
@@ -342,9 +343,9 @@ func _animate(delta: float) -> void:
 		if i == striking_paw:
 			# Recover low over the snow instead of retracing the raised swing.
 			var arc := sin(_swipe*PI) * (0.12 if recovering else 1.0)
-			var lift := .50*_coil*(1.0-_swipe)+.459*_swipe+.163*arc
-			target += Vector3(hand*(-.19*_coil-.22*arc+.16*_swipe),lift,-.087*_coil-.875*_swipe)
-			paw_roll += .14*_coil-.19*_swipe-.22*arc
+			var lift := .747*_coil*(1.0-_swipe)+.880*_swipe+.323*arc
+			target += Vector3(hand*(-.239*_coil-.261*arc+.324*_swipe),lift,-.21*_coil-1.153*_swipe-.184*arc)
+			paw_roll += .32*_coil-.13*_swipe+.28*arc
 		elif fore:
 			target.y = lerpf(target.y,anchor.y,smoothstep(.43,.88,_swipe))
 		if fore and _rise>.001:

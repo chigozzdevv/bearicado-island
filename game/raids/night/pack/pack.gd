@@ -937,7 +937,8 @@ func _step(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 				var charge := float(BARRIER_ATTACKS[b.kind].speed) if b.target in ["post", "store"] else 2.20
 				if b.target == "player":
 					charge = 3.65 if b.kind == "old_red" else (2.7 if b.kind == "grizzly" else 2.35)
-				var reach := b.committed - b.aim * 1.08 * b.size
+				var contact := 1.615 * b.size + .255 if b.target == "player" else 1.08*b.size
+				var reach := b.committed - b.aim * contact
 				if (reach - b.global_position).dot(b.aim) > 0.05:
 					b.travel_to(reach, b.pace * charge, delta, false)
 				else:
@@ -1010,7 +1011,7 @@ func advance(delta:float,player:Node3D,opened:Dictionary) -> void:
 		var before := b.pelt._foot_load
 		var range_sq := b.global_position.distance_squared_to(eye)
 		b.pelt.tick_pose(delta,eye,on_screen,range_sq<22.)
-		if b.challenged: b.follow_shoulders()
+		b.follow_shoulders()
 		if range_sq>116 or _step_wait>0 or b.pelt._speed<.75: continue
 		for paw in 2:
 			if before[paw]>.84 or b.pelt._foot_load[paw]<.93: continue

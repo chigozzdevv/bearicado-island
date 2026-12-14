@@ -36,6 +36,8 @@ var _work_left := 0.0
 var _turn := 0.0
 var _alert := false
 var _ready_weight := 0.0
+var guard := 0.
+var _guard := 0.
 const SWING_TIME := 0.54
 
 var _swing_age := SWING_TIME
@@ -171,7 +173,10 @@ func set_night_lantern(enabled: bool) -> void:
 
 func night_weapon(enabled: bool, rifle: bool, animate_switch: bool) -> void:
 	_night = enabled
-	if not enabled: haul = null
+	if not enabled:
+		haul = null
+		guard = 0.
+		_guard = 0.
 	_rifle_selected = enabled and rifle
 	_switch_left = .22 if animate_switch else 0.0
 	_reload_age = 1.5
@@ -304,6 +309,7 @@ func _update_pose(delta: float) -> void:
 	if _night:
 		_switch_left = maxf(0.0,_switch_left-delta)
 		var dip := sin(PI*_switch_left/.22)*.136
+		_guard = lerpf(_guard,guard,1.-exp(-delta*(24. if guard>_guard else 9.)))
 		if _rifle_selected:
 			_rifle_shot += delta
 			_reload_age = minf(1.5,_reload_age+delta)
@@ -312,6 +318,9 @@ func _update_pose(delta: float) -> void:
 			var lift := 0.004 * sin(_rifle_shot * 1.8) + inhale
 			right.position = Vector3(.193 + bob*.009,-.257 + lift - dip - mag*.09 + step*.007,-.405+kick*.074)
 			right.rotation = Vector3(.002+kick*.18-mag*.29,.104,-.085-mag*.41)
+			var brace := _guard*(1.-.6*kick)*(1.-.6*mag)
+			right.position += Vector3(.112,-.087,.078)*brace
+			right.rotation += Vector3(-.27,-.32,-.22)*brace
 			left.position = right.transform * Vector3(-.080,0.017-mag*.085,-.305+mag*.198)
 			left.rotation = Vector3(0.23-0.30*mag,-1.20+0.15*mag,-2.76+0.28*mag)
 			curl = 0.93 - 0.35*mag

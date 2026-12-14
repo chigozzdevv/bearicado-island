@@ -208,6 +208,7 @@ func run() -> void:
 	await physics_frame
 	await charge_trials()
 	await challenge()
+	await close_contact()
 	await pack_reactions()
 	await bridge_footing()
 	await river_paths(island)
@@ -241,6 +242,28 @@ func run() -> void:
 	# The audio thread runs in real time even when the simulation is accelerated.
 	OS.delay_msec(90)
 	quit(1 if failures else 0)
+
+
+func close_contact() -> void:
+	pack.clear()
+	pack.spawn_wave(["gate"],["old_red"])
+	player.position = Vector3(0,.02,16)
+	var bear := pack.bears[0]
+	bear.position = player.position + Vector3.BACK*3.1
+	bear.rotation.y = 0.
+	pack._attack(bear,"player",player.position)
+	var paw: int = bear.pelt._legs[bear.pelt.striking_paw].paw
+	var rig := bear.pelt._skeleton
+	var initial := player_hits
+	var nearest := INF
+	var eye := player.position+Vector3.UP*1.65
+	for frame in 112:
+		await simulate(1,{})
+		nearest = minf(nearest,bear.pelt.shape.entry(bear.pelt.to_local(eye),Vector3.BACK/bear.size,4.))
+		if player_hits>initial: break
+	var claws := rig.to_global(rig.get_bone_global_pose(paw)*Vector3(0,-.045,-.18))
+	check(player_hits==initial+1 and claws.distance_to(player.position+Vector3.UP*1.2)<.5,"Old Red's paw crosses the keeper's chest on contact")
+	check(nearest>.32 and nearest<1.,"The keeper can see the attack without entering the muzzle (%.2f m)" % nearest)
 
 
 func pack_reactions() -> void:

@@ -754,6 +754,7 @@ func _nearest_bear(at: Vector3) -> Vector3:
 func _indicator(look: Vector3) -> void:
 	var forward := Vector2(look.x,look.z)
 	var earliest := INF
+	var crowd := 0.
 	var angle := 0.0
 	for bear in pack.bears:
 		if bear.hp<=0 or bear.target!="player": continue
@@ -761,7 +762,11 @@ func _indicator(look: Vector3) -> void:
 		var offset: Vector3 = bear.global_position - _player.global_position
 		if offset.length_squared()>=100.: continue
 		var bearing := forward.angle_to(Vector2(offset.x,offset.z))
-		if absf(bearing)<=.8: continue
+		if absf(bearing)<=.8:
+			var space: float = offset.length() - 1.4*bear.size
+			var weight := (1.-smoothstep(.59,1.26,space))*(1.-smoothstep(.32,.8,absf(bearing)))
+			crowd = maxf(crowd,weight)
+			continue
 		var arrival: float = bear.left - .076
 		match bear.state:
 			"warn": arrival = bear.left + .404
@@ -771,6 +776,7 @@ func _indicator(look: Vector3) -> void:
 		if arrival < earliest:
 			earliest = arrival
 			angle = bearing
+	_player._hands.guard = crowd
 	var hit: Vector3 = pack.hit_direction
 	var urgency := 1.0-smoothstep(0.0,1.3,earliest)
 	_hud.set_threat_direction(angle,is_finite(earliest),urgency,forward.angle_to(Vector2(hit.x,hit.z)))
