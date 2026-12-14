@@ -6,6 +6,7 @@ uniform bool assembled = false;
 uniform sampler2D grain : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D masonry : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D rime : repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow_scan : source_color, repeat_enable, filter_linear_mipmap;
 
 varying flat float finish;
@@ -28,7 +29,7 @@ void vertex() {
 	} else if (finish < 4.5) {
 		UV = world.xz * 0.61;
 	} else {
-		UV = UV * vec2(.52,.25);
+		UV = UV * vec2(.236,.14);
 	}
 }
 
@@ -46,8 +47,11 @@ void fragment() {
 		float frost = texture(snow_scan,UV).r;
 		color *= 0.72 + 0.44*frost;
 		if (finish > 4.5) {
-			float seam = smoothstep(.46,.79,frost);
-			EMISSION = stain*(.092+.098*seam);
+			vec3 glaze = texture(rime,UV).rgb;
+			float sheet = smoothstep(.22,.78,.62*glaze.g+.38*frost);
+			float edge = smoothstep(.026,.62,glaze.r);
+			color *= .37+.81*sheet+.67*edge+.23*glaze.b;
+			EMISSION = stain*vec3(.072,.111,.156)*(.21+.68*sheet+.61*edge);
 		}
 	} else if (finish > 5.5) {
 		EMISSION = stain*1.56;

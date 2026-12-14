@@ -12,6 +12,7 @@ const MASONRY = preload("res://assets/textures/masonry.jpg")
 const MASONRY_NORMAL = preload("res://assets/textures/masonry-normal.jpg")
 const SLATE = preload("res://assets/textures/slate.jpg")
 const SLATE_NORMAL = preload("res://assets/textures/slate-normal.jpg")
+const RIME = preload("res://assets/textures/rime.png")
 const SNOW_SCAN = preload("res://assets/textures/snow.jpg")
 const TIMBER_SCAN = preload("res://assets/textures/timber.jpg")
 const TIMBER_NORMAL = preload("res://assets/textures/timber-normal.jpg")
@@ -186,6 +187,7 @@ func _palette() -> void:
 	facade.set_shader_parameter("snow_scan",SNOW_SCAN)
 	_materials.scenery = facade.duplicate()
 	_materials.scenery.set_shader_parameter("slate",preload("res://assets/textures/basalt.jpg"))
+	_materials.scenery.set_shader_parameter("rime",RIME)
 	if _mobile:
 		_materials.facade = facade
 		_materials.ocean.set_shader_parameter("ripples",SNOW_SCAN)
@@ -649,16 +651,19 @@ func set_market_storm(range_pct: float) -> void:
 
 # The water under the bridge ices over progressively as the salt level falls.
 # The crossing itself has a separate instance to track the boots and sled wake.
-func show_channel(cover: float) -> void:
+func show_channel(cover: float, fishing := false) -> void:
 	if not _channel:
 		_channel = _shader(preload("res://assets/materials/mobile_river.gdshader") if _mobile else preload("res://raids/night/thaw.gdshader"))
 		_channel.set_shader_parameter("snow",SNOW_SCAN)
+		_channel.set_shader_parameter("rime",RIME)
 		_channel.set_shader_parameter("sled",Vector2(200,200))
 		_channel.set_shader_parameter("boots",Vector2(200,200))
 	var water := get_node("FrozenRiver/Channel") as MeshInstance3D
 	if water.material_override != _channel:
 		water.material_override = _channel
-		water.position.y = -0.055
+	# Keep the nets, tracks and paw shadows above the frozen surface.
+	water.position.y = -.104 if fishing else -.055
+	_channel.set_shader_parameter("fishing",fishing)
 	_channel.set_shader_parameter("ice_cover",cover)
 	get_node("Terrain/ShorelineIce").visible = cover > 0.05
 

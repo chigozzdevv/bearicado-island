@@ -256,7 +256,7 @@ func begin() -> void:
 				surface.material_override.set_shader_parameter("ice_cover", _spec.ice_cover)
 				surface.material_override.set_shader_parameter("tow_path", convoy != null)
 		else:
-			_winter.show_channel(_spec.ice_cover)
+			_winter.show_channel(_spec.ice_cover,district=="cove")
 	_hud.night_controls(true)
 	round.configure(_spec,int(_spec.get("timber",6)))
 	posts.maximum = round.max_health

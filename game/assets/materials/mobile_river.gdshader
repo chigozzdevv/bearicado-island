@@ -12,6 +12,8 @@ void fragment() {
 	float edge = 4.3 - 4.85*ice_cover + (grain-0.5)*1.74;
 	float shelf = tow_path ? (1.0-smoothstep(2.15,2.57,abs(bank.y+6.2)+(grain-0.5)*0.68)) : 0.0;
 	float cover = max(shelf,max(smoothstep(edge-0.4,edge+0.24,shore),smoothstep(2.4,3.6,shore+grain-0.5)));
+	float layer = floe(bank.y);
+	cover = max(cover,layer);
 	vec2 d = bank-sled;
 	float groove = abs(abs(d.y)-0.44);
 	float trail = (1.0-smoothstep(0.03,0.08,groove))*smoothstep(0.0,0.38,d.x)*shelf;
@@ -20,6 +22,8 @@ void fragment() {
 	float shade = 0.47*(1.0-smoothstep(0.0,0.68,dot(ground,ground))) + 0.32*(1.0-smoothstep(0.0,0.33,dot(feet,feet)));
 	vec3 snowpack = mix(vec3(0.17,0.27,0.33),vec3(0.64,0.75,0.8),grain);
 	vec3 water = mix(vec3(0.035,0.11,0.17),vec3(0.23,0.37,0.42),flow);
+	vec3 detail = texture(rime,bank*vec2(.127,.081)+vec2(.01,-.032)).rgb;
+	snowpack = cold_surface(snowpack,detail,layer);
 	ALBEDO = mix(water,snowpack,cover) * (1.0 - shade - trail*0.26);
 	ROUGHNESS = mix(0.26,0.81,cover);
 }

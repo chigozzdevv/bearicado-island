@@ -22,7 +22,8 @@ void fragment(){
 	// The jammed sled rests on the last shelf of ice even during a thaw.
 	float line = abs(bank.y + 6.2) + (crust - 0.5) * 0.68;
 	float shelf = tow_path ? 1.0 - smoothstep(2.15, 2.57, line) : 0.0;
-	solid = max(solid,shelf);
+	float layer = floe(bank.y);
+	solid = max(solid,max(shelf,layer));
 	frozen = mix(frozen * (0.38 + ice_cover),0.84 + 0.16 * crust, solid);
 	vec2 tracks = bank - sled;
 	float wake = smoothstep(0.0, 0.75, tracks.x) * (1.0 - smoothstep(0.7, 3.6, tracks.x));
@@ -52,6 +53,8 @@ void fragment(){
 	float under_load = smoothstep(-0.58,0.7,tracks.x) * (1.0-smoothstep(0.38,2.6,abs(tracks.y)));
 	frost *= 1.0 - 0.41*fracture_edge*under_load*shelf;
 	frost += vec3(0.10,0.14,0.16) * exp(-13.0*abs(groove-0.09))*smoothstep(0.0,0.55,tracks.x)*shelf;
+	vec3 detail = texture(rime,bank*vec2(.127,.081)+vec2(.01,-.032)).rgb;
+	frost = cold_surface(frost,detail,layer);
 	ALBEDO = mix(water, frost, clamp(frozen + wake * 0.8 + ring * flow * 0.4, 0.0, 1.0));
 	// Ground the runner and the sled on the ice even when directional shadows fade.
 	vec2 gap = max(abs(tracks) - vec2(1.24, 0.44), vec2(0.0));
