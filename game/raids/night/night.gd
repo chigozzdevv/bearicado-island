@@ -119,9 +119,7 @@ func configure(player: Node3D, hud: CanvasLayer, winter: Node3D, spec: Dictionar
 	var front_entry := Vector3(0, 0.06, 21.5 if _spec.get("quick_start", false) else 25.0)
 	pack.configure(anchors, {"gate": front_entry, "river": river_entry}, Storehouse.ENTRY)
 	pack.hunt = _hunt
-	if winter._mobile and not _benchmark:
-		var groups: Array = Array(_spec.get("wave_sizes", [5]))
-		if not groups.is_empty(): pack.warm_limit = clampi(int(groups.max())+1,3,pack.MAX_PACK+2)
+	prepare_pack(Array(_spec.get("wave_sizes",[6])))
 	if not district.is_empty():
 		if district == "pass":
 			field = Iron.new()
@@ -168,6 +166,11 @@ func configure(player: Node3D, hud: CanvasLayer, winter: Node3D, spec: Dictionar
 var danger := preload("res://raids/night/danger.gd").new()
 var on_foot := false
 var _staged := false
+
+func prepare_pack(waves: Array) -> void:
+	if pack and _winter._mobile and not _benchmark:
+		pack.prepare(waves,int(_spec.get("pressure",0)))
+
 
 func stage_district() -> void:
 	# Build the machines while the player is still in the yard. Walking
@@ -823,7 +826,7 @@ func _finish(held: bool) -> void:
 		finished.emit(held)
 
 func retire() -> void:
-	if pack != null: pack.clear()
+	if pack != null: pack.release_pool()
 	if not visiting:
 		posts.retire()
 	_player.reach.reset()

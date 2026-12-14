@@ -57,6 +57,7 @@ var _bear: Bear
 var _mission: Mission
 var _campaign: Campaign
 var _night: Night
+var _bear_pool: Node3D
 var _guarded_case := false
 const Soundscape := preload("res://outpost/soundscape.gd")
 var _sounds := Node3D.new()
@@ -246,6 +247,12 @@ func _setup_mission() -> void:
 		_night = Night.new()
 		add_child(_night)
 		_night.configure(_player,_hud,get_node("Winter"),_director.encounter)
+		if _night.pack and get_node("Winter")._mobile:
+			if not _bear_pool:
+				_bear_pool = Node3D.new()
+				_bear_pool.name = "Bears"
+				add_child(_bear_pool)
+			_night.pack.use_pool(_bear_pool)
 		_night.finished.connect(_on_night_end)
 		_night.trade_opened.connect(func(): territory_requested.emit.call_deferred())
 

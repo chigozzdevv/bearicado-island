@@ -52,7 +52,6 @@ const Contact := preload("res://raids/night/contact.gd")
 
 func _ready() -> void:
 	motion_mode=MOTION_MODE_FLOATING
-	collision_mask=1|2|4|8
 	_probe.collision_mask = 1
 	_body.shape=_shape
 	_body.rotation.x=PI*.5
@@ -109,6 +108,8 @@ func reset() -> void:
 	state="out"
 	hp=0
 	hide()
+	victim=null
+	collision_mask=0
 	collision_layer=0
 	_dust.emitting=false
 	_blood.emitting = false
@@ -142,6 +143,7 @@ func deploy(index:int,breed:String,front:String,rank:int,at:Vector3,look:Vector3
 	_floor_tick=.025*rank
 	_floor_y = INF
 	_dust.position = Vector3.ZERO
+	collision_mask=1|2|4|8
 	collision_layer=8
 	global_position=at
 	rotation.y=atan2(-look.x,-look.z)

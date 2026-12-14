@@ -68,6 +68,7 @@ var _voice:Array[AudioStreamPlayer3D]=[]
 var _voice_index:=0
 var warm_limit := MAX_PACK + 2
 var _warm_time:=0.0
+var _pool: Node3D
 
 func _ready() -> void:
 	for i in 4:
@@ -87,11 +88,43 @@ func configure(posts:Dictionary,entry:Dictionary,store:Vector3) -> void:
 	clear()
 	set_process(true)
 
+func use_pool(pool: Node3D) -> void:
+	_pool = pool
+	for bear: Bear in _pool.get_children():
+		bears.append(bear)
+		bear.landed.connect(landed.emit)
+	set_process(bears.size() < warm_limit)
+
+
+func release_pool() -> void:
+	clear()
+	set_process(false)
+	if not _pool: return
+	for bear in bears:
+		bear.landed.disconnect(landed.emit)
+	bears.clear()
+	_pool = null
+
+
+func prepare(waves: Array, pressure: int) -> void:
+	if waves.is_empty(): return
+	# Fallen bears stay on the ground across the quiet interval. Size the
+	# reserve for adjacent groups without exceeding the combat pool.
+	var previous := 0
+	warm_limit = 0
+	for count in waves:
+		var arriving := clampi(int(count)+pressure,1,MAX_PACK)
+		warm_limit = maxi(warm_limit,mini(MAX_PACK+2,previous+arriving))
+		previous = arriving
+	if bears.size()<warm_limit: set_process(true)
+
+
 func _new_bear() -> Bear:
 	var b:=Bear.new()
 	bears.append(b)
 	b.landed.connect(landed.emit)
-	add_child(b)
+	if _pool: _pool.add_child(b)
+	else: add_child(b)
 	return b
 
 func _process(delta:float) -> void:

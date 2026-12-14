@@ -63,7 +63,9 @@ func poll(delta: float) -> void:
 		_poll = 0.5
 		_forecast = Cycle.reading(_game._expansion)
 		var spec: Dictionary = _game._director.encounter
-		if active: _outlook = Cycle.Ice.plan(spec,_forecast.kind)
+		if active:
+			_outlook = Cycle.Ice.plan(spec,_forecast.kind)
+			if _kind != _forecast.kind and _game._night: _game._night.prepare_pack(_outlook.waves)
 		var shift := int(_outlook.change) if active else int(spec.get("weather_bears",0))
 		var upcoming: bool = not active and spec.get("conditions",_forecast.kind)!=_forecast.kind
 		_hud.forecast(_forecast,shift,upcoming,int(_outlook.count) if active else 0)
