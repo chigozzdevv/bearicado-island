@@ -10,6 +10,7 @@ var _detail: Array[GeometryInstance3D] = []
 var _outline := MultiMeshInstance3D.new()
 var _buffer := MultiMesh.new()
 var active := false
+var _quality := 2
 
 
 func _part(bone: Node3D, at: Vector3, size: Vector3, dye: Color) -> void:
@@ -72,6 +73,12 @@ func dress(person, coat: Color, patch: Color, scarf: Color, skin: Color, style: 
 
 
 func select(distance_squared: float, mode: int) -> void:
+	if mode != _quality:
+		_quality = mode
+		# Simplify the folded garment surfaces independently of the face and props.
+		for item in _detail:
+			if item is MeshInstance3D and item.name == &"Mesh":
+				item.lod_bias = 0.4 if mode == 0 else (0.72 if mode == 1 else 1.0)
 	var limit := (16.0 if mode == 0 else 23.0) - (1.45 if active else 0.0)
 	var use := mode < 2 and distance_squared > limit*limit
 	if use == active: return

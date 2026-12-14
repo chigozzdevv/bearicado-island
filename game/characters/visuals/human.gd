@@ -320,7 +320,7 @@ func _process(delta: float) -> void:
 		if not is_visible_in_tree(): return
 		var mode: int = get_viewport().get_meta(&"graphics_mode",2)
 		var camera := get_viewport().get_camera_3d()
-		if mode >= 2 and _distance and _distance.active: _distance.select(0,mode)
+		if mode >= 2 and _distance: _distance.select(0,mode)
 		if camera and mode < 2:
 			_pose_time += delta
 			var distance := camera.global_position.distance_squared_to(global_position)
