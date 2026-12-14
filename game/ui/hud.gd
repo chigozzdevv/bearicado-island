@@ -36,6 +36,7 @@ const TOUCH_USE := Rect2(-189,-358,112,112)
 const TOUCH_GUIDE := Rect2(-196,-220,126,126)
 var is_touch := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
 var working := false
+var _hands_busy := false
 var _root := Control.new()
 var _play := Control.new()
 var _touch_pad := Pad.new()
@@ -268,7 +269,9 @@ func _in_progress(verb: String) -> String:
 
 # Replace the task with the action in the same line once in reach.
 func hold_prompt(verb: String, progress: float, kind := "use") -> String:
-	var prompt := _in_progress(verb) if working else ("Tap to " if is_touch else "E · ") + verb
+	var prompt := ("Tap to " if is_touch else "E · ") + verb
+	if working:
+		prompt = verb.left(1).to_upper()+verb.substr(1) if _hands_busy else _in_progress(verb)
 	context_action(kind, prompt)
 	_action.legend = ""
 	_action.disabled = false
@@ -570,6 +573,7 @@ func story_objective(task: String, bearing: float, distance: float, seconds: flo
 
 func night_controls(on: bool) -> void:
 	_route.reset()
+	_hands_busy = false
 	_night = on
 	if not on: _price_tick.clear(_market)
 	if on:
@@ -640,6 +644,7 @@ func update_night(round, rifle:bool, rounds:int, reserve:int, reload_left:float,
 	elif _condition.get_theme_color("font_color")!=WHITE:
 		_condition.add_theme_color_override("font_color",WHITE)
 	_ammo_status(rifle, rounds, reserve, reload_left, aurora, power_left)
+	_hands_busy = reload_left>0. or lockout>0.
 	_reload.disabled = not rifle or rounds>=5 or reserve<=0 or reload_left>0
 	_reload.fill = 1.0-reload_left/1.5
 	_reload.loads = ceili(reserve / 5.0)

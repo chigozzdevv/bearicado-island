@@ -87,6 +87,12 @@ func run() -> void:
 		hud.transmit("Test", "Suppressed")
 		check(not hud._radio.visible and hud.dialogue.lines.is_empty(), "Combat stays free of radio and speech")
 		check(hud._ammo.visible and "28" in hud._ammo.text and not hud._verb.visible and not hud._action.visible,"Combat replaces the daytime prompt")
+		hud.working = true
+		hud.update_night(state,true,0,28,.2,0,0,0,false)
+		check(hud.hold_prompt("feed the fire",0.)=="Feed the fire","An accepted tap waits for free hands without claiming progress")
+		hud.update_night(state,true,5,23,0,0,0,0,false)
+		check(hud.hold_prompt("feed the fire",0.)=="Feeding the fire","The prompt changes when the hands can work")
+		hud.working = false
 		hud.context_action("post", "Repair")
 		hud._action.fill = 0.52
 		if not touch:
