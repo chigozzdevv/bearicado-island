@@ -9,6 +9,8 @@
 | Gloves | MakeHuman hand geometry reshaped for leather gloves and object grips. [Source and attribution](../game/characters/defender/gloves.txt) |
 | Grizzly | Mint’s [Grizzly Bear](https://mint.gg/free-3d-models/grizzly-bear) with a fitted skeleton, skin weights and custom animations. [Rigging tool](tools/grizzly.py) |
 
+Human movement uses retargeted clips 16_15, 16_35, 09_02 and 16_08. The data used in this project was obtained from [mocap.cs.cmu.edu](https://mocap.cs.cmu.edu/). The database was created with funding from NSF EIA-0196217.
+
 The MakeHuman assets and grizzly model use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Winter landscape

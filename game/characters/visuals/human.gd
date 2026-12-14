@@ -76,6 +76,7 @@ var _boots: Array[Node3D] = []
 var _stride_ankles: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _stride_roll: Array[float] = [0.0, 0.0]
 var _braking := 0.0
+var _stop_weight := 0.0
 var _recover_foot := 0
 var _last_speed := 0.0
 var _gait_speed := 0.0
@@ -233,6 +234,7 @@ func _brake(delta: float) -> void:
 	if _speed < .04 and _last_speed >= .04 and _pace > .08:
 		_recover_foot = int(_stride_ankles[1].y > _stride_ankles[0].y)
 		_braking = .34
+		_stop_weight = smoothstep(.18,2.4,_gait_speed)
 		for i in 2:
 			_stop_ankles[i] = _stride_ankles[i]
 			_stop_roll[i] = _stride_roll[i]
@@ -358,7 +360,7 @@ func _process(delta: float) -> void:
 	target_effort *= 1.0 - _pace * 0.8
 	_effort = lerpf(_effort, target_effort, 1.0 - exp(-delta * 19.0))
 
-	if _pace > .001: _motion.step(_cycle,run,_duty.grip)
+	if _pace > .001: _motion.step(_cycle,_gait_speed*(1.0-_limp),_duty.grip)
 	var wave := sin(_cycle * TAU + 0.10)
 	var breathing := 0.006 * sin(_clock * _tempo + _gaze_phase) * (1.0 - _pace)
 	var mass_shift := _motion.transfer.x * _pace
@@ -370,8 +372,10 @@ func _process(delta: float) -> void:
 	hip_height -= .11*run*(1.0-run)
 	hip_height -= .008*_duty.grip + .028*_duty.blow*_duty.labour
 	hip_height -= .037*_limp*maxf(0.0,wave)
-	var absorb := smoothstep(.34,.26,_braking)*smoothstep(.0,.26,_braking) if _braking > 0.0 else 0.0
-	hip_height -= .036*absorb*(1.0-_kneel)
+	if _braking > 0.0:
+		_motion.settle(1.0-_braking/.34,_recover_foot,_stop_weight*(1.0-_kneel))
+		hip_height += _motion.brake_offset.y
+		mass_shift += _motion.brake_offset.x
 	mass_shift += 0.028*_limp + 0.012*sin(_clock*1.16)*_talking
 	hip_height-=0.119*alarm.bend*(1.0-_kneel)
 	mass_shift+=0.046*alarm._side*alarm.bend
@@ -382,7 +386,7 @@ func _process(delta: float) -> void:
 	_body.position = Vector3(mass_shift, hip_height + 0.06 + breathing, 0.015 - 0.045 * _effort)
 	var torso := Vector3.ZERO
 	torso.x = _motion.rotation.x*_pace - 0.23*_effort - _motion.catch.y
-	torso.x -= 0.29*_kneel + 0.15*_limp + .08*run*smoothstep(3.4, 6.6, _gait_speed) + .09*absorb
+	torso.x -= 0.29*_kneel + 0.15*_limp + .08*run*smoothstep(3.4, 6.6, _gait_speed)
 	torso.x += 0.067*_duty.grip*(1.0-_pace) - (0.094 - .045*run)*_duty.escape
 	torso.x += _duty.labour*(0.12 + 0.099*_duty.raised - 0.032*_duty.blow)
 	torso.x -= _duty.list + 0.094*_duty.stamp
@@ -397,6 +401,7 @@ func _process(delta: float) -> void:
 	torso.y += alarm.turn*alarm.focus*0.29
 	torso.z -= alarm._side*alarm.bend*0.14
 	torso.z -= 0.098*_limp + 0.09*_kneel
+	if _braking > 0.0: torso += _motion.brake_angle
 	_body.rotation = torso
 	_drape(delta)
 	_update_face(delta, run)
@@ -406,7 +411,6 @@ func _process(delta: float) -> void:
 		_backpack.rotation.x = -0.018 - 0.058 * _pace * absf(wave)
 		_backpack.position.y = 0.354+0.009*_pace*absf(wave)
 	for i in range(_legs.size()):
-		var phase := fposmod(_cycle + i * 0.5, 1.0)
 		_legs[i].position.y = hip_height
 		var offset := _stride_ankles[i] - _legs[i].position
 		var down := Vector2(offset.x,offset.y).length()
@@ -415,16 +419,15 @@ func _process(delta: float) -> void:
 		_knees[i].rotation.x = angles.y
 		_fit_trousers(i)
 		_boots[i].basis = (_legs[i].basis*_knees[i].basis).inverse()*Basis(Vector3.RIGHT,_stride_roll[i])
-		var swing := _motion.arm(phase,run,_duty.grip) if _pace > .001 else Vector2.ZERO
+		var swing := _motion.arm(i) if _pace > .001 else Vector4.ZERO
 		var upper := Vector3.ZERO
 		var forearm := Vector3.ZERO
 		upper.x = swing.x*_pace + _motion.catch.z*(0.76 if i == 0 else 0.24) + _effort * (1.24 if i == 0 else 1.09)
 		var side := -1.0 if i == 0 else 1.0
-		var pump := run * (1.0 - _duty.grip)
-		upper.z = side * (0.076 - _effort * .19 + pump * (.07 - .10*swing.x))
-		upper.y = side * pump * (.16 + .20*swing.x)
-		forearm.z = -side * pump * .22
-		forearm.x = lerpf(0.13,swing.y,_pace) + _effort * 0.24 - 0.17*_motion.catch.z
+		upper.z = lerpf(side*.076,swing.z,_pace) - side*.19*_effort
+		upper.y = swing.y*_pace
+		forearm.x = lerpf(0.13,swing.w,_pace) + _effort * 0.24 - 0.17*_motion.catch.z
+		if _braking > 0.0: forearm.x += _motion.brake_elbows[i]
 		var bias := sin(_clock*1.13+_gaze_phase+i*1.27)
 		if not _portrait.is_empty():
 			var ease := still*smoothstep(.28,.91,sin(_clock*.84+_gaze_phase+i*PI))

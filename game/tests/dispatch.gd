@@ -23,7 +23,20 @@ func run() -> void:
 	var land = game._expansion
 	var now := int(Time.get_unix_time_from_system())
 	var motion := Motion.new()
-	check(motion.library.get_animation_list().size()==6,"Six authored clips")
+	for speed: float in [1.32,2.85,4.52]:
+		motion.step(0.,speed,0.)
+		var left := motion.arm(0)
+		var right := motion.arm(1)
+		var start := motion.transfer
+		motion.step(.5,speed,0.)
+		check(left.x<right.x and motion.arm(0).x>motion.arm(1).x,"Arms counter the planted foot at %.2f m/s"%speed)
+		motion.step(1.,speed,0.)
+		check(motion.transfer.is_equal_approx(start) and motion.arm(0).is_equal_approx(left),"Continuous loop at %.2f m/s"%speed)
+		check((motion.rotation.x < -.08)==(speed>2.),"Forward lean follows pace at %.2f m/s"%speed)
+	motion.settle(.38,0,1.0)
+	check(motion.brake_offset.y<-.02,"Weight settles over the last step")
+	motion.settle(1.0,0,1.0)
+	check(motion.brake_offset.is_zero_approx(),"Stride settles at rest")
 	for frame in 48: motion.lower(true,1./60)
 	check(is_equal_approx(motion.kneel,1.),"Fall settles into a supported kneel")
 	for frame in 65: motion.lower(false,1./60)
