@@ -421,9 +421,38 @@ func _make_room(b: Bear, at: Vector3) -> bool:
 		return true
 	return false
 
+# When animals converge from opposite sides, the later arrival skirts
+# the landing. It can start a new approach from there if the keeper moves.
+func _yield_space(b: Bear, at: Vector3) -> bool:
+	if b.kind=="old_red" or _time<b.flank_until: return false
+	var from := b.global_position
+	var gap := at-from
+	gap.y=0.0
+	if gap.length_squared()<1.52: return false
+	for lead in bears:
+		if lead==b or lead.hp<=0 or lead.target!="player": continue
+		if lead.state not in ["warn","brace","drive"] or lead.left<.23: continue
+		if lead.committed.distance_squared_to(at)>4.84 and lead.state!="brace": continue
+		var forward := gap.normalized()
+		if forward.dot(lead.aim)>.52: continue
+		var across := forward.cross(Vector3.UP)
+		if across.dot(lead.aim)<0: across=-across
+		var distance := minf(1.82, gap.length()*.72)
+		for direction: float in [1.,-1.]:
+			var shift := across*direction*distance + forward*clampf(gap.length() - 3.2,-.55,.60)
+			var point := from+shift
+			if not b.can_plant(point) or not _visible_line(from+Vector3.UP*.66,point+Vector3.UP*.66): continue
+			b.state="flank"
+			b.target=""
+			b.committed=point
+			b.left=.88
+			b.flank_until=_time+2.42
+			return true
+	return false
+
 func _attack(b:Bear,what:String,at:Vector3) -> void:
 	if what != "person": b.victim = null
-	if what == "player" and _make_room(b, at): return
+	if what == "player" and (_make_room(b, at) or _yield_space(b, at)): return
 	b.target=what
 	b.committed=at
 	var diff:=at-b.global_position
@@ -513,7 +542,9 @@ func _raid(b: Bear, delta: float, player: Node3D) -> bool:
 			b.pelt.set_pose("idle")
 		return true
 	if not point.is_finite() or b.assignment!="raider": return false
-	if _can_swipe(b,player,2.85):
+	# Raiders follow the load unless the keeper is in the way. A direct
+	# hit or a blocked approach can still turn one back toward the player.
+	if _blocks(b,player,point) or _can_swipe(b,player,1.58*b.size):
 		_attack(b,"player",player.global_position)
 	elif at.distance_to(point)<2.05 and _exposed(b,point):
 		_attack(b,"cargo",point)
