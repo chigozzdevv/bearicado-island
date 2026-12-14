@@ -6,8 +6,6 @@ import struct
 import wave
 from pathlib import Path
 
-import foley
-
 RATE = 24_000
 DESTINATION = Path(__file__).resolve().parents[2] / "game" / "assets" / "audio"
 
@@ -78,6 +76,38 @@ def skiff():
     return samples
 
 
+def sawmill():
+    """Valve clicks, the crank accelerating under load and shavings on the bed."""
+    clip = []
+    phase = 0.0
+    rub = 0.0
+    knock = 0.0
+    duration = 6.85
+    flecks = noise(duration, 714, .86)
+
+    def smooth(x):
+        x = max(0.0, min(1.0, x))
+        return x*x*(3-2*x)
+
+    for i, low in enumerate(noise(duration, 791, .05)):
+        t = i / RATE
+        speed = smooth(t/.68)-smooth((t-4.85)/1.76)
+        phase += 19.4 * speed/RATE
+        crank = math.sin(phase)
+        rasp = smooth((t-2.85)/.48)-smooth((t-4.62)/.51)
+        belt = .38*math.sin(phase*26)+.19*math.sin(phase*39+.86)
+        belt += .1*math.sin(phase*86)*(.48+.44*crank)
+        tap = max(0., math.cos(2*phase-.79))**11
+        knock = knock*.991+tap*.009
+        rub = .73*rub+.27*next(flecks)
+        engine = .26*belt + .38*low + knock*(.15*math.sin(phase*51) + .42*rub)
+        dust = (.26+abs(crank)**1.35)*(.67*rub+.27*low)*rasp
+        pop = sum(.41*math.exp(-43*(t-at))*(math.sin(1205*(t-at))+.66*low)
+                  for at in (.02, .084, 5.528) if at < t < at+.26)
+        clip.append(math.tanh(engine*speed+dust+pop)*.88)
+    return clip
+
+
 def heartbeat():
     clip = []
     for i in range(RATE):
@@ -96,6 +126,7 @@ def write_clip(name, samples):
 
 
 if __name__ == "__main__":
+    import foley
     foley.render()
-    for synth in (aurora, ferry_horn, radio_key, lens_latch, line_ashore, skiff, heartbeat):
+    for synth in (aurora, ferry_horn, radio_key, lens_latch, line_ashore, skiff, sawmill, heartbeat):
         write_clip(synth.__name__, synth())

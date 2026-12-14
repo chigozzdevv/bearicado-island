@@ -4,6 +4,7 @@ extends Node3D
 const Works := preload("res://world/workshops.gd")
 const RANGE := 1.90
 signal startled(at: Vector3, radius: float)
+signal rebuilt(at: Vector3)
 var task := ""
 var objective := Vector3.ZERO
 var instruction := ""
@@ -46,6 +47,9 @@ func defend(spot: Vector3, label: String) -> void:
 		alarm = 0.0
 	cargo = spot
 	cargo_name = label
+
+func approaches(lanes: Array) -> Array:
+	return lanes
 
 func pulse(spot: Vector3, radius: float) -> void:
 	cue.call("thud",spot,-4.0,0.81)

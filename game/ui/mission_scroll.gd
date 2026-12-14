@@ -10,9 +10,9 @@ const INK := Color("#172d33")
 const MISSIONS := {
 	"river": "Bring Mara and her timber sled home.",
 	"ridge": "Tova’s patrol never came back. Light the three signal fires, find her and keep the pack off her trail.",
-	"harbour": "The medicine boat can’t see the shore. Fit the beacon lens, then help bring the cargo in.",
+	"harbour": "The medicine boat can’t see the shore. Light the beacon and get the medicine back to the sled.",
 	"pass": "The village needs iron for the gate. Raise the ore, fire up the forge and guard it while you cast the iron.",
-	"pine": "The logging trolley is stranded. Release the brake, push the logs to the mill and lock the trolley.",
+	"pine": "The north fence is down. Get the trolley to the mill and cut boards to close the gap.",
 	"cove": "The catch is still in the ice. Haul in both nets and carry the fish to the shed before the bears reach it.",
 	"flats": "The salt pans are freezing over. Open both sluices, light the kiln and keep the bears away.",
 	"wharf": "Cargo hangs over open water. Raise the load and follow it along the wharf. Lower it onto the dock."

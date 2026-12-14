@@ -13,6 +13,7 @@ var _waiting := false
 var _probe := PhysicsShapeQueryParameters3D.new()
 var _tracks := {}
 var recoveries := 0
+var _pending := Vector3.INF
 
 func _init(center: Vector3, on_demand := false) -> void:
 	_origin=Vector3(center.x,0,center.z)
@@ -42,8 +43,20 @@ func _test(space:PhysicsDirectSpaceState3D, cell:Vector2i) -> void:
 	var outside:=shore.length_squared()>(edge-Vector3(3.2,0,3.6)).length_squared()
 	_grid.set_point_solid(cell,outside or not space.intersect_shape(_probe,1).is_empty())
 
+func refresh(center: Vector3) -> void:
+	_pending = center
+	_tracks.clear()
+
 func scan(space:PhysicsDirectSpaceState3D) -> void:
 	if _waiting: return
+	if _pending.is_finite():
+		var center := _cell(_pending)
+		for y in range(-2,3):
+			for x in range(-2,3):
+				var cell := center+Vector2i(x,y)
+				if _grid.is_in_boundsv(cell): _test(space,cell)
+		_pending = Vector3.INF
+		return
 	# Spread the initial survey over many frames. Refresh moving freight
 	# later at a lower rate. No scanning when the night is paused.
 	var count := 14 if _checked<WIDTH*WIDTH else 3

@@ -938,7 +938,9 @@ func _build_distance() -> void:
 			# Thin the four working clearings before placing *either* needles
 			# or collision trunks. Keep the RNG sequence of the other groves.
 			if grove_index == 0 and at.z < 0.36: at.z += 5.4
-			if grove_index == 1 and at.x < -14.0 and at.z > -13.7: at.z -= 4.25
+			if grove_index == 1 and at.x < -11.45 and at.z > -15.36:
+				# Keep the whole canopy clear of the saw and the fence guides.
+				at.z = -15.76 - fposmod(at.z*2.7,1.55)
 			if grove_index == 3 and at.x < 10.0: at.x += 7.0
 			if grove_index == 4 and at.z > -11.4: at.x += 4.4
 			var height := _rng.randf_range(2.45, 6.25) if grove_index < 6 else _rng.randf_range(3.9, 7.8)

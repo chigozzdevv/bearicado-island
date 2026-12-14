@@ -29,6 +29,7 @@ static func _post(w, site, batch, foot: Vector3, height: float, width := 0.18) -
 
 static func _sawmill(w, site, batch) -> void:
 	preload("res://world/scenery/mill.gd").install(w,site,MILL)
+	preload("res://world/scenery/sawmill.gd").install(w,site)
 	for sign_x in [-1.0,1.0]:
 		var side: Vector3 = Vector3.RIGHT*sign_x
 		batch.box(Transform3D.IDENTITY,RAIL.lerp(MILL,0.5)+side*0.54+Vector3.UP*0.062,Vector3(0.08,0.075,7.28),"iron")

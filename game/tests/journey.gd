@@ -6,7 +6,7 @@ const DISTRICTS := {3:"harbour", 5:"pass", 6:"harbour", 8:"pass", 11:"ridge", 13
 const FOUNDING := {
 	"harbour":{"stages":[0,1,2,3,4,5,6,7,8],"holds":[0,1,3,4,6],"timber":0},
 	"pass":{"stages":[0,1,2,3],"holds":[0,1,2],"timber":0},
-	"pine":{"stages":[0,1,2,3],"holds":[0,1,2],"timber":8},
+	"pine":{"stages":[0,1,2,3,4,5,6],"holds":[0,1,2,3,4,5],"timber":8},
 	"cove":{"stages":[0,1,2,3,4],"holds":[0,1,2,3],"timber":10},
 	"flats":{"stages":[0,1,2,3,4],"holds":[0,1,2],"timber":10},
 	"wharf":{"stages":[0,1,2,3],"holds":[0,2],"timber":12}
@@ -215,6 +215,12 @@ func site_goal(field,feet:Vector3) -> Vector3:
 		"pine":
 			if field.stage==1: return point
 			if field.stage==2: return point+Vector3(0,0,0.99)
+			if field.stage==3:
+				if feet.x < -17.87: return Vector3(-17.48,0,-8.93)
+				return point+Vector3(.28,0,1.01)
+			if field.stage==4: return point+Vector3(.15,0,1.114)
+			if field.stage==5: return point+Vector3(-.11,0,-1.)
+			if field.complete: return point+Vector3(-1.48,0,-.96)
 			return point+Vector3(0.33,0,1.15)
 		"cove":
 			if field.stage%2==0 and field.stage<4: return point+Vector3(1.0,0,0.63)
@@ -241,6 +247,10 @@ func play(night):
 	var medic: bool = district=="harbour" and night.pack.worksite!=null
 	var pickup_error := INF
 	var runner_faced_pack := false
+	var fence_defended := false
+	var fence_contact := false
+	var feed_delta := 0.
+	var seen_split := false
 	if night.journey == "guide" or medic:
 		escort = PhysicsShapeQueryParameters3D.new()
 		escort.collision_mask = 1
@@ -253,6 +263,19 @@ func play(night):
 			stages.append(field.stage)
 			if night.pack.worksite: print("STAGE ",district," ",field.stage," ",i/60.0," ",hero.position," ",field.instruction)
 		if game.session_finished(): break
+		if district=="pine":
+			if field.stage==4 and field.saw.holder.visible and field.saw._feed.visible:
+				var raw_end: float = field.saw._feed.global_position.x+field.saw._feed.scale.x*field.Lumber.LENGTH*.5
+				var cut_end: float = field.saw.holder.global_position.x-field.saw.holder.scale.x*field.Lumber.LENGTH*.5
+				feed_delta = maxf(feed_delta,absf(raw_end-cut_end))
+				seen_split = true
+			if field.complete and night.pack.alive()>0:
+				fence_defended = true
+				if not fence_contact:
+					var rail: Vector3 = field.Saw.POST+field.Saw.CENTER
+					var ray := PhysicsRayQueryParameters3D.create(rail+Vector3.BACK,rail+Vector3.FORWARD,1)
+					var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(ray)
+					fence_contact = hit.get("collider")==field.saw.shutter
 		if medic:
 			if field.stage==4 and field.work>.15 and hero.reach.contact:
 				var grip: Vector3 = hero._hands._arms[0].to_global(hero.reach.palm())
@@ -357,6 +380,9 @@ func play(night):
 			"%s stages %s, completed taps %s" % [district,stages,holds])
 		check(state.objective_done and state.landing_yield == contract.timber,
 			"%s completed for %d timber" % [district,state.landing_yield])
+	if district=="pine":
+		check(seen_split and feed_delta<.005,"Cut length follows the log through the frame (%.2f mm)" % (1000.*feed_delta))
+		check(fence_defended and fence_contact and field.saw.holder.position.distance_to(field.cargo+field.Saw.CENTER)<.01,"A solid timber fence faces the last pack")
 	if medic:
 		check(pickup_error < .015, "The case lands in the glove (%.1f mm)" % (1000*pickup_error))
 		check(runner_faced_pack and clear_path, "The pack reaches the runner on an open path")

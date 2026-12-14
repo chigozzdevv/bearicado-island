@@ -65,6 +65,7 @@ func build() -> void:
 	preload("res://raids/sites/davit.gd").prepare(island,island._materials)
 	preload("res://world/scenery/catch.gd").prepare(island,island._materials)
 	preload("res://world/scenery/mill.gd").prepare(island,island._materials)
+	preload("res://world/scenery/sawmill.gd").prepare(island,island._materials)
 	if not store._whole or not island._gate_whole:
 		push_error("Missing intact village buildings")
 		quit(1)

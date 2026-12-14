@@ -205,7 +205,7 @@ func _trail_route(b: Bear) -> void:
 	var points := [Vector3(-21.2,0.07,13.7),Vector3(3,0.07,27),Vector3(-13.08,0.07,25.09),Vector3(9,0.07,14)]
 	if worksite:
 		# Avoid emerging on the keeper or stacking two waves on one spot.
-		var lanes: Array = LANES[route_name]
+		var lanes: Array = worksite.approaches(LANES[route_name])
 		var camera := get_viewport().get_camera_3d()
 		var best_distance := -1.0
 		for n in lanes.size():
@@ -227,7 +227,7 @@ func _trail_route(b: Bear) -> void:
 		# challenges the keeper while others can divert to an exposed load.
 		var raider := b.id%3==1
 		match route_name:
-			"pine": raider = b.global_position.z < -9.0
+			"pine": raider = b.slot%2==0 if worksite.complete else b.global_position.z < -9.0
 			"cove":
 				b.ice_run = true
 				raider = b.kind=="cub" or b.global_position.x>27.0

@@ -230,6 +230,7 @@ func begin() -> void:
 		stage_district()
 		if field is Site: field.supply(_spec)
 		pack.paths = pack.Paths.new(Territories.position_of(district,"entry"))
+		if pack.worksite: field.rebuilt.connect(pack.paths.refresh)
 		if not on_foot:
 			var face: Vector3 = field.objective - _player.global_position
 			_player.set_view(atan2(-face.x,-face.z),-0.09)

@@ -110,6 +110,9 @@ func _waiting_for_load() -> bool:
 	if not _island or not _on_site or objective_done or wave_count<2: return false
 	# Don't send the last group to an empty dock or unopened ice holes.
 	if _workplace=="harbour" and wave_number==wave_count: return _work_step < 7
+	if _workplace=="pine":
+		if wave_number==wave_count: return _work_step<6
+		if wave_number==wave_count-1 and wave_number>1: return _work_step<4
 	if _workplace=="cove" and wave_number==wave_count: return _work_step < 3
 	# On the pass, the second and third groups operate the forge sequence.
 	if wave_number==wave_count and _work_step<2: return true
@@ -126,6 +129,8 @@ func configure(spec: Dictionary, starting_timber: int) -> void:
 	_route = str(spec.get("route_side",""))
 	_on_site = spec.has("relief")
 	_workplace = spec.get("route","")
+	var repeat_site: String = spec.get("relief","")
+	if repeat_site in preload("res://world/territories.gd").FRONTIER: _workplace = repeat_site
 	_work_step=0
 	_noise=0
 	_counterattack=false

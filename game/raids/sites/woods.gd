@@ -3,6 +3,8 @@ extends "res://raids/sites/site.gd"
 ## intercept a raider, then catch the bar wherever the cart rolled to rest.
 const Batch := preload("res://world/scenery/batch.gd")
 const Mill := preload("res://world/scenery/mill.gd")
+const Saw := preload("res://world/scenery/sawmill.gd")
+const Lumber := preload("res://raids/sites/lumber.gd")
 const START := Vector3(-19.13,0.11,-2.01)
 const LOCK := Works.RAIL + Vector3(-1.34,0,0.24)
 const BRAKE := Works.MILL + Vector3(1.28,0,1.56)
@@ -21,6 +23,7 @@ var _chock: MeshInstance3D
 var _fly: MeshInstance3D
 var _logs: Array[MeshInstance3D] = []
 var _transfer := 0.0
+var saw := Lumber.new()
 
 func build() -> void:
 	cart = world._branch(self,"LogTrolley",Works.RAIL)
@@ -45,6 +48,7 @@ func build() -> void:
 		timber.position = _rest(i)
 		timber.rotation.x = i*1.35
 		_logs.append(timber)
+	saw.fit(self,_logs[3])
 	_catch = _lever(LOCK)
 	_hook = _lever(BRAKE)
 	defend(Works.RAIL,"logs")
@@ -59,8 +63,10 @@ func _lever(spot: Vector3) -> Node3D:
 	return lever
 
 func tick(delta:float,state,at:Vector3,using:bool) -> void:
-	if complete:
+	if complete: return
+	if stage>=3:
 		_stack(delta)
+		_produce(delta,state,at,using)
 		return
 	if stage == 0 or stage == 2:
 		var arm := _catch if stage==0 else _hook
@@ -70,7 +76,7 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 			if stage==0: step(cart.position+Vector3.BACK*1.55,"Push from behind","push the logs","push")
 			else:
 				pulse(cart.position,4.0)
-				earned(state,"Guard the mill",8)
+				step(Vector3(Saw.PIVOT.x,0,Saw.PIVOT.z),"Start the sawmill","engage the mill")
 		return
 	var pushing := using and at.z > cart.position.z+0.92 and absf(at.x-cart.position.x)<0.68
 	speed = move_toward(speed,1.08 if pushing else 0.0,delta*(0.86 if pushing else 2.6))
@@ -101,6 +107,46 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 	if distance >= length-0.001:
 		speed = 0.0
 		step(BRAKE,"Lock the trolley","lock the brake")
+
+func _produce(delta: float,state,at: Vector3,using: bool) -> void:
+	match stage:
+		3:
+			var engaged := progress(delta,using,1.67)
+			saw.clutch.rotation.x = lerpf(-.34,.953,smoothstep(0,1,work))
+			if engaged:
+				step(Saw.RACK,"Guard the sawmill")
+		4:
+			if _transfer<4.76 or not saw.run(delta,cue): return
+			if verb.is_empty():
+				cargo = Saw.RACK
+				cargo_name = "boards"
+				goal(Saw.RACK,"Take the boards","lift the boards")
+			if progress(delta,using,.69):
+				haul.take(saw.holder,Lumber.HANDLE,Vector3(-.319,-.098,-.71),Basis(Vector3.UP,1.382)*Basis(Vector3.BACK,.056),.61)
+				cargo = Works.MILL+Vector3.FORWARD*1.87
+				cargo_name = "mill"
+				step(Saw.POST,"Close the gap in the fence","fit the boards")
+		5:
+			var gap := (at-Saw.POST)*Vector3(1,0,1)
+			blocked = using and absf(gap.z)>.574 and saw.obstructed()
+			var locked := progress(delta,using and absf(gap.z)>.574 and not blocked,1.87,1.7)
+			saw.position_boards(haul,work)
+			if locked:
+				saw.fasten(self)
+				rebuilt.emit(Saw.POST)
+				cargo = Saw.POST
+				cargo_name = "fence"
+				capacity += 40
+				strength += 40
+				pulse(Saw.POST,4.78)
+				earned(state,"Hold the fence",8)
+
+
+func approaches(lanes: Array) -> Array:
+	if not complete: return lanes
+	return [Vector3(-19.1,.07,-4.24),Vector3(-12.93,.07,-2.36),
+		Vector3(-6.64,.07,-12.67),Vector3(-13.57,.07,-14.13)]
+
 
 func _rest(i: int) -> Vector3:
 	# The logs leave in the order they roll off the front of the tipped load.
@@ -138,11 +184,21 @@ func _stack(delta: float) -> void:
 
 func draw_status(hud,camera:Camera3D,feet:Vector3) -> void:
 	super.draw_status(hud,camera,feet)
-	if blocked: hud._condition.text="Clear the rails"
+	if blocked: hud._condition.text = "Clear the rails" if stage==1 else "Clear the gap"
 
-func stance(_at: Vector3) -> Vector3:
-	return cart.position+Vector3.BACK*1.63 if stage==1 else Vector3.INF
+func stance(at: Vector3) -> Vector3:
+	if stage==1: return cart.position+Vector3.BACK*1.63
+	if stage==5:
+		var offset := at-Saw.POST
+		var side := 1. if offset.z>=0. else -1.
+		if absf(offset.x)>.62 and absf(offset.z)<.725:
+			return Vector3(at.x,0,Saw.POST.z+side*.863)
+		return Saw.POST+Vector3(0,0,.853*side)
+	return Vector3.INF
 
 func hand_position(_at: Vector3) -> Vector3:
+	if stage==3: return saw.clutch.to_global(Vector3.UP*.382)
+	if stage==4: return Lumber.LIFT+Lumber.HANDLE
+	if stage==5: return Saw.POST+Saw.CENTER+Lumber.HANDLE
 	if stage==1: return cart.to_global(Vector3(-0.14,1.15,0.99))
 	return (_catch if stage==0 else _hook).to_global(Vector3.UP*0.53)
