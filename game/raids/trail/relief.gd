@@ -199,7 +199,7 @@ func _make_room(feet: Vector3, delta: float) -> void:
 		for arc: float in [step,-step]:
 			var next := REFUGE + radial.rotated(Vector3.UP,arc)
 			next.y = _resting_place.y
-			if _worker.passing._clear(_worker,_worker.position,next):
+			if _worker.passing.clears(_worker,_worker.position,next):
 				_resting_place = next
 				break
 	if _worker.position.distance_squared_to(_resting_place) > .003:
