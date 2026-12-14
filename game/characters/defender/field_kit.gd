@@ -71,11 +71,7 @@ func _ready() -> void:
 			s.taper(timber,p-Vector3.UP*0.013,p+Vector3.UP*0.013,0.054,0.054,Color("#ad7537"),14)
 	s.bake()
 	var finish := ShaderMaterial.new()
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
-	void vertex(){POSITION=PROJECTION_MATRIX*MODELVIEW_MATRIX*vec4(VERTEX,1.); POSITION.z=mix(POSITION.z,POSITION.w*0.995,0.985);}
-	void fragment(){vec3 tint=COLOR.rgb; if(OUTPUT_IS_SRGB){tint=mix(12.92*tint,1.055*pow(tint,vec3(1./2.4))-.055,step(vec3(.00313),tint));} ALBEDO=tint; ROUGHNESS=.64; EMISSION=tint*.16;}"""
-	finish.shader = shader
+	finish.shader = preload("res://characters/defender/supplies.gdshader")
 	for mesh: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
 		mesh.material_override = finish
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

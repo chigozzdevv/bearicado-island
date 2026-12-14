@@ -46,8 +46,7 @@ static func _trail(parent: Node3D, points: Array[Vector2]) -> void:
 	path._path(points, 0.62, false)
 	if not _trail_material:
 		_trail_material = ShaderMaterial.new()
-		_trail_material.shader = Shader.new()
-		_trail_material.shader.code = Trails.TRACK_SHADER
+		_trail_material.shader = Trails.TRACK_SHADER
 		_trail_material.set_shader_parameter("snow_scan", Trails.SNOW_SCAN)
 	path._finish(path._paths, "CartTrack", _trail_material, false)
 
