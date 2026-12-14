@@ -7,7 +7,7 @@ const FOUNDING := {
 	"harbour":{"stages":[0,1,2,3,4,5,6,7,8],"holds":[0,1,3,4,6],"timber":0},
 	"pass":{"stages":[0,1,2,3],"holds":[0,1,2],"timber":0},
 	"pine":{"stages":[0,1,2,3,4,5,6],"holds":[0,1,2,3,4,5],"timber":8},
-	"cove":{"stages":[0,1,2,3,4],"holds":[0,1,2,3],"timber":10},
+	"cove":{"stages":[0,1,2,3,4,5,6],"holds":[0,1,2,3,4,5],"timber":10},
 	"flats":{"stages":[0,1,2,3,4],"holds":[0,1,2],"timber":10},
 	"wharf":{"stages":[0,1,2,3],"holds":[0,2],"timber":12}
 }
@@ -223,6 +223,10 @@ func site_goal(field,feet:Vector3) -> Vector3:
 			if field.complete: return point+Vector3(-1.48,0,-.96)
 			return point+Vector3(0.33,0,1.15)
 		"cove":
+			if field.stage>=4:
+				if feet.x>24.97 and absf(feet.z-point.z)>1.11: return Vector3(24.57,0,feet.z)
+				if field.complete: return point+Vector3(-1.86,0,-.34)
+				return point+Vector3(-1.17,0,-.16)
 			if field.stage%2==0 and field.stage<4: return point+Vector3(1.0,0,0.63)
 			return point+Vector3(-1.08,0,0.19)
 		"flats":
@@ -380,6 +384,11 @@ func play(night):
 			"%s stages %s, completed taps %s" % [district,stages,holds])
 		check(state.objective_done and state.landing_yield == contract.timber,
 			"%s completed for %d timber" % [district,state.landing_yield])
+	if district=="cove":
+		var shutter: Vector3 = field.Curing.SLOT
+		var ray := PhysicsRayQueryParameters3D.create(shutter+Vector3.LEFT,shutter+Vector3.RIGHT,1)
+		var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(ray)
+		check(hit.get("collider")==field.smoker.closed and field.smoker.smoke.emitting,"The curing shed closes behind its load")
 	if district=="pine":
 		check(seen_split and feed_delta<.005,"Cut length follows the log through the frame (%.2f mm)" % (1000.*feed_delta))
 		check(fence_defended and fence_contact and field.saw.holder.position.distance_to(field.cargo+field.Saw.CENTER)<.01,"A solid timber fence faces the last pack")

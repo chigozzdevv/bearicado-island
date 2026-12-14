@@ -97,6 +97,11 @@ static func _trout(g: Batch, at: Vector3, basis: Basis, size: float, index: int)
 static func prepare(parent: Node3D, palette: Dictionary) -> void:
 	Batch.mount(parent,palette,"IceHole",net)
 	Batch.mount(parent,palette,"FishCreel",basket)
+	Batch.mount(parent,palette,"Salmon",salmon)
+
+
+static func salmon(g: Batch) -> void:
+	_trout(g,Vector3.ZERO,Basis.IDENTITY,.693,0)
 
 
 static func net(g: Batch) -> void:

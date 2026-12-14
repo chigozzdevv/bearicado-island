@@ -58,6 +58,7 @@ static func _sawmill(w, site, batch) -> void:
 
 static func _smokehouse(w, site, batch) -> void:
 	# The salt box sits under a cedar drying shelter, open toward the ice.
+	preload("res://world/scenery/smoker.gd").install(w,site,SMOKER)
 	var roof := SMOKER+Vector3(1.0,2.94,0)
 	for x in [-0.58,2.58]:
 		for z in [-1.71,1.71]:

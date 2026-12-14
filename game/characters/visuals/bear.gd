@@ -21,6 +21,8 @@ var _head: int
 var _jaw: int
 var _ears := Vector2i.ZERO
 var _gape := 0.0
+var fishing := false
+var _feeding := 0.
 var _ear_fold := 0.0
 var _phase := 0.0
 var stride_scale := 1.0
@@ -123,6 +125,8 @@ func reset_pose() -> void:
 	_pose = "idle"
 	_coil = 0.0
 	_gape = 0.0
+	fishing = false
+	_feeding = 0.
 	_ear_fold = 0.0
 	_swipe = 0.0
 	_flinch = 0.0
@@ -183,11 +187,17 @@ func _process(delta: float) -> void:
 func _rotate(bone: int, pitch: float, yaw: float = 0.0, roll: float = 0.0) -> void:
 	_skeleton.set_bone_pose_rotation(bone,Quaternion.from_euler(Vector3(pitch,yaw,roll)))
 
+func mouth() -> Transform3D:
+	var held := Transform3D(Basis.IDENTITY, Vector3(0,1.006,-1.293))
+	var joint := _skeleton.get_bone_global_pose(_head)
+	return _skeleton.global_transform*joint*_skeleton.get_bone_global_rest(_head).affine_inverse()*held
+
 func _expression(delta: float, recoil: float) -> void:
 	var cycle := _age * (6.1 - weight_shift) + breath_offset
 	var pant := (0.055+0.048*sin(cycle))*_pace + _rush*0.068
 	var snarl := 0.19*_plant + 0.49*_coil + 0.38*_swipe + 0.22*_stagger + 0.25*recoil
 	var opening := minf(0.57, pant + snarl) * (1.0-_collapse) + 0.078*_collapse
+	if fishing: opening = .43+_feeding*.101*sin(_age*15.65)
 	_gape = lerpf(_gape,opening,1.0-exp(-delta*(16.0 if opening>_gape else 9.0)))
 	_rotate(_jaw,-_gape,(0.017*sin(cycle)+0.029*_recoil)*_gape)
 	var flat := clampf(0.65*_coil+_swipe+recoil+_collapse+0.33*_rush,0.0,1.0)
@@ -202,6 +212,7 @@ func _expression(delta: float, recoil: float) -> void:
 func _animate(delta: float) -> void:
 	_age += delta
 	var ease := 1.0-exp(-delta*14)
+	_feeding = lerpf(_feeding,float(_pose=="feed" and fishing),1.-exp(-delta*6.92))
 	_pace = lerpf(_pace,smoothstep(0.02,0.70,_speed),ease)
 	# Blend the running gait in over several frames. An obstruction can stop
 	# translation in one frame but the bear still has to absorb its weight.
@@ -258,13 +269,13 @@ func _animate(delta: float) -> void:
 		.009*breathing-dip+bounce,.145*_coil-.16*_swipe-.061*_brace+.095*recoil+.18*_plant))
 	_rotate(_pelvis,.017*swing*_pace, .033*swing*_pace, .049*swing*_pace-.09*hand*_coil)
 	_rotate(_spine,.058*bound-.085*_coil-.055*_collapse+.125*(_hind_load-_chest_lag), -.05*swing*_pace+.49*twist)
-	_rotate(_chest,.066*bound+.12*_coil-.11*_swipe-.052*load-.06*_landing-.098*_chest_lag+.08*recoil-.1*_plant,
+	_rotate(_chest,.066*bound+.12*_coil-.11*_swipe-.052*load-.06*_landing-.098*_chest_lag+.08*recoil-.1*_plant-.191*_feeding,
 		.77*twist+.12*_bank,.86*twist+.12*_bank+.065*swing*_pace*weight_shift-.2*_recoil-.1*limp)
 	_look_ahead = lerpf(_look_ahead, head_lead*(1.0-_collapse), 1.0-exp(-delta*10.0))
 	var tracking := .062*sin(_age*1.09+breath_offset)*(1.0-_pace)*(1.0-_collapse)+_look_ahead*0.54
-	_rotate(_neck,-.116*_head_lag+.026*breathing+.054*swing*_pace-.15*_coil-.08*_swipe-.18*_rush+.18*_stagger,
+	_rotate(_neck,-.116*_head_lag+.026*breathing+.054*swing*_pace-.15*_coil-.08*_swipe-.18*_rush+.18*_stagger-.546*_feeding,
 		tracking-.53*twist-.35*_recoil+.20*_bank-.47*_collapse*fall_side,.13*_recoil)
-	_rotate(_head,.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+(.10+.26*_high_hit)*recoil+.10*_rush-.10*_collapse+.22*_coil,
+	_rotate(_head,.19*(_chest_lag-_head_lag)-.015*breathing-.028*swing*_pace+(.10+.26*_high_hit)*recoil+.10*_rush-.10*_collapse+.22*_coil-_feeding*(.21+.047*sin(_age*15.65)),
 		tracking*.5-.32*twist,hand*.07*_coil-.047*swing*_pace-.22*_collapse*fall_side)
 	_expression(delta,recoil)
 	var pressure := Vector4.ZERO

@@ -14,6 +14,53 @@ func enter(keys: Array, season: int) -> void:
 	game.preparation.remaining=0.001
 	for frame in 114: await physics_frame
 
+func fishing(prior: Array) -> void:
+	await enter(prior,3)
+	var round=game._night.round
+	var cove=game._night.field
+	check(cove.task=="cove", "Cove patrol takes the two nets first")
+	var bear=game._night.pack.Bear.new()
+	cove.add_child(bear)
+	bear.deploy(777,"grizzly","gate",2,Vector3(24.68,0,-8.),Vector3.RIGHT,0)
+	var catchment=cove.forage
+	check(not cove.steal(bear),"A bear cannot take an empty basket")
+	var prize: Node3D = catchment._catch[1]
+	catchment.store(1)
+	check(cove.steal(bear) and catchment._fish==prize,"The first full net is at risk on either side")
+	var hp: int = cove.strength
+	cove.defend(cove.CELLAR,"catch")
+	catchment.advance(.52,cove)
+	bear.pelt.tick_pose(.033,game._player.position,true,true)
+	catchment._process(0.)
+	check(prize.global_position.distance_to(bear.pelt.mouth().origin)<.002,"The salmon follows the jaw")
+	bear.hp -= 1
+	catchment.advance(.016,cove)
+	check(catchment.saved==1 and catchment.thief==null and cove.strength==hp,"An interrupted theft saves the catch")
+	for i in 145: catchment.advance(1./60.,cove)
+	check(catchment._falling.is_empty() and prize.position.y<.16,"Released fish falls onto the ice")
+	catchment.store(0)
+	check(cove.steal(bear),"A second full basket can be raided")
+	bear.position=Vector3(18.9,0,-9)
+	catchment.advance(.1,cove)
+	check(bear.state=="feed" and cove.strength==hp,"The keeper can still interrupt the feeding bear")
+	bear.left=.23
+	catchment.advance(.1,cove)
+	check(catchment.stolen==1 and cove.strength==hp-27 and not bear.pelt.fishing,"Only a finished meal costs fish")
+	bear.position=cove.Curing.SLOT-Vector3.UP*1.12
+	await physics_frame
+	check(not cove.smoker.passage(),"The shutter stops for a bear")
+	bear.position.x-=3.
+	await physics_frame
+	check(cove.smoker.passage(),"The door is clear after the bear leaves")
+	check(not round.objective_done,"Food theft cannot complete a mission")
+	cove.complete = true
+	catchment.advance(2.4,cove)
+	catchment._spent=1
+	check(not cove.steal(bear),"A closed smokehouse protects the remaining fish")
+	app._leave()
+	for q in 6: await physics_frame
+
+
 func shelter() -> void:
 	var rescue = preload("res://raids/trail/relief.gd").new()
 	game.add_child(rescue)
@@ -67,7 +114,9 @@ func run():
 	check(game._winter_watch.state.night==5,"A loss consumes only one night")
 	app._leave()
 	for frame in 5: await physics_frame
-	prior.append_array(["pine","cove"])
+	prior.append("pine")
+	await fishing(prior)
+	prior.append("cove")
 	await enter(prior,4)
 	var field=game._night.field
 	check(game._night.district=="flats" and field.freeze_time==10.0,"Storm shortens the sluice window")

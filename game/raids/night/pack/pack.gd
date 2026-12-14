@@ -620,6 +620,7 @@ func _read_pack(player: Node3D) -> void:
 
 
 func _approach(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
+	if worksite and route_name=="cove" and worksite.forage.flee(b,delta,paths): return
 	if worksite and route_name=="flats" and not b.snagged and b.kind!="old_red":
 		var away: Vector3 = worksite.vent(b.global_position)
 		if not away.is_zero_approx():
@@ -735,6 +736,7 @@ func _contact(b:Bear,player:Node3D,opened:Dictionary) -> void:
 		"cargo":
 			# A lunge commits to its start point. A moving wagon can escape it.
 			if worksite and worksite.cargo.distance_to(b.committed)<1.2 and feet.distance_to(worksite.cargo)<2.22 and _exposed(b,worksite.cargo):
+				if route_name=="cove" and worksite.steal(b): return
 				worksite.strike(13 if b.kind=="cub" else 22)
 		"player":
 			var to:=player.global_position-feet
@@ -831,6 +833,9 @@ func _step(b:Bear,delta:float,player:Node3D,opened:Dictionary) -> void:
 			b.settle_impact(delta)
 			b.pelt.set_pose("stagger", minf(1.0, b.left * 4.0))
 			if b.left <= 0.0: b.state = "approach"
+		"feed":
+			b.pelt.set_pose("feed")
+			if b.left<=0: b.state="approach"
 		"rest":
 			b.pelt.set_pose("idle")
 			if b.left<=0:b.state="approach"
