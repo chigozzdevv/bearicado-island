@@ -13,6 +13,7 @@ uniform vec3 coat_scale_squared = vec3(1.0);
 uniform bool winter_finish = false;
 uniform bool plaits = false;
 uniform mat3 drape = mat3(1.);
+uniform vec3 plait_pull = vec3(0.);
 varying vec3 garment_position;
 varying vec3 garment_normal;
 
@@ -42,7 +43,8 @@ void vertex() {
 	garment_normal = NORMAL;
 	if (plaits) {
 		float loose = 1.0-smoothstep(-.008,.112,VERTEX.y);
-		VERTEX = mix(VERTEX,drape*VERTEX,loose);
+		float ends = smoothstep(.045,.275,-VERTEX.y);
+		VERTEX = mix(VERTEX,drape*VERTEX,loose) + plait_pull*ends;
 		NORMAL = normalize(mix(NORMAL,drape*NORMAL,loose));
 	}
 	if (loose_hem) {

@@ -51,6 +51,19 @@ func run() -> void:
 			for i in 24: actor._process(1.0/60)
 			check(actor._eyes and actor._skin and actor._blink_index>=0 and actor._strain>0.7, id + " has working eyes and expression")
 			check(actor._eyes.position == Vector3.ZERO and actor._cornea.get_shader_parameter("focus") != Vector2.ZERO, id + " looks around without displacing the eye mesh")
+			if actor._hair and role == "wall":
+				const Wear := preload("res://characters/visuals/winter_wear.gd")
+				var tip := Wear._plait_axis(1.,1.)
+				var drape: Basis = actor._hair.get_shader_parameter("drape")
+				var pull: Vector3 = actor._hair.get_shader_parameter("plait_pull")
+				var end: Vector3 = actor._head.basis.orthonormalized() * (drape * tip + pull)
+				check(end.distance_to(tip)<.055 and end.z>-.222 and end.y<-.181,
+					id+" keeps braid ends against the coat during a sudden turn")
+				var before: Vector3 = actor._hang
+				actor.set_motion(3.2)
+				for i in 12: actor._process(1.0/60)
+				check(before.distance_to(actor._hang)>.002, id+" has moving braid tips while running")
+				actor.set_motion(0.)
 			if role=="wall":
 				actor.set_pose("idle")
 				for i in 190: actor._process(1.0/60)

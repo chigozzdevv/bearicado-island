@@ -147,11 +147,14 @@ static func beard(s: Cut, head:Node3D, dark:=false) -> void:
 # Three locks follow a figure-eight cross section around a common centre.
 # Rising and falling out of phase makes each lock cross the other two in turn.
 static func _plait_axis(u:float, side:float) -> Vector3:
-	var tuck := smoothstep(.66,1.,u)
-	return Vector3(side*(.073+.061*sin(u*1.88)-.022*tuck), .117-.238*u, .035-.128*u-.115*u*u)
+	# Round the scarf first, then fall vertically against the chest.
+	var out := .073 + .057*smoothstep(-.01,.56,u) - .047*smoothstep(.53,1.06,u)
+	var drop := .23*u + .119*pow(maxf(0.,u),2.85)
+	var front := .035 - .201*smoothstep(0.,.86,u)
+	return Vector3(side*out, .117-drop, front)
 
 static func _plait_point(u:float, side:float, phase:float) -> Vector3:
-	var theta := TAU*(u*1.95+.34*u*u)+phase
+	var theta := TAU*(u*2.36+1.08*u*u)+phase
 	var width := .017-.007*u
 	return _plait_axis(u,side)+Vector3(side*width*sin(theta),.002*cos(theta),.57*width*sin(2.*theta))
 
@@ -211,8 +214,8 @@ static func braids(s:Cut,head:Node3D,nut:Color) -> void:
 			var a := TAU*i/53.
 			var n := Vector3(cos(a),0,sin(a))
 			var root := tip+n*.009
-			var mid := tip+n*.014+Vector3(.003*side,-.016,-.011)
-			var end := tip+n*.018+Vector3(.002*side,rng.randf_range(-.051,-.024),-.019)
+			var mid := tip+n*.014+Vector3(.002*side,-.016,-.004)
+			var end := tip+n*.018+Vector3(-.004*side,rng.randf_range(-.048,-.023),.002)
 			_tuft(batch,[root,mid,end],[.002,.0024,.00016],n,nut.lightened(.09*rng.randf()))
 
 static func watch_cap(s:Cut, head:Node3D, scout:bool, has_beard:=true, color:=Color.TRANSPARENT, identity:="") -> void:

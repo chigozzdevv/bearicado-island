@@ -82,6 +82,7 @@ var _coat_inverse := Transform3D.IDENTITY
 var _body_fabric: ShaderMaterial
 var _hem_drive := Vector2.ZERO
 var _hair: ShaderMaterial
+var _hang := Vector3.ZERO
 var _hem_pitch := 0.0
 var _knees: Array[Node3D] = []
 var _boots: Array[Node3D] = []
@@ -863,8 +864,13 @@ func _update_face(delta: float, run: float, glance := Vector2.ZERO) -> void:
 	if _hair:
 		# Roots follow the skull. Loose ends fall over the collar and lag a turn.
 		var twist := _head.basis.orthonormalized().transposed()
-		var sway := .052*_pace*sin(TAU*_cycle-.58) + .09*_turn
-		_hair.set_shader_parameter("drape",twist*Basis(Vector3.UP,sway))
+		var down := _body.global_basis.orthonormalized().transposed()*Vector3.DOWN
+		var sway := .014*_pace*sin(TAU*_cycle-.58) + .022*_turn
+		var lean := minf(0.,down.z*.115) - _pace*.008
+		var pull := Vector3(.094*down.x+sway, (1.+down.y)*.105, lean)
+		_hang = _hang.lerp(pull,1.-exp(-delta*9.))
+		_hair.set_shader_parameter("drape",twist)
+		_hair.set_shader_parameter("plait_pull",twist*_hang)
 	if _blink_index >= 0 and near:
 		_blink_in -= delta
 		var closed := 0.0
