@@ -41,7 +41,22 @@ func simulate(frames:int,opened:Dictionary) -> void:
 		pack.advance(STEP,player,opened)
 		elapsed.append((Time.get_ticks_usec()-before)*.001)
 
+func connected_entries() -> void:
+	var trail := Pack.Paths.new(Vector3.ZERO)
+	trail._checked = trail.WIDTH*trail.WIDTH
+	var pocket := Vector2i(12,-5)
+	var at := trail._point(pocket)
+	for x in range(-1,2):
+		for z in range(-1,2):
+			if x!=0 or z!=0: trail._grid.set_point_solid(pocket+Vector2i(x,z),true)
+	var entry := trail.spawn(at,Vector3.ZERO)
+	var route := trail._grid.get_id_path(trail._cell(entry),Vector2i.ZERO)
+	check(route.size()>5 and entry.distance_to(at)<2.33,"A clear pocket behind the mine cannot strand the last bear")
+	var open := Vector3(-3.59,.05,1.43)
+	check(trail.spawn(open,Vector3.ZERO)==open,"Accessible lanes keep their original approach")
+
 func run() -> void:
+	connected_entries()
 	var island:=Winter.new()
 	root.add_child(island)
 	root.add_child(player)

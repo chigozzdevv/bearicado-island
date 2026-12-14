@@ -80,9 +80,18 @@ func _open(point:Vector3) -> Vector2i:
 				out=other
 	return out
 
-func spawn(at: Vector3) -> Vector3:
-	if _checked<WIDTH*WIDTH or not _grid.is_point_solid(_cell(at)): return at
-	return _point(_open(at))+Vector3.UP*0.08
+func spawn(at: Vector3,approach: Vector3) -> Vector3:
+	if _checked<WIDTH*WIDTH: return at
+	# Work outwards from the playable clearing. A passable cell beyond a
+	# cliff or a closed gate may still be cut off from the entire fight.
+	var start := _open(approach)
+	var end := _cell(at)
+	if _grid.is_point_solid(start): return at
+	var path := _grid.get_id_path(start,end,true)
+	if path.is_empty(): return at
+	var landing := path[path.size()-1]
+	if landing==end: return at
+	return _point(landing)+Vector3.UP*.08
 
 func waypoint(bear, goal:Vector3,delta:float) -> Vector3:
 	if not _waiting and _checked<WIDTH*WIDTH: return goal
@@ -114,7 +123,7 @@ func waypoint(bear, goal:Vector3,delta:float) -> Vector3:
 	var start:=_open(at)
 	var end:=_open(goal)
 	if _grid.is_point_solid(start) or _grid.is_point_solid(end) or start==end: return goal
-	var route:=_grid.get_id_path(start,end)
+	var route:=_grid.get_id_path(start,end,true)
 	for cell in route:
 		var step:=_point(cell)
 		if trace.path.is_empty() and at.distance_to(step)<0.57: continue

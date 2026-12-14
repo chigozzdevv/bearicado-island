@@ -234,7 +234,7 @@ func _trail_route(b: Bear) -> void:
 			"pass": raider = b.kind=="grizzly" and b.id%2==1
 			"flats": raider = b.slot%2==0 if worksite.stage>=5 else b.global_position.z>24
 			"wharf": raider = b.slot!=1 if worksite.stage==4 else b.global_position.z<2.0
-		if paths: b.global_position=paths.spawn(b.global_position)
+		if paths: b.global_position=paths.spawn(b.global_position,worksite.START)
 		if freeze in ["frost","red","storm"] and b.kind=="cub": raider=true
 		if b.kind!="old_red" and (raider or b.id==1): b.assignment="raider"
 		if b.id%3==0 and b.kind!="old_red": b.assignment="pursue"
