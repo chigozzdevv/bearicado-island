@@ -596,6 +596,10 @@ func _show() -> void:
 	_hud.low_health(round.player_health,_clock)
 	_indicator(look)
 	_hud._aim.integrity(posts.meter("gate",camera),posts.meter("river",camera))
+	_guide_player(camera)
+	_hud._waypoint.clear_foreground(camera,pack,get_process_delta_time())
+
+func _guide_player(camera: Camera3D) -> void:
 	if departure and departure.travelling:
 		departure.guide(_hud,camera)
 		return

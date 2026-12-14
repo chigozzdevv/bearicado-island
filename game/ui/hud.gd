@@ -575,6 +575,7 @@ func night_controls(on: bool) -> void:
 	_route.reset()
 	_hands_busy = false
 	_night = on
+	_waypoint.self_modulate.a = 1.0
 	if not on: _price_tick.clear(_market)
 	if on:
 		dialogue.stop()

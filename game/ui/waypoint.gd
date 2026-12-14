@@ -6,6 +6,7 @@ const GOLD := Color("#ffc66b")
 const LIGHT := Color("#fff0ba")
 const HALF := 24.0
 var _edge := Vector2.ZERO
+var _range := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -14,6 +15,7 @@ func _ready() -> void:
 
 func point_to(camera: Camera3D, world: Vector3, area: Vector2, notice: Control) -> void:
 	var local := camera.to_local(world)
+	_range = local.length()
 	var middle := area * 0.5
 	var point: Vector2
 	var edge := Vector2.ZERO
@@ -42,6 +44,17 @@ func point_to(camera: Camera3D, world: Vector3, area: Vector2, notice: Control) 
 		_edge = edge
 		queue_redraw()
 	show()
+
+# Keep the marker off a nearby animal. The map and edge cue stay readable
+# even when the direct path to the destination is blocked.
+func clear_foreground(camera: Camera3D, pack: Node3D, delta: float) -> void:
+	if not visible or not _edge.is_zero_approx():
+		self_modulate.a = 1.0
+		return
+	var ray := camera.project_ray_normal(get_global_rect().get_center())
+	var covered: bool = pack.on_target(camera.global_position,ray,minf(_range,5.0),false)
+	self_modulate.a = move_toward(self_modulate.a,0. if covered else 1.,delta*(15. if covered else 6.))
+
 
 func _draw() -> void:
 	var center := size*0.5

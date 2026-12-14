@@ -465,6 +465,7 @@ func challenge() -> void:
 	var across := raised + Vector3.LEFT*3.0
 	check(pack.on_target(across,Vector3.RIGHT,45.,false) and not pack.on_target(across+Vector3.UP*2.,Vector3.RIGHT,45.,false),"The reticle follows the head through the rise")
 	await simulate(8,{})
+	check_marker(across,raised)
 	check(scout.state=="flank","The smaller animal gives the charge room")
 	var line := boss.committed
 	var before := player_hits
@@ -476,6 +477,31 @@ func challenge() -> void:
 	check(boss.pelt._rise<.005 and boss._body.position.z<.004,"The shoulder comes down with the forepaws")
 	pack.clear()
 	pack.route_name = ""
+
+
+func check_marker(eye: Vector3, focus: Vector3) -> void:
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = eye
+	camera.look_at(focus)
+	var pin := preload("res://ui/waypoint.gd").new()
+	root.add_child(pin)
+	var area := root.get_visible_rect().size
+	var line := (focus-eye).normalized()
+	pin.point_to(camera,eye+line*7.,area,null)
+	pin.position = camera.unproject_position(focus)-pin.size*.5
+	pin.clear_foreground(camera,pack,.1)
+	check(pin.self_modulate.a==0.,"A bear in the foreground obscures the destination")
+	pin.point_to(camera,eye+line,area,null)
+	pin.position = camera.unproject_position(focus)-pin.size*.5
+	pin.clear_foreground(camera,pack,.2)
+	check(pin.self_modulate.a==1.,"A bear beyond the destination leaves the marker visible")
+	pin.point_to(camera,eye-line*3.,area,null)
+	pin.self_modulate.a = 0.
+	pin.clear_foreground(camera,pack,.01)
+	check(pin.self_modulate.a==1. and pin._edge!=Vector2.ZERO,"Turning away restores the edge cue immediately")
+	pin.free()
+	camera.free()
 
 
 func charge_trials() -> void:
