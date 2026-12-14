@@ -166,12 +166,9 @@ func _ready() -> void:
 	_credits.ok_button_text = "Back to chart"
 	_credits.exclusive = true
 	_root.add_child(_credits)
-	var credits_text := RichTextLabel.new()
-	credits_text.bbcode_enabled = true
-	credits_text.fit_content = true
-	credits_text.custom_minimum_size.x = 285
-	credits_text.text = "[b]Bearicado Island[/b]\n\nDefender head scan by Lee Perry-Smith / Infinite-Realities. Adapted geometry and textures. [url=https://github.com/mrdoob/three.js/tree/r178/examples/models/gltf/LeePerrySmith]Scan source[/url] · [url=https://creativecommons.org/licenses/by/3.0/]CC BY 3.0[/url]\n\nCrew faces use MakeHuman assets. [url=https://static.makehumancommunity.org/about/license.html]MakeHuman license[/url]\n\nWinter panorama and surface photographs by Poly Haven contributors. [url=https://polyhaven.com/a/lago_disola]Lago d’Isola[/url] · [url=https://polyhaven.com/license]CC0[/url]"
-	credits_text.meta_clicked.connect(func(link: Variant) -> void: OS.shell_open(str(link)))
+	var credits_text := preload("res://ui/credits.gd").new()
+	credits_text.fit_content = false
+	credits_text.custom_minimum_size = Vector2(285, 165)
 	_credits.add_child(credits_text)
 	_chart_label = _label("ISLAND CHART", 13, MUTED)
 	_chart_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
