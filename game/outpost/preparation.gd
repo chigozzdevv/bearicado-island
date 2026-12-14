@@ -381,6 +381,7 @@ func _draw(delta: float) -> void:
 		elif plan.get("journey")=="lamps": task = "Collect timber for the fires"
 	elif target=="bell" and not running and not stores.is_empty():
 		task = "Bring supplies to the bell"
+	_hud.working = _game._night.action.busy and _game._night.repair_held
 	if _service != "":
 		_hud.context_action("use","")
 		_hud._action.legend = "CREW" if _service=="crew" else "TRADE"

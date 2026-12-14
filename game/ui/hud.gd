@@ -34,6 +34,7 @@ const TOUCH_SWAP := Rect2(-326,-287,102,102)
 const TOUCH_USE := Rect2(-189,-358,112,112)
 const TOUCH_GUIDE := Rect2(-196,-220,126,126)
 var is_touch := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
+var working := false
 var _root := Control.new()
 var _play := Control.new()
 var _touch_pad := Pad.new()
@@ -226,9 +227,18 @@ func clear_guide() -> void:
 	_radar.point = Vector2.INF
 	_waypoint.hide()
 
+func _in_progress(verb: String) -> String:
+	if verb == "deliver and ring": return "Ringing the bell"
+	var start := verb.get_slice(" ",0)
+	var stem := start
+	if start == "tie": stem = "ty"
+	elif start in ["slip","trip","fit","set"]: stem += start.right(1)
+	elif start.ends_with("e") and not start.ends_with("ee"): stem = start.left(-1)
+	return stem.capitalize() + "ing" + verb.substr(start.length())
+
 # Replace the task with the action in the same line once in reach.
 func hold_prompt(verb: String, progress: float, kind := "use") -> String:
-	var prompt := ("Tap to " if is_touch else "E · ") + verb
+	var prompt := _in_progress(verb) if working else ("Tap to " if is_touch else "E · ") + verb
 	context_action(kind, prompt)
 	_action.legend = ""
 	_action.disabled = false

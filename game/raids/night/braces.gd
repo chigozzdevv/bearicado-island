@@ -113,6 +113,7 @@ func advance(night, delta: float) -> void:
 	var goal: Vector3 = night.posts.position_for(target)
 	hud.situate(at,-camera.global_basis.z,goal,false,PackedVector2Array())
 	hud.guide(camera,goal+Vector3.UP*1.6,post == target)
+	hud.working = working
 	var action := "Brace gate or river"
 	if post.is_empty():
 		hud.context_action("")

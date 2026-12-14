@@ -123,6 +123,10 @@ func run() -> void:
 			hud.guide(eye, Vector3(0,0,-1),true)
 			var prompt := hud.hold_prompt("take supplies",0.5)
 			check(not pin.visible and not hud._verb.visible and prompt == "Tap to take supplies" and hud._action.fill == 0.5, "Touch uses one tap prompt in reach")
+			hud.working = true
+			check(hud.hold_prompt("help Tova up",0.26)=="Helping Tova up" and hud._action.fill==0.26, "One tap starts a lift and replaces the prompt")
+			check(hud.hold_prompt("free Mara’s sled",0.53)=="Freeing Mara’s sled" and hud.hold_prompt("tie the line",0.41)=="Tying the line","Work labels keep the character name and action")
+			hud.working = false
 			hud.clear_guide()
 			check(not hud._radar.goal.is_finite() and not pin.visible,"Completed tasks clear the active destination")
 			eye.queue_free()
@@ -237,7 +241,9 @@ func desktop_play() -> void:
 	var use: Vector2 = hud._action.get_global_rect().get_center()
 	click(use,true)
 	click(use,false)
-	for i in 95: await physics_frame
+	for i in 19: await physics_frame
+	check(hud.working and "Collecting timber" in hud._condition.text and not game._night.action.visible,"A released click keeps moving and hides both the prompt and the glow")
+	for i in 76: await physics_frame
 	check(game.preparation.stores.has("timber") and not game._night.repair_held, "One click collects timber and releases")
 	check(not game.preparation._pickups.timber.visible and game.preparation._pickups.stock.visible and hud._waypoint.visible and "Collect supplies" in hud._condition.text, "The bench clears and the one marker moves to supplies")
 	check(hero._hands._field.timber.is_visible_in_tree() and not hero._hands._field.lamp.visible,"The right hand carries the bundle to the next pickup")

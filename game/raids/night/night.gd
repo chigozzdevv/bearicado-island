@@ -549,6 +549,7 @@ func _show() -> void:
 	var look := -camera.global_basis.z
 	var aim: Vector3 = pack.closest_in_cone(camera.global_position,look,32 if rifle else BLADE_REACH + 0.6,3.8 if rifle else 24.0)
 	_player.aim_scale = .62 if aim.is_finite() else 1.0
+	_hud.working = action.busy and repair_held
 	_hud.update_night(round,rifle,mag,reserve,_reload,maxf(_cooldown,_switch),_aurora,_power,aim.is_finite(),false)
 	_hud.show_pack(pack.positions(),_player.global_position,look)
 	_hud.low_health(round.player_health,_clock)
