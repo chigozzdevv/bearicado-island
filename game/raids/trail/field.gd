@@ -7,7 +7,7 @@ const Villagers := preload("res://outpost/villagers.gd")
 const ESCORT_RANGE := 6.3
 const LIGHTS := [Vector3(-15,0.05,16), Vector3(-17,0.05,24), Vector3(-5.5,0.05,23.9)]
 const PATH := [Vector3(-16,0,21),Vector3(-18,0,17),Vector3(-17.35,0,14.1),Vector3(-10,0,13),Vector3(-2,0,13),Vector3(0,0,11.6)]
-const PILES := [Vector3(3.45,0.05,13.4),Vector3(-11.3,0.05,14.1)]
+const PILES := [Vector3(3.45,0.05,14.31),Vector3(-11.3,0.05,14.1)]
 var stocked := false
 const Watchfire := preload("res://world/scenery/watchfire.gd")
 const Batch := preload("res://world/scenery/batch.gd")
@@ -136,8 +136,10 @@ func _charge(delta: float, holding: bool, seconds: float) -> bool:
 func _time_left() -> float:
 	return (115.0 if stocked else 96.0) - _elapsed
 
-func _waiting_to_refuel() -> bool:
-	return loaded and lamps[0].fuel > 0.69
+func _fire_supplied() -> bool:
+	# Ask for a bundle only once there is room. A bundle already in hand
+	# can always be laid on the fire, even after an interrupted approach.
+	return not loaded and (lamps[0].fuel>.76 or wood.empty())
 
 func hand_position(at: Vector3) -> Vector3:
 	match task:
@@ -147,7 +149,7 @@ func hand_position(at: Vector3) -> Vector3:
 		"guide":
 			if stage == 0: return tova._elbows[0].to_global(Human.WRIST)
 		"last":
-			if objective==PASSAGE or _waiting_to_refuel(): return Vector3.INF
+			if objective==PASSAGE or _fire_supplied(): return Vector3.INF
 			if not loaded: return wood.handle()
 			return lamps[0].rim(at)
 		"lamps":
@@ -252,14 +254,14 @@ func advance(delta: float, state, player, holding: bool) -> void:
 				objective = wood.choose(feet)
 				use = false
 			wood.burn(delta,FIRE)
-			if not loaded and wood.empty(): return
+			if _fire_supplied(): return
 			if not loaded and not holding:
 				var next := wood.choose(feet)
 				if next!=objective:
 					_tend = 0.
 					work = 0.
 					objective = next
-			var charged := _charge(delta, use and not _waiting_to_refuel(), 1.15)
+			var charged := _charge(delta, use, 1.15)
 			if loaded:
 				haul.lower(FIRE+Vector3.UP*Woodpile.HEIGHT,1.0 if charged else work,.22)
 			if charged:
@@ -322,7 +324,7 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 				action = "light the last signal fire" if stage == LIGHTS.size()-1 else "light the signal fire"
 			else:
 				escort = true
-				instruction = "Keep Tova safe" if found else "Find Tova"
+				instruction = "Protect Tova" if found else "Find Tova"
 		"guide":
 			if stage == 0:
 				action = "help Tova up"
@@ -337,7 +339,7 @@ func draw_status(hud, camera: Camera3D, feet: Vector3) -> void:
 				instruction = "Return to the ridge"
 				escort = true
 				reached = false
-			elif _waiting_to_refuel() or (not loaded and wood.empty()):
+			elif _fire_supplied():
 				instruction = "Hold the ridge"
 			else:
 				action = "feed the fire" if loaded else "fetch timber"

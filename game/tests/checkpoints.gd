@@ -65,14 +65,22 @@ func run() -> void:
 	game._hud._replay.pressed.emit()
 	await physics_frame
 	check(game._night.journey == "last" and game._night.field.lamps[0].fuel > 0.90, "Retry rekindles the fire")
-	check_wood(game._night.field)
+	game._night._started = false
+	await check_wood(game._night.field,game._player)
 	app.queue_free()
 	await process_frame
 	quit(1 if failures else 0)
 
 
-func check_wood(field) -> void:
+func check_wood(field,keeper) -> void:
 	var wood = field.wood
+	check(not field.hand_position(field.FIRE).is_finite(),"A full fire doesn't ask for a new bundle")
+	field.lamps[0].fuel = .75
+	check(field.hand_position(field.FIRE).is_finite(),"The rack opens before the fire burns low")
+	field.loaded = true
+	field.lamps[0].fuel = .94
+	check(field.hand_position(field.FIRE).is_finite(),"A carried bundle can always go straight to the fire")
+	field.loaded = false
 	var delivered := true
 	var distinct := true
 	var centres := PackedVector3Array()
@@ -88,6 +96,7 @@ func check_wood(field) -> void:
 			var prop: Node3D = field.haul.item
 			delivered = delivered and prop.to_global(wood.HANDLE).is_equal_approx(point)
 			delivered = delivered and wood.remaining(side)==wood.SIZE-log_index-1
+			if log_index==0: await carry_to_fire(keeper,station,field.FIRE)
 			field.haul.lower(last,1.,.22)
 			wood.drop()
 			delivered = delivered and prop.global_position.is_equal_approx(last)
@@ -96,3 +105,25 @@ func check_wood(field) -> void:
 	check(distinct,"Each rack allows all six handles to be collected in place")
 	check(delivered,"Bundles leave the stack, reach the hearth and burn away")
 	check(wood.empty() and not wood.handle().is_finite(),"Exhausted stock cannot be gathered again")
+
+
+func carry_to_fire(keeper, station: Vector3, fire: Vector3) -> void:
+	var nearest := INF
+	var reached := 0
+	keeper.set_view(0.,0.,true)
+	for offset: float in [-.555,-.111,0.,.555]:
+		for speed: float in [.62,1.]:
+			keeper.position = station+Vector3(signf(station.x)*1.12,.025,offset)
+			keeper.velocity = Vector3.ZERO
+			for i in 270:
+				var to_fire: Vector3 = fire-keeper.position
+				keeper.touch_input = Vector2(to_fire.x,to_fire.z).normalized()*speed
+				await physics_frame
+				var side: Vector3 = keeper.position-station
+				var distance := Vector2(maxf(0.,absf(side.x)-.453),maxf(0.,absf(side.z)-.483))
+				nearest = minf(nearest,distance.length())
+				if keeper.position.distance_to(fire)<1.9:
+					reached += 1
+					break
+	keeper.touch_input = Vector2.ZERO
+	check(reached==8 and nearest>.307, "The keeper clears the rack from %d/8 angles without cutting through it (%.3f m)" % [reached,nearest])

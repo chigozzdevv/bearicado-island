@@ -21,7 +21,8 @@ func build(field: Node3D, winter, piles: Array) -> void:
 	for pos: Vector3 in piles:
 		var frame := Batch.mount(field,winter._materials,"WoodCrib",Watchfire.crib)
 		frame.position = pos
-		winter._solid(field,pos+Vector3.UP*.481,Vector3(.906,.996,.966))
+		var body: StaticBody3D = winter._solid(field,pos+Vector3.UP*.481,Vector3(.906,.996,.966))
+		body.set_meta(&"rack",true)
 		var stack := MultiMesh.new()
 		stack.transform_format = MultiMesh.TRANSFORM_3D
 		stack.mesh = _lift.mesh

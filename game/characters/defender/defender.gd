@@ -125,7 +125,10 @@ func _pass_obstacle(target: Vector3) -> Vector3:
 		var collision := get_slide_collision(i)
 		var body := collision.get_collider() as PhysicsBody3D
 		if not body: continue
-		var post := body.has_meta(&"upright")
+		# A rack is a destination until the load is in hand. After a
+		# pickup the same stick input should take us around its edge.
+		var carrying := body.has_meta(&"rack") and _hands.haul and _hands.haul.item
+		var post := body.has_meta(&"upright") or carrying
 		if not post and body.name!=&"VillagerBody": continue
 		var normal := collision.get_normal()
 		normal.y = 0
@@ -135,7 +138,11 @@ func _pass_obstacle(target: Vector3) -> Vector3:
 		var side := tangent.dot(global_position-body.global_position)
 		var heading := tangent.dot(target.normalized())
 		if post and absf(heading)>.48: continue
-		if post and absf(side)>.058 and absf(heading)<.14:
+		if carrying:
+			# Choose the edge ahead of the keeper. Crossing a hard angle
+			# threshold while sliding can reverse the chosen side every step.
+			if side+heading*1.27<0.: tangent = -tangent
+		elif post and absf(side)>.058 and absf(heading)<.14:
 			if side<0.: tangent = -tangent
 		elif heading<-.001: tangent = -tangent
 		# Keep the check above uneven snow to avoid treating a gentle
@@ -161,7 +168,13 @@ func _physics_process(delta: float) -> void:
 	_impulse = _impulse.move_toward(Vector3.ZERO, 15.0 * delta) if active else Vector3.ZERO
 	planar += _impulse
 	velocity = Vector3(planar.x, 0.0 if is_on_floor() else velocity.y - _gravity * delta, planar.z)
+	# A sharp corner can consume all six slides in floor recovery.
+	# Keep the capsule solid but tighten the contact tolerance for one sweep.
+	var margin := safe_margin
+	if is_on_floor() and get_slide_collision_count()==max_slides and _speed<.08 and target.length_squared()>.45:
+		safe_margin = margin*.15
 	move_and_slide()
+	if safe_margin != margin: safe_margin = margin
 	footing = _surface_under_boot()
 	_speed = (get_real_velocity() * Vector3(1.0, 0.0, 1.0)).length()
 	if not active:
