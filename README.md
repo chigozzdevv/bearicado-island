@@ -1,8 +1,10 @@
 # Bearicado Island
 
-**We’re in a bear market.** On Bearicado Island, you fight bears to keep twelve villagers alive.
+**We’re in a bear market.** On Bearicado Island, the price of SOL decides how many bears you’ll fight tonight.
 
-When SOL falls, the river freezes. The steeper the drop, the more bears cross the ice. Armed with a rifle and a sword, you rescue stranded villagers and defend both entrances until dawn. When SOL recovers, the ice thaws and you can lead expeditions into bear territory.
+When SOL falls, the river freezes. Mara’s still out on the ice with the timber you need to defend the village. A bear is heading straight for her.
+
+Get her home and she’ll fight beside you at the gate.
 
 [![Mara pulls a timber sled across the ice as a bear closes in](art/screenshots/escort.jpg)](art/screenshots/escort.jpg)
 
@@ -10,13 +12,13 @@ When SOL falls, the river freezes. The steeper the drop, the more bears cross th
 
 ## How the CoinGecko API is used
 
-Before you leave the village, the forecast tells you how many bears to expect. In this run, SOL was **1.8% below its 24-hour high**. That meant **14 bears** at the river. A 5% drop would have brought **17**.
+The further SOL falls from its 24-hour high, the more bears cross the ice. In the forecast below, a **1.8% drop** means **14 bears**. A 5% drop would bring **17**.
 
 [![The forecast for Mara’s rescue shows SOL 1.8% below its 24-hour high and 14 bears approaching](art/screenshots/forecast.jpg)](art/screenshots/forecast.jpg)
 
 The server streams SOL/USD from [CoinGecko](https://www.coingecko.com/en/coins/solana) and tracks the 24-hour high and low. The price stays live on screen, but the pack size is set when you leave the village.
 
-When SOL climbs at least 3% from the low and sits less than 3% below the high, the river thaws. The first crossing drops to **12 bears** and expeditions open. [See all river conditions](idea.md#how-sol-changes-the-river).
+When SOL climbs at least 3% from the low and sits less than 3% below the high, the river thaws. You face **12 bears** at the first crossing and can lead expeditions into bear territory. [See all river conditions](idea.md#how-sol-changes-the-river).
 
 ## Your first night
 
@@ -24,7 +26,7 @@ Choose **Play → Proceed**. You have one minute to prepare once you move or int
 
 ### Get Mara across the river
 
-Mara’s sled carries the timber you need to barricade the village. Free it from the ice and walk beside her. Leave her side too soon and the sled stops. Lower the ramp so she can finish crossing while you fight off the bears at the bridge.
+Free Mara’s sled from the ice and walk beside her. Leave her side too soon and the sled stops. Lower the ramp so she can finish crossing while you fight off the bears at the bridge.
 
 ### Rescue Iven
 
