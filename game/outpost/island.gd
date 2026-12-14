@@ -152,6 +152,7 @@ func _framing(page: String) -> void:
 	if not _menu.paused_watch:
 		_village._night.posts.hide_markers()
 		_village._set_watch_crew(true)
+		_village.animate_crew(not map and not _booting)
 		var world = _village.get_node("Winter")
 		world.set_evening(true)
 		world.set_story_weather("hearing" if map else "river")

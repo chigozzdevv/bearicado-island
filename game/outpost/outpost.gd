@@ -270,6 +270,11 @@ func _create_ferry() -> void:
 	_mission.reset_mission()
 	_mission.harbor.water = get_node("Winter")._materials.ocean
 
+func animate_crew(active: bool) -> void:
+	_villagers.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+	_crew.process_mode = _villagers.process_mode if _crew.visible else Node.PROCESS_MODE_DISABLED
+
+
 func _set_watch_crew(on: bool) -> void:
 	for actor: Node3D in [_villagers.runner,_villagers.scout,_crew]:
 		actor.visible = on
@@ -821,7 +826,7 @@ func set_map_open(opened: bool) -> void:
 	_player.active = not opened and not _finished and _director.phase != "prep"
 	_hud.visible = not opened
 	_hud.process_mode = Node.PROCESS_MODE_DISABLED if opened else Node.PROCESS_MODE_INHERIT
-	_villagers.process_mode = Node.PROCESS_MODE_DISABLED if opened else Node.PROCESS_MODE_INHERIT
+	animate_crew(not opened)
 	_bear.process_mode = Node.PROCESS_MODE_DISABLED if opened else Node.PROCESS_MODE_INHERIT
 	if is_instance_valid(_night):
 		_night.repair_held = false

@@ -40,6 +40,14 @@ func run() -> void:
 	game = app._village
 	menu = app._menu
 	await physics_frame
+	var runner = game._villagers.runner
+	var start: Vector3 = runner.position
+	var knee: float = runner._knees[0].rotation.x
+	var flex := 0.0
+	for frame in 44:
+		await physics_frame
+		flex = maxf(flex,absf(runner._knees[0].rotation.x-knee))
+	check(start.distance_to(runner.position)>.35 and flex>.25,"Edda takes animated steps on the title screen")
 	var sweep_clear := true
 	var clearance := PhysicsShapeQueryParameters3D.new()
 	clearance.shape = SphereShape3D.new()
@@ -58,6 +66,7 @@ func run() -> void:
 	check(sweep_clear, "Menu camera clears the village through its entire sweep")
 	menu._continue_story()
 	app._pause()
+	check(not runner.can_process() and not game._crew.can_process(),"Pause stops all village movement")
 	check(contains("Island map") and contains("Resume") and not contains("Crew") and contains("Trading Post"),"Trading Post is available from pause during preparation")
 	app._resume()
 	for station in ["timber","stock"]:
