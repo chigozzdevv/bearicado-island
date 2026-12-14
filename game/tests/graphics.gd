@@ -37,6 +37,20 @@ func _breakable_scenery() -> void:
 	check(plank.position.y < 0.2, "Broken gate falls")
 	winter.reset_gate()
 	check(gate.visible and not plank.visible and plank.transform == winter._gate_rest[0], "Rebuilt gate restores the original boards")
+	var posts := preload("res://raids/night/posts.gd").new()
+	winter.add_child(posts)
+	posts.configure(winter)
+	var sheet := posts._intact
+	var board: Node3D = posts._slats[2]
+	check(sheet.visible and not board.visible and sheet.get_parent()==posts.wicket,"Whole river boards share the turning wicket")
+	var original := board.transform
+	posts.sync({"gate":100,"river":62})
+	check(not sheet.visible and board.visible and original!=board.transform,"The first impact separates the boards")
+	posts.sync({"gate":100,"river":0})
+	check(posts._river_body.collision_layer==0 and board.visible,"The broken wicket opens the physical lane")
+	posts.sync({"gate":100,"river":100})
+	check(sheet.visible and not board.visible and board.transform==original and posts._river_body.collision_layer==1,"River repairs restore the intact wicket and collision")
+	posts.free()
 	var store := preload("res://raids/night/storehouse.gd").new()
 	winter.add_child(store)
 	store.build(winter._materials)

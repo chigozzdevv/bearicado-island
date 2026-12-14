@@ -1,6 +1,7 @@
 extends Node3D
 ## The two night obstacles sit in the openings of the existing winter palisade.
 
+const Geometry := preload("res://world/geometry.gd")
 const Sculpt := preload("res://characters/visuals/mesh.gd")
 const GATE := Vector3(0, 0, 10.05)
 const RIVER := Vector3(12.6, 0.10, 2.03)
@@ -18,6 +19,7 @@ var _falls: Dictionary = {}
 var _river: Node3D
 var _river_body: StaticBody3D
 var wicket: Node3D
+var _intact: MeshInstance3D
 var _slats: Array[Node3D] = []
 var _rest: Array[Transform3D] = []
 var _crossrails: Node3D
@@ -195,8 +197,30 @@ func _solid(parent: Node3D, where: Vector3, size: Vector3) -> StaticBody3D:
 	body.position = where
 	return body
 
+# The wicket swings as one until the first impact. The individual boards
+# retain their poses and collision anchor for repairs and breakage.
+func _intact_wicket(grain: ShaderMaterial, cached: bool) -> void:
+	var library := Geometry.library()
+	if not cached:
+		var pieces := {}
+		for part: MeshInstance3D in _river.find_children("Mesh","MeshInstance3D",true,false):
+			pieces[_river.get_path_to(part.get_parent())] = part.mesh
+		library["bridge/slats"] = pieces
+	if not library.has("bridge/wicket"):
+		var craft := SurfaceTool.new()
+		craft.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for piece: Node3D in _slats + [_crossrails]:
+			craft.append_from(piece.get_node("Mesh").mesh,0,piece.transform)
+		library["bridge/wicket"] = craft.commit()
+	_intact = MeshInstance3D.new()
+	_intact.name = "Whole"
+	_intact.mesh = library["bridge/wicket"]
+	_intact.material_override = grain
+	wicket.add_child(_intact)
+
 func _make_river() -> void:
-	var craft := Sculpt.new()
+	var compact: bool = _winter._mobile
+	var craft := Sculpt.new(false,"bridge/slats" if compact else "")
 	var frame := Sculpt.joint(_river, Vector3.ZERO, "WingRails")
 	for side: float in [-1, 1]:
 		for depth: float in [0.0, -0.93]:
@@ -224,7 +248,7 @@ func _make_river() -> void:
 		craft.box(board,Vector3(0.043,high + 0.01,0),Vector3(0.15,0.035,0.17),SNOW)
 		for face: float in [-1, 1]:
 			for y: float in [0.4, 0.91]:
-				craft.oval(board,Vector3(0,y,face * 0.091),Vector3(0.045,0.052,0.026),IRON)
+				craft.taper(board,Vector3(0,y,face*.082),Vector3(0,y,face*.104),.024,.018,IRON,8)
 		if index in [1, 4, 7]:
 			_cracks.river.append(_split(craft,board,Vector3(0,0.91,0),0.087))
 		_slats.append(board)
@@ -234,12 +258,13 @@ func _make_river() -> void:
 		craft.box(_crossrails,Vector3(0,y,-0.117),Vector3(2.98,0.115,0.105),OAK.darkened(0.19))
 	var diagonal := Vector3(1.36,0.87,0.096) - Vector3(-1.36,0.39,0.096)
 	craft.box(_crossrails,Vector3(0,0.68,0.096),Vector3(diagonal.length(),0.14,0.075),OAK,Vector3(0,0,atan2(diagonal.y,diagonal.x)))
-	craft.bake()
+	craft.bake(_river)
 	var grain := ShaderMaterial.new()
 	grain.shader = preload("res://story/crossing/surface.gdshader")
 	grain.set_shader_parameter("boards",preload("res://assets/textures/timber.jpg"))
 	for piece: MeshInstance3D in _river.find_children("Mesh","MeshInstance3D",true,false):
 		piece.material_override = grain
+	if compact: _intact_wicket(grain,craft.prepared)
 	_dust = CPUParticles3D.new()
 	_dust.position = Vector3(0,0.85,0)
 	_dust.emitting = false
@@ -286,8 +311,12 @@ func _split(craft: RefCounted, board: Node3D, where: Vector3, depth: float) -> N
 func _river_damage(hp: int) -> void:
 	_river_body.collision_layer = 1 if hp > 0 else 0
 	var strain := 1.0 - float(hp) / float(maximum.river)
+	if _intact:
+		_intact.visible = strain == 0.
+		_crossrails.visible = not _intact.visible
 	for index in _slats.size():
 		var board := _slats[index]
+		if _intact: board.visible = not _intact.visible
 		board.transform = _rest[index]
 		var sign_x := -1.0 if index < 4 else 1.0
 		if hp == 0:
