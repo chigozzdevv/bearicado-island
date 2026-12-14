@@ -24,6 +24,27 @@ static func prepare(parent: Node3D, palette: Dictionary) -> void:
 	Batch.mount(parent,palette,"LogChock",chock)
 	Batch.mount(parent,palette,"RailBed",rail_bed)
 	Batch.mount(parent,palette,"RailWheel",rail_wheel)
+	Batch.mount(parent,palette,"BirchBundle",kindling)
+
+
+static func kindling(g: Batch) -> void:
+	for i in 8:
+		var outer := Vector3.UP.rotated(Vector3.RIGHT,TAU*i/7.)*.082 if i<7 else Vector3.ZERO
+		var length := .26+.031*sin(4.34*i)
+		var a := outer + Vector3.LEFT*length
+		var b := outer + Vector3.RIGHT*(.273+.028*cos(5.41*i))
+		var bark := BARK.lerp(Color("b2966d"),.41+.36*cos(2.81*i))
+		g.pole(a,b,.04,.038,bark,7,Batch.WOOD,false)
+		g.pole(a,a+Vector3.RIGHT*.004,.039,.037,RINGS,7)
+		g.pole(b,b+Vector3.LEFT*.004,.036,.035,LINEN,7)
+		var twig := outer*.88
+		g.pole(a.lerp(b,.18)+twig*.52,a.lerp(b,.84)+twig*.53,.009,.006,LINEN.darkened(.16),4)
+	for side in [-1,1]:
+		var edge: Vector3 = Vector3.RIGHT*.161*side
+		g.ring(edge,Vector3.RIGHT,.12,.012,LINEN,14)
+		g.ring(edge+Vector3.RIGHT*.018,Vector3.RIGHT,.12,.009,RINGS,14)
+		g.pole(edge+Vector3.UP*.117,Vector3(side*.07,.176,0),.014,.013,RINGS)
+	g.pole(Vector3(-.075,.176,0),Vector3(.075,.176,0),.022,.022,BARK,10,Batch.WOOD)
 
 
 static func _frame(g: Batch) -> void:

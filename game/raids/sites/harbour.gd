@@ -34,13 +34,12 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 				port.set_stage("carry")
 				var lens: Node3D = port._sled_lens
 				lens.show()
-				lens.global_basis = port._fitted_cartridge.global_basis
-				sling(lens,0.95)
+				haul.take(lens,Vector3.DOWN*.056,Vector3(-.239,-.165,-.475),Basis(Vector3.UP,.23),.63)
 				cue.call("lens_latch",objective+Vector3.UP,-9.0)
 				step(Vector3(_service.x,0,_service.z),"Fit the lens at the beacon","fit the lens","press")
 		1:
 			var fitted := progress(delta,using,2.28,0.57)
-			unload(_service,work,0.12,false)
+			haul.lower(_service,work,.12,port._fitted_cartridge.global_basis)
 			if fitted:
 				port.set_stage("inbound")
 				port.ring_bell()
@@ -75,12 +74,12 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 				var medicine: Node3D = port._cases[1]
 				medicine.reparent(self)
 				medicine.rotation = Vector3.ZERO
-				sling(medicine,0.69)
+				haul.take(medicine,Vector3(.09,.493,0),Vector3(-.30,-.178,-.673),Basis(Vector3.RIGHT,.12))
 				step(JETTY,"Bring the medicine ashore")
 		4:
 			if _unloading>0 or (at.distance_to(JETTY)<1.04 and at.z<25.15):
 				_unloading = minf(1.0,_unloading+delta*1.95)
-				unload(LANDING,_unloading,0.16)
+				haul.lower(LANDING,_unloading,.16)
 				if _unloading>=1.0:
 					defend(LANDING,"medicine")
 					earned(state,"Protect the medicine",0)
@@ -89,7 +88,6 @@ func hand_position(_at: Vector3) -> Vector3:
 	match stage:
 		0: return port._sled_lens.global_position+Vector3.UP*0.045
 		1:
-			if work>0: return port._sled_lens.global_position + port._fitted_cartridge.global_basis.z*0.055
 			return _service
 		3: return Fleet.MOOR+Vector3(0.13,0.61,0)
 	return Vector3.INF

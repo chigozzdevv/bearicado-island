@@ -18,6 +18,8 @@ var _arms: Array[Node3D] = []
 var _sleeves: Array[Node3D] = []
 const Reach := preload("res://characters/defender/reach.gd")
 var reach: Reach
+const Portage := preload("res://characters/defender/portage.gd")
+var haul: Portage
 var _depth: Array[ShaderMaterial] = []
 var _shift := Vector3.ZERO
 var _plant := 0.0
@@ -169,6 +171,7 @@ func set_night_lantern(enabled: bool) -> void:
 
 func night_weapon(enabled: bool, rifle: bool, animate_switch: bool) -> void:
 	_night = enabled
+	if not enabled: haul = null
 	_rifle_selected = enabled and rifle
 	_switch_left = .22 if animate_switch else 0.0
 	_reload_age = 1.5
@@ -325,6 +328,7 @@ func _update_pose(delta: float) -> void:
 		curl = reach.apply(get_parent(),left,right,curl,_night)
 		for surface in _depth:
 			surface.set_shader_parameter("world_contact",smoothstep(0.78,1.0,reach.weight))
+	if haul: curl = haul.pose(delta,get_parent(),left,right,curl,self)
 	_left_glove.set_blend_shape_value(0, curl)
 	for i in _arms.size():
 		var forearm := _sleeves[i]

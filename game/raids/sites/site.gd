@@ -23,11 +23,7 @@ var alarm := 0.0
 var _chips: CPUParticles3D
 var _state
 var _stocked := false
-var _belt := Vector3.ZERO
-var _bundle: Node3D
-var _sling_from: Vector3
-var _lifted := 0.0
-var _offset := 0.0
+var haul := preload("res://characters/defender/portage.gd").new()
 
 func start(winter, sound: Callable, spec: Dictionary) -> void:
 	task = spec.relief
@@ -110,30 +106,7 @@ func advance(delta: float, state, player, use: bool) -> void:
 	alarm = maxf(0.0,alarm-delta)
 	var at: Vector3 = player.global_position
 	world.get_node("Snowfall").position = at+Vector3.UP*7.05
-	if _bundle:
-		# Hang the load at the left hip, independent of vertical aim.
-		var right: Vector3 = player.view_camera().global_basis.x
-		right = Vector3(right.x,0,right.z).normalized()
-		var side := at-right*0.39+Vector3.UP.cross(right)*0.27
-		side.y += _offset + 0.022*sin(clock*8.4)
-		_belt = _belt.lerp(side,1.0-exp(-delta*13.5)) if _lifted>0 else side
-		_lifted = minf(1.0,_lifted+delta*1.65)
-		_bundle.global_position = _sling_from.lerp(_belt,smoothstep(0,1,_lifted))+Vector3.UP*sin(PI*_lifted)*0.43
 	tick(delta,state,at,use and at.distance_to(objective)<RANGE and not verb.is_empty())
-
-func sling(item: Node3D, height: float) -> void:
-	_bundle=item
-	_sling_from=item.global_position
-	_lifted=0
-	_offset=height
-
-func unload(place: Vector3, amount: float, arc: float, loud := true) -> void:
-	if not _bundle: return
-	var t := smoothstep(0,1,amount)
-	_bundle.global_position = _bundle.global_position.lerp(place,t)+Vector3.UP*arc*sin(PI*t)
-	if amount>=1.0:
-		_bundle=null
-		if loud: cue.call("board_step",place,-8.0,0.74)
 
 func tick(_delta: float, _round, _at: Vector3, _using: bool) -> void:
 	pass

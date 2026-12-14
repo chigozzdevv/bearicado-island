@@ -33,6 +33,7 @@ func run() -> void:
 	await collect("bell",Vector3(5.8,0.03,3.15),PI)
 	await bridge_contact()
 	await break_contact()
+	await portage()
 	await sled_contact()
 	plant()
 	for rate in [30,60,120]:
@@ -250,6 +251,36 @@ func break_contact() -> void:
 		check(player.reach.weight == 0 and not night.round.sled_freed and final_view.is_equal_approx(goal), "No re-grab or camera pull after " + interruption)
 	night.switch_weapon()
 	for frame in 20: await physics_frame
+
+func portage() -> void:
+	var hands = player._hands
+	var load = preload("res://characters/defender/portage.gd").new()
+	var tin := preload("res://outpost/watch_bell.gd").supply_tin()
+	game.add_child(tin)
+	var eye: Camera3D = player.view_camera()
+	tin.global_position = eye.to_global(Vector3(-.2,-.44,-.58))
+	var local := Vector3.UP*.117
+	hands.haul = load
+	load.take(tin,local,Vector3(-.26,-.125,-.57))
+	for i in 45: await physics_frame
+	var error := 0.0
+	for i in 48:
+		player.look_delta(Vector2(5,-1),true)
+		await physics_frame
+		var point: Vector3 = tin.to_global(local)
+		error = maxf(error, point.distance_to(hands._arms[0].to_global(load.PALM)))
+	check(error < .008, "A loaded hand follows the handle through a turn (%.1f mm)" % (error*1000.))
+	var up: Vector3 = eye.to_local(tin.global_position)
+	game._attack()
+	for i in 10: await physics_frame
+	check(load.ready() and eye.to_local(tin.global_position).y < up.y - .38, "Combat puts the load on its strap")
+	for i in 70: await physics_frame
+	check(tin.to_global(local).distance_to(hands._arms[0].to_global(load.PALM))<.008, "The same case returns to hand after combat")
+	var at := Vector3(19,1,1)
+	load.lower(at,1.0,.13)
+	check(not load.ready() and tin.global_position.is_equal_approx(at), "Setting down the case leaves it in the world")
+	hands.haul = null
+	tin.queue_free()
 
 func sled_contact() -> void:
 	var night = game._night

@@ -9,7 +9,15 @@ const LIGHTS := [Vector3(-15,0.05,16), Vector3(-17,0.05,24), Vector3(-5.5,0.05,2
 const PATH := [Vector3(-16,0.04,21),Vector3(-18,0.04,17),Vector3(-17.35,0.04,14.1),Vector3(-10,0.04,13),Vector3(-2,0.04,13),Vector3(0,0.04,11.6)]
 const PILES := [Vector3(3.45,0.05,13.4),Vector3(-11.3,0.05,14.1)]
 var stocked := false
+const Mill := preload("res://world/scenery/mill.gd")
+const Batch := preload("res://world/scenery/batch.gd")
+const HANDLE := Vector3(0,.176,0)
+var _fuel: Array[Node3D] = []
+var _rack: Array[Transform3D] = []
+var _burning := -1
+var _burn_seconds := 0.0
 var loaded := false
+var haul := preload("res://characters/defender/portage.gd").new()
 const FIRE := Vector3(-3.8,0.05,14.4)
 const START := {"winch":Vector3(14.2,0.1,-5.5), "lamps":Vector3(-8.7,0.12,15.15),
 	"guide":Vector3(-11.15,0.12,19.4),"last":Vector3(-0.5,0.12,13.4)}
@@ -77,7 +85,10 @@ func configure(key: String, winter, cue: Callable) -> void:
 					winter._beam(rack, start, start+Vector3.RIGHT*(1.14+0.11*sin(row*5+i)), 0.13, "log")
 			for side: float in [-1,1]:
 				winter._box(rack,Vector3(0,0.48,0.55*side),Vector3(0.12,0.97,0.11),"dark")
-			winter._box(rack,Vector3(0,0.96,0),Vector3(1.05,0.06,0.29),"snow")
+			var wood := Batch.mount(self,winter._materials,"BirchBundle",Mill.kindling)
+			wood.transform = Transform3D(Basis.IDENTITY,pos+Vector3.UP*.985)
+			_fuel.append(wood)
+			_rack.append(wood.transform)
 			winter._solid(rack,Vector3.UP*0.43,Vector3(1.05,0.86,0.96))
 
 func _exit_tree() -> void:
@@ -127,7 +138,7 @@ func hand_position(at: Vector3) -> Vector3:
 			if stage == 0: return tova._elbows[0].to_global(Vector3(0,-0.185,0))
 		"last":
 			if _waiting_to_refuel(): return Vector3.INF
-			if not loaded: return objective+Vector3(clampf(at.x-objective.x,-0.44,0.44),0.99,0)
+			if not loaded: return _fuel[(stage / 2) % PILES.size()].to_global(HANDLE)
 			return lamps[0].rim(at)
 		"lamps":
 			if stage < lamps.size(): return lamps[stage].rim(at)
@@ -209,11 +220,26 @@ func advance(delta: float, state, player, holding: bool) -> void:
 			if lamp.fuel == 0:
 				state._end(false, "fire")
 				return
-			if _charge(delta, use and not _waiting_to_refuel(), 1.15):
+			if _burning >= 0:
+				_burn_seconds += delta
+				var wood := _fuel[_burning]
+				var heat := smoothstep(.31,6.45,_burn_seconds)
+				wood.scale = Vector3.ONE*(1.-heat*.54)
+				wood.position.y = FIRE.y+1.106-.162*heat
+				if _burn_seconds >= 6.45:
+					wood.transform = _rack[_burning]
+					_burning = -1
+			var index := (stage / 2) % PILES.size()
+			var charged := _charge(delta, use and not _waiting_to_refuel(), 1.15)
+			if loaded: haul.lower(FIRE+Vector3.UP*1.106,1.0 if charged else work,.22)
+			if charged:
 				if loaded:
+					_burning = index
+					_burn_seconds = 0.0
 					lamp.fuel = minf(1.0,lamp.fuel+0.66)
 					objective = PILES[(stage / 2) % PILES.size()]
 				else:
+					haul.take(_fuel[index],HANDLE,Vector3(-.337,-.133,-.65),Basis(Vector3.UP,-1.34),.75)
 					objective = FIRE
 				loaded = not loaded
 

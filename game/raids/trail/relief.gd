@@ -30,6 +30,7 @@ var _cue: Callable
 var _fires: Array[Fire] = []
 var _worker: Human
 var _resting_place := REFUGE + Vector3(-1.22,-0.055,0.12)
+var haul := preload("res://characters/defender/portage.gd").new()
 var _kit: Node3D
 var _tracks: Prints
 var _foot := 0
@@ -164,7 +165,7 @@ func advance(delta: float, state, player, use: bool) -> void:
 				_hold = "collect medicine"
 				if _charge(delta,close and use,1.24):
 					_kit.reparent(self)
-					_kit.hide()
+					haul.take(_kit,Vector3.UP*.117,Vector3(-.32,-.113,-.62),Basis(Vector3.UP,.29))
 					_medicine.queue_free()
 					stage = 1
 					objective = CROSS
@@ -175,9 +176,10 @@ func advance(delta: float, state, player, use: bool) -> void:
 					objective = CLINIC
 			else:
 				_hold = "deliver medicine"
-				if _charge(delta,close and use,1.16):
-					_kit.position = CLINIC + Vector3.LEFT*0.85 + Vector3.UP*0.21
-					_kit.show()
+				var here := CLINIC+Vector3.LEFT*.85+Vector3.UP*.12
+				var given := _charge(delta,close and use,1.16)
+				haul.lower(here,1.0 if given else work,.15)
+				if given:
 					for id: String in state.roster:
 						if state.roster[id] == 1: state.roster[id] = 0
 					_finish(state,8)

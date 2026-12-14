@@ -410,6 +410,7 @@ func _medicine_case(s: Sculpt, crate: Node3D) -> void:
 		s.box(crate, Vector3(side*0.23, 0.38, 0), Vector3(0.052, 0.016, 0.61), ROPE)
 		s.box(crate, Vector3(side*0.23, 0.21, 0.303), Vector3(0.052, 0.32, 0.02), ROPE)
 		s.box(crate, Vector3(side*0.23, 0.21, 0.319), Vector3(0.069, 0.068, 0.022), STEEL)
+	s.strand(crate,[Vector3(-.23,.38,0),Vector3(-.071,.493,0),Vector3(.112,.493,0),Vector3(.23,.38,0)],.017,ROPE)
 	# Cold-chain cases carry a blue snowflake stenciled on their lids.
 	for angle: float in [0, PI/3, -PI/3]:
 		s.box(crate, Vector3.UP*0.383, Vector3(0.023, 0.006, 0.23), FROST, Vector3(0, angle, 0))

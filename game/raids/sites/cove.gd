@@ -70,14 +70,14 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 			cue.call("ice",objective,-8,1.18)
 			startled.emit(objective,3.8)
 		if done:
-			sling(_baskets[selected],0.65)
+			haul.take(_baskets[selected],Vector3.UP*.52,Vector3(-.358,-.064,-.665),Basis(Vector3.RIGHT,.29))
 			_shelf = CELLAR+Vector3(0.37,1.15,0) if stage==0 else CELLAR+Vector3(0.34,0.91,-0.85)
 			_rings[selected].hide()
 			_poles[selected].hide()
 			step(Vector3(CELLAR.x,CELLAR.y,_shelf.z),"Take the fish to the shed","pack the catch","grip")
 	else:
 		var packed := progress(delta,using,1.48,0.88)
-		unload(_shelf,work,0.23)
+		haul.lower(_shelf,work,.18)
 		if not packed: return
 		defend(CELLAR,"catch")
 		if stage==1:
@@ -87,9 +87,9 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 			earned(state,"Protect the catch",10)
 
 func hand_position(_at:Vector3) -> Vector3:
-	if stage%2==1 and work==0: return objective+Vector3.UP*1.39
+	if stage%2==1: return _shelf+Vector3.UP*.52
 	return _baskets[selected].to_global(Vector3.UP*0.524)
 
 func stance(_at:Vector3) -> Vector3:
 	if stage%2==0: return NETS[selected]+Vector3.RIGHT*0.77
-	return objective+Vector3.LEFT*0.64
+	return objective+Vector3.LEFT*0.44

@@ -201,6 +201,7 @@ func begin() -> void:
 		_player.set_view(-PI*0.5,-0.065)
 	rifle = not (_spec.has("sortie") and _spec.get("thaw",false))
 	_player.night_weapon(true,rifle)
+	_player._hands.haul = field.haul if field else null
 	_winter.set_night_watch(not _hunt)
 	_winter.set_thaw((_hunt and _parcel == Territories.RIVER) or bool(_spec.get("thaw", false)))
 	_winter.set_landing(bool(_spec.get("landing", false)), _hunt and _parcel == Territories.RIVER)
