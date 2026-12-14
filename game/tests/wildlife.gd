@@ -165,6 +165,14 @@ func fall_check() -> void:
 	var bear := preload("res://raids/night/pack/ursid.gd").new()
 	root.add_child(bear)
 	var fur := bear.pelt
+	var sockets := fur._eyes.get_child(0) as MeshInstance3D
+	check(sockets.mesh.get_surface_count()==1 and fur._eyes.get_child_count()==1,"Both eyes share one fitted surface")
+	var lid := sockets.mesh.get_aabb()
+	check(lid.size.z>.01 and lid.size.z<.035 and lid.end.z>-1.17,"The eye edges meet the brow behind the corneal bulge")
+	fur.dress("old_red",1)
+	check(fur._coat.get_shader_parameter("scars")==3.,"Old Red's markings follow the head material")
+	fur.dress("grizzly",0)
+	check(fur._coat.get_shader_parameter("scars")==0.,"A pooled grizzly has its own coat")
 	var mesh: MeshInstance3D = fur._hide_mesh
 	var arrays := mesh.mesh.surface_get_arrays(0)
 	var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]

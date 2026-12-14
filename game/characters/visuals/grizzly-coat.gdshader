@@ -42,6 +42,6 @@ void fragment() {
 	ALBEDO = mix(COLOR.rgb,ALBEDO,COLOR.a);
 	NORMAL_MAP = mix(vec3(0.5,0.5,1.0),NORMAL_MAP,COLOR.a);
 	float wet = clumping(grain) * COLOR.a;
-	ALBEDO = damp(ALBEDO, wet);
-	ROUGHNESS = mix(0.54,ROUGHNESS,COLOR.a) - wet*.39;
+	ALBEDO = damp(brow(ALBEDO,COLOR,grain),wet);
+	ROUGHNESS = mix(mix(0.54,ROUGHNESS,COLOR.a) - wet*.39,.41,leather(COLOR));
 }

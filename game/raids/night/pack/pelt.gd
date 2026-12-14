@@ -4,19 +4,9 @@ const Sculpt:=preload("res://characters/visuals/mesh.gd")
 const Frost:=preload("res://raids/night/pack/frost.gd")
 var _frost: Frost
 var shape := preload("res://raids/night/pack/shape.gd").new()
-const SCAR_CURVE:=[Vector2(.090,1.342),Vector2(.128,1.372),Vector2(.163,1.402),Vector2(.189,1.432),Vector2(.212,1.437)]
-# Surface depths measured on the brow; the parallel knife-edge ridges stay on the skin as it deforms.
-const BROW_DEPTHS:=[
-	[-1.197,-1.181,-1.159,-1.142,-1.119],
-	[-1.201,-1.177,-1.154,-1.126,-1.102],
-	[-1.197,-1.172,-1.147,-1.110,-1.088],
-	[-1.194,-1.165,-1.130,-1.099,-1.072],
-	[-1.189,-1.156,-1.116,-1.085,-1.037]
-]
 var _tufts: MeshInstance3D
 var _hide_mesh: MeshInstance3D
 var _eyes: Node3D
-var _marks: Node3D
 var _eye_material:=ShaderMaterial.new()
 var _elapsed:=0.0
 var pose_slot := 0
@@ -28,7 +18,37 @@ var _mark_joint := -1
 var _mark := Vector3.ZERO
 var _spread := 0.0
 var _soaked := 0.
-static var _eye_mesh:SphereMesh
+static var _eye_mesh:ArrayMesh
+
+static func _sockets() -> ArrayMesh:
+	# Two lids, tapered at the tear ducts, share one surface on the head.
+	var points := PackedVector3Array()
+	var coords := PackedVector2Array()
+	var faces := PackedInt32Array()
+	const ROW := 13
+	for side: float in [-1.,1.]:
+		for j in 7:
+			var v := j/3.-1.
+			for i in ROW:
+				var u := i/6.-1.
+				var curve := sqrt(maxf(.003,1.0-u*u))
+				var x := .111+u*.021
+				var y := 1.324+u*.0035+v*curve*(.012 if v<0. else .0108)
+				var seam := 1.168-.005*u+.006*maxf(0.,v)+.004*maxf(0.,-u)
+				var depth := seam+.011*(1.-v*v)*curve
+				points.append(Vector3(side*x,y,-depth))
+				coords.append(Vector2(u*side,v))
+				if i>0 and j>0:
+					var k := points.size()-1
+					faces.append_array(PackedInt32Array([k-ROW-1,k-ROW,k,k-ROW-1,k,k-1]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_TEX_UV] = coords
+	arrays[Mesh.ARRAY_INDEX] = faces
+	var eyes := ArrayMesh.new()
+	eyes.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return eyes
 
 func _ready() -> void:
 	super._ready()
@@ -48,21 +68,12 @@ func _ready() -> void:
 	face.transform=_skeleton.get_bone_global_rest(_head).affine_inverse()
 	_eyes=Sculpt.joint(face,Vector3.ZERO,"Eyeshine")
 	_eye_material.shader=preload("res://characters/visuals/grizzly-eye.gdshader")
-	if _eye_mesh==null:
-		_eye_mesh=SphereMesh.new()
-		_eye_mesh.radius=.018
-		_eye_mesh.height=.031
-		_eye_mesh.radial_segments = 8 if OS.has_feature("mobile") else 16
-		_eye_mesh.rings = 3 if OS.has_feature("mobile") else 7
-	for side:float in [-1,1]:
-		var pupil:=MeshInstance3D.new()
-		pupil.mesh=_eye_mesh
-		pupil.material_override=_eye_material
-		pupil.position=Vector3(side*.111,1.325,-1.186)
-		pupil.rotation.y = -side * .34
-		pupil.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_eyes.add_child(pupil)
-	_marks=Sculpt.joint(face,Vector3.ZERO,"OldWounds")
+	if _eye_mesh==null: _eye_mesh = _sockets()
+	var pupils := MeshInstance3D.new()
+	pupils.mesh = _eye_mesh
+	pupils.material_override = _eye_material
+	pupils.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_eyes.add_child(pupils)
 	_frost = Frost.new()
 	add_child(_frost)
 	_frost.prepare(_skeleton.get_bone_global_rest(_head))
@@ -75,18 +86,7 @@ func _skin(kind:String, scars:int) -> void:
 	var tint := Color("#ffd3ad") if kind == "old_red" else (Color("#d5b79b") if kind == "cub" else Color.WHITE)
 	_tufts.material_override.set_shader_parameter("tint", tint)
 	_coat.set_shader_parameter("tint",tint)
-	for child in _marks.get_children():
-		_marks.remove_child(child)
-		child.queue_free()
-	if kind=="old_red":
-		var brush:=Sculpt.new()
-		for i in clampi(2+scars,2,5):
-			var ridge:Array[Vector3]=[]
-			for j in SCAR_CURVE.size():
-				var shape:Vector2=SCAR_CURVE[j]
-				ridge.append(Vector3(shape.x+i*.008,shape.y+i*.018,BROW_DEPTHS[i][j]))
-			brush.strand(_marks,ridge,.010,Color("#c6a090"))
-		brush.bake()
+	_coat.set_shader_parameter("scars",float(clampi(2+scars,2,5)) if kind=="old_red" else 0.)
 
 func exposure(weather:String) -> void:
 	var snow:float={"storm":1.0,"red":.76,"frost":.44,"thaw":0.0}.get(weather,.2)
@@ -158,5 +158,8 @@ func tick_pose(delta:float, viewer:Vector3, visible_here:bool, nearby:bool) -> v
 	var blink := smoothstep(.956, 1., cos(_age*1.73+float(get_instance_id()%19)))
 	var shut := maxf(_collapse, maxf(.65*absf(_recoil), blink*(1.0-_swipe)))
 	_eyes.scale.y = 1.0 - .91*shut
-	_eyes.position.y = 1.325 * (1.0-_eyes.scale.y)
-	_eye_material.set_shader_parameter("glint", facing * smoothstep(3.0, 54.0, distance) if eyeshine else 0.0)
+	_eyes.position.y = 1.324 * (1.0-_eyes.scale.y)
+	var toward := _eyes.global_basis.orthonormalized().transposed()*(viewer-_eyes.to_global(Vector3(0,1.324,-1.16)))
+	var eye_dir := toward.normalized()
+	var glint := facing * smoothstep(3.,54.,distance) if eyeshine else 0.
+	_eye_material.set_shader_parameter("focus",Vector4(eye_dir.x,eye_dir.y,glint,1.-shut))

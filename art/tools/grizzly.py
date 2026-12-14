@@ -70,6 +70,30 @@ def leg_mask(points, triangles):
     return [mask[v] for v in vertices]
 
 
+def surface(p):
+    """Bind the brow, bare nose and nail tips to the original hide."""
+    x, y, z = p
+    if y < .165:
+        # The toes curve toward the outer edge. Preserve hair at their roots.
+        offset = abs(x) - (.407 if z < 0 else .265)
+        tip = -z - (.558 if z < 0 else -.707) + 4.65 * offset * offset
+        nail = ramp(.001, .026, tip) * (1-ramp(.071, .105, y))
+        wear = ramp(.014, .085, y)
+        blend = ramp(.104, .16, y)
+        return (.075+.162*wear+.763*blend, .050+.135*wear+.815*blend,
+                .032+.094*wear, 1.-.94*nail)
+    coat = 1.-ramp(.82, 1.195, -z)
+    if -z>1.317:
+        # Green is zero at the nose. Blue follows the leather and the nostrils.
+        nose = ramp(1.37, 1.425, -z) * ramp(1.052, 1.111, y)
+        return coat, 0., nose, 1.
+    if z<-.82:
+        along = .25 + 1.95*(x-.076) + 1.56*(y-1.338)
+        across = .374 - 2.89*(x-.076) + 3.61*(y-1.338)
+        return coat, max(.02, min(1., along)), max(0., min(1., across)), 1.
+    return coat, 1., 0., 1.
+
+
 def encode(src, dest):
     data = src.read_bytes()
     size = struct.unpack_from('<I', data, 12)[0]
@@ -191,7 +215,7 @@ def encode(src, dest):
     attr = scene['meshes'][0]['primitives'][0]['attributes']
     # Keep the undercoat's comb direction attached to the skin during animation.
     flow = [(z*1.22+y*.28+abs(x)*.62,-y-.14*z+abs(x)*.63) for x,y,z in fitted]
-    density = [(1-ramp(.538,.784,z),1,1,1) for x,y,z in points]
+    density = [surface(p) for p in fitted]
     # Short, curved guard-hair cards follow the surface and share its skinning.
     # Positions are area-sampled; the second UV set picks up the local coat colour.
     def unit(v):

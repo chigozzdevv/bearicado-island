@@ -35,6 +35,7 @@ void fragment() {
 	NORMAL_MAP = mix(vec3(0.5,0.5,1.0),n,COLOR.a);
 	NORMAL_MAP_DEPTH = 0.83;
 	float wet = clumping(nap) * COLOR.a;
-	ALBEDO = damp(ALBEDO, wet);
+	ALBEDO = brow(ALBEDO,COLOR,nap);
+	ALBEDO = sheen(damp(ALBEDO,wet),NORMAL,VIEW,leather(COLOR),nap);
 	ROUGHNESS = .88 - wet*.46;
 }
