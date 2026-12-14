@@ -109,7 +109,7 @@ func _waiting_for_load() -> bool:
 	if _island and journey=="lamps": return wave_number > _work_step
 	if not _island or not _on_site or objective_done or wave_count<2: return false
 	# Don't send the last group to an empty dock or unopened ice holes.
-	if _workplace=="harbour" and wave_number==wave_count: return _work_step < 4
+	if _workplace=="harbour" and wave_number==wave_count: return _work_step < 7
 	if _workplace=="cove" and wave_number==wave_count: return _work_step < 3
 	# On the pass, the second and third groups operate the forge sequence.
 	if wave_number==wave_count and _work_step<2: return true

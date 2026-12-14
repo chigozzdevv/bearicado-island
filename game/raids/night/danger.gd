@@ -45,6 +45,10 @@ func update(night,_delta:float) -> void:
 		_actor=field.tova
 		_name="Tova"
 		protects=_actor.global_position
+	elif night.district=="harbour" and night.pack.worksite and field.stage in [5,6,7]:
+		_actor=field.runner.person
+		_name=_actor.identity
+		protects=_actor.global_position
 	elif night.district=="harbour" and not night.pack.worksite and not night.round.objective_done:
 		_actor=field._worker
 		_name=_actor.identity
@@ -111,7 +115,8 @@ func update(night,_delta:float) -> void:
 		_actor.watch_pack(facing,pinned)
 	else: night.pack.escort=null
 	if convoy: convoy.endangered=pinned
-	elif field and not night.pack.worksite and night.district!="pass": field.endangered=pinned
+	elif night.district=="harbour" or (field and not night.pack.worksite and night.district!="pass"):
+		field.endangered=pinned
 	if interrupted and not before:
 		night.release_work()
 

@@ -6,15 +6,22 @@ const START := Vector3(-9.85,0.12,12.32)
 const JETTY := Vector3(-22.75,-0.09,24.39)
 var port := Fleet.new()
 var _service: Vector3
-var _unloading := 0.0
-const LANDING := Vector3(-21.65,-0.06,24.01)
+const Davit := preload("res://raids/sites/davit.gd")
+var davit := Davit.new()
+var runner := preload("res://raids/sites/runner.gd").new()
+var endangered := false
 var _rounded := false
 signal swept(origin: Vector3, direction: Vector3)
 var _beam_tick := 0.0
 
+func start(winter, sound: Callable, spec: Dictionary) -> void:
+	super.start(winter,sound,spec)
+	runner.start(self,spec.get("roster",{}))
+
 func build() -> void:
 	port.water = world._materials.ocean
 	add_child(port)
+	davit.install(self,port)
 	# Clear the trapping lodge and keep the sledge on the port side.
 	port.get_node("FishersSledge").position = Vector3(-14.05,0,13.53)
 	_service = port._fitted_cartridge.global_position
@@ -23,6 +30,10 @@ func build() -> void:
 
 func tick(delta:float,state,at:Vector3,using:bool) -> void:
 	port.advance(delta)
+	if stage<4: davit.pose(self,davit.case.to_global(Davit.HANDLE))
+	if stage >= 3 and stage <= 6: runner.approach(self,at,delta)
+	if stage > 4: davit.advance(self,delta)
+	if complete: return
 	if stage >= 2:
 		_beam_tick -= delta
 		if _beam_tick <= 0.0:
@@ -71,18 +82,42 @@ func tick(delta:float,state,at:Vector3,using:bool) -> void:
 			if progress(delta,using,1.52):
 				port.set_stage("secured",false)
 				cue.call("skiff",Fleet.BERTH,-12.0)
-				var medicine: Node3D = port._cases[1]
-				medicine.reparent(self)
-				medicine.rotation = Vector3.ZERO
-				haul.take(medicine,Vector3(.09,.493,0),Vector3(-.30,-.178,-.673),Basis(Vector3.RIGHT,.12))
-				step(JETTY,"Bring the medicine ashore")
+				step(Davit.STATION,"Receive the medicine")
 		4:
-			if _unloading>0 or (at.distance_to(JETTY)<1.04 and at.z<25.15):
-				_unloading = minf(1.0,_unloading+delta*1.95)
-				haul.lower(LANDING,_unloading,.16)
-				if _unloading>=1.0:
-					defend(LANDING,"medicine")
-					earned(state,"Protect the medicine",0)
+			if not davit.advance(self,delta): return
+			if verb == "":
+				goal(Davit.STATION,"Take the medicine","take the case")
+				cue.call("gate",Davit.STATION,-12.0)
+			if progress(delta,using,.69):
+				davit.release(self)
+				step(JETTY,"Bring the medicine ashore")
+		5:
+			if at.z<25.1 and at.distance_to(JETTY)<1.64 and runner._reached:
+				var nameplate := runner.person.identity
+				step(runner.person.global_position,"Bring the medicine to "+nameplate,"give "+nameplate+" the case")
+		6:
+			var given := progress(delta,using,1.21,.47)
+			runner.receive(self,work)
+			if given:
+				startled.emit(runner.person.position,3.8)
+				step(runner.person.position,"Cover "+runner.person.identity)
+		7:
+			if runner.deliver(self,at,delta):
+				defend(port.get_node("FishersSledge").position,"medicine")
+				earned(state,"Keep the sled safe",0)
+
+func draw_status(hud,camera:Camera3D,feet:Vector3) -> void:
+	if stage != 7:
+		super.draw_status(hud,camera,feet)
+		return
+	hud.context_action("")
+	var mark := runner.person.global_position+Vector3.UP*2.15
+	var here := feet.distance_squared_to(objective)<23.0 and camera.is_position_in_frustum(mark-Vector3.UP*.94)
+	hud.guide(camera,mark,here)
+	hud._condition.text = instruction
+
+func stance(_at:Vector3) -> Vector3:
+	return Davit.POST if stage==4 else Vector3.INF
 
 func hand_position(_at: Vector3) -> Vector3:
 	match stage:
@@ -90,6 +125,8 @@ func hand_position(_at: Vector3) -> Vector3:
 		1:
 			return _service
 		3: return Fleet.MOOR+Vector3(0.13,0.61,0)
+		4: return davit.case.to_global(Davit.HANDLE)
+		6: return runner.hand_position()
 	return Vector3.INF
 
 func _exit_tree() -> void:

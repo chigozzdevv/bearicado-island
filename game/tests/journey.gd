@@ -4,7 +4,7 @@ const Island := preload("res://outpost/island.tscn")
 const Journey := preload("res://raids/trail/journey.gd")
 const DISTRICTS := {3:"harbour", 5:"pass", 6:"harbour", 8:"pass", 11:"ridge", 13:"river"}
 const FOUNDING := {
-	"harbour":{"stages":[0,1,2,3,4,5],"holds":[0,1,3],"timber":0},
+	"harbour":{"stages":[0,1,2,3,4,5,6,7,8],"holds":[0,1,3,4,6],"timber":0},
 	"pass":{"stages":[0,1,2,3],"holds":[0,1,2],"timber":0},
 	"pine":{"stages":[0,1,2,3],"holds":[0,1,2],"timber":8},
 	"cove":{"stages":[0,1,2,3,4],"holds":[0,1,2,3],"timber":10},
@@ -207,7 +207,10 @@ func site_goal(field,feet:Vector3) -> Vector3:
 			if field.stage==0: return point+Vector3(0.93,0,0.5)
 			if field.stage==1: return point+Vector3(0.45,0,-0.94)
 			if field.stage<4: return point+Vector3(0.46,0,-0.56) if point.z>26 else point
-			if field.stage==4 or feet.z>24.9: return Vector3(-22.55,0,24.4)
+			if field.stage==4: return field.Davit.POST
+			if field.stage==5 or feet.z>24.9: return Vector3(-22.55,0,24.4)
+			if field.stage==6: return point+Vector3(-.26,0,1.12)
+			if field.stage==7: return point+Vector3(.18,0,1.53)
 			return point+Vector3(1.32,0,-1.38)
 		"pine":
 			if field.stage==1: return point
@@ -235,10 +238,13 @@ func play(night):
 	var tapped_stage := -1
 	var clear_path := true
 	var escort: PhysicsShapeQueryParameters3D
-	if night.journey == "guide":
+	var medic: bool = district=="harbour" and night.pack.worksite!=null
+	var pickup_error := INF
+	var runner_faced_pack := false
+	if night.journey == "guide" or medic:
 		escort = PhysicsShapeQueryParameters3D.new()
 		escort.collision_mask = 1
-		escort.shape = field.tova.get_node("VillagerBody").get_child(0).shape
+		escort.shape = (field.runner.person if medic else field.tova).get_node("VillagerBody").get_child(0).shape
 	var interact := InputEventKey.new()
 	interact.physical_keycode = KEY_E
 	for i in (9600 if night.pack.worksite else 18000):
@@ -247,8 +253,14 @@ func play(night):
 			stages.append(field.stage)
 			if night.pack.worksite: print("STAGE ",district," ",field.stage," ",i/60.0," ",hero.position," ",field.instruction)
 		if game.session_finished(): break
+		if medic:
+			if field.stage==4 and field.work>.15 and hero.reach.contact:
+				var grip: Vector3 = hero._hands._arms[0].to_global(hero.reach.palm())
+				pickup_error = minf(pickup_error,grip.distance_to(field.davit.case.to_global(field.Davit.HANDLE)))
+			if field.stage==7 and night.pack.alive() and night.pack.escort == field.runner.person:
+				runner_faced_pack = true
 		if escort and i % 6 == 0:
-			escort.transform.origin = field.tova.global_position + Vector3.UP*0.92
+			escort.transform.origin = (field.runner.person if medic else field.tova).global_position + Vector3.UP*0.92
 			if not game.get_world_3d().direct_space_state.intersect_shape(escort,1).is_empty():
 				clear_path = false
 		if night.braces.active:
@@ -345,6 +357,10 @@ func play(night):
 			"%s stages %s, completed taps %s" % [district,stages,holds])
 		check(state.objective_done and state.landing_yield == contract.timber,
 			"%s completed for %d timber" % [district,state.landing_yield])
+	if medic:
+		check(pickup_error < .015, "The case lands in the glove (%.1f mm)" % (1000*pickup_error))
+		check(runner_faced_pack and clear_path, "The pack reaches the runner on an open path")
+		check(field.runner._placing>=1.0 and field.davit.case.global_position.distance_to(field.port.get_node("FishersSledge").position)<1.17,"The same case reaches the sled")
 	if night.journey == "gate":
 		check(night.braces.left == 0 and night.braces._fitted.size() == int(night._spec.cargo / 6), "Every delivered bundle fitted on the walk between posts")
 		check(state._crew_members.gate.front() == "Iven" and state._crew_members.river.front() == "Mara", "Both rescues return to lead their posts")

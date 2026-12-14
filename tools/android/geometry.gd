@@ -62,6 +62,7 @@ func build() -> void:
 	var store := preload("res://raids/night/storehouse.gd").new()
 	island.add_child(store)
 	store.build(island._materials)
+	preload("res://raids/sites/davit.gd").prepare(island,island._materials)
 	preload("res://world/scenery/catch.gd").prepare(island,island._materials)
 	preload("res://world/scenery/mill.gd").prepare(island,island._materials)
 	if not store._whole or not island._gate_whole:
