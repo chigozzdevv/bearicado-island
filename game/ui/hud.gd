@@ -277,8 +277,10 @@ func crossing(state, convoy, camera: Camera3D, feet: Vector3) -> void:
 func sled_status(state) -> void:
 	if state.delivered or state.sled_health>=state.sled_capacity or state.sled_health<=0: return
 	var percent:=ceili(100.0*state.sled_health/state.sled_capacity)
-	var label:="   ·   %d%%" if "sled" in _condition.text else "   ·   Sled %d%%"
-	_condition.text+=label%percent
+	if "sled" in _condition.text:
+		_condition.text = _condition.text.replace("sled", "sled (%d%%)" % percent)
+	else:
+		_condition.text += "   ·   Sled %d%%" % percent
 	if percent<=30: _condition.add_theme_color_override("font_color",THREAT)
 
 func _build_chapter_controls() -> void:

@@ -255,6 +255,10 @@ func desktop_play() -> void:
 	check(not hud._direction.visible and not "WAVE" in hud._condition.text and "Mara" in hud._condition.text and hud._waypoint.visible, "Only the rescue and its deadline appear at the crossing")
 	check(not game.preparation._pickups.stock.visible and game._night.round.wave_count == 5,"Departure hides remaining items and keeps the five groups intact")
 	check(game._night.braces._runners.size()==2 and game._night.round.sled_capacity==135,"The timber becomes visible protection on both sides of the sled")
+	game._night.round.sled_health = 81
+	hud.sled_status(game._night.round)
+	check("sled (60%)" in hud._condition.text and hud._condition.text.ends_with("s"),"The sled's health sits beside its name, apart from the countdown")
+	game._night.round.sled_health = game._night.round.sled_capacity
 	game._night.braces.sled_hit(game._night.convoy,115)
 	check(game._night.braces._runners.size()==1,"The first rail comes off when its protection is spent")
 	game._night.braces.sled_hit(game._night.convoy,100)
