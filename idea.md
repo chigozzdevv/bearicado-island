@@ -44,6 +44,8 @@ Cross the bridge and free the sled. Walk beside Mara to escort her. A bear can g
 
 Lower the ramp and Mara can finish the crossing herself. Now you can turn back to defend the bridge. If it holds, **twelve logs** reach the village. If it breaks, only **six** make it home.
 
+[![Mara pulls a timber sled across the ice as a bear closes in](art/screenshots/escort.jpg)](art/screenshots/escort.jpg)
+
 ### The rescue
 
 Iven, the lookout, is stranded on a raft. Release the line and use the winch to bring him ashore. As you pull him closer, more bears arrive. Every time you leave the winch to deal with one, Iven spends longer on the water.
@@ -51,8 +53,6 @@ Iven, the lookout, is stranded on a raft. Release the line and use the winch to 
 ### The village
 
 Mara and Iven fight the bears alongside you. Carry the logs from the lodge to the barricades. Each bundle of six adds **48 strength** to one entrance. With half the load, you’ll have to cover the other entrance yourself.
-
-[![Two bears attack a village barricade while the player holds both entrances](art/screenshots/bridge.jpg)](art/screenshots/bridge.jpg)
 
 Survive the attack to earn the right to claim East Bank. The game saves between sections, so losing an escort sends you back to the start of that section. Claiming East Bank opens the journey to Pine Ridge.
 

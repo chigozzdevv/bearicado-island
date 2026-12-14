@@ -1,22 +1,22 @@
 # Bearicado Island
 
-**We’re in a bear market.** On Bearicado Island, the price of SOL decides how many bears you’ll fight tonight.
+**We’re in a bear market.** On Bearicado Island, the survival of a small village depends on how well you defend it against the bears.
 
-When SOL falls, the river freezes. Mara’s still out on the ice with the timber you need to defend the village. A bear is heading straight for her.
+When the price of SOL falls, the river freezes, giving the bears a way across. The further SOL falls, the more bears you have to fight.
 
-Get her home and she’ll fight beside you at the gate.
+When SOL recovers, the ice thaws and you can lead expeditions into bear territory. Every territory you claim on Solana brings resources to the village and gives you more land to defend.
 
-[![Mara pulls a timber sled across the ice as a bear closes in](art/screenshots/escort.jpg)](art/screenshots/escort.jpg)
+[![First-person view of two bears attacking the village barricade](art/screenshots/bridge.jpg)](art/screenshots/bridge.jpg)
 
 **[Download the Android APK](https://github.com/chigozzdevv/bearicado-island/releases/download/v0.27.1/Bearicado-Island-0.27.1.apk)** · [East Bank transaction](#east-bank-on-devnet) · [Build from source](#build-from-source) · [Game design](idea.md)
 
 ## How the CoinGecko API is used
 
-The further SOL falls from its 24-hour high, the more bears cross the ice. In the forecast below, a **1.8% drop** means **14 bears**. A 5% drop would bring **17**.
+Live SOL prices from [CoinGecko](https://www.coingecko.com/en/coins/solana) determine the size of each attack. In the forecast below, SOL is **1.8% below its 24-hour high**. That means **14 bears** at the first crossing. A 5% drop would bring **17**.
 
-[![The forecast for Mara’s rescue shows SOL 1.8% below its 24-hour high and 14 bears approaching](art/screenshots/forecast.jpg)](art/screenshots/forecast.jpg)
+[![The opening forecast shows SOL 1.8% below its 24-hour high and 14 bears approaching](art/screenshots/forecast.jpg)](art/screenshots/forecast.jpg)
 
-The server streams SOL/USD from [CoinGecko](https://www.coingecko.com/en/coins/solana) and tracks the 24-hour high and low. The price stays live on screen, but the pack size is set when you leave the village.
+The server streams SOL/USD and tracks the 24-hour high and low. The price stays live on screen, but the pack size is set when you leave the village.
 
 When SOL climbs at least 3% from the low and sits less than 3% below the high, the river thaws. You face **12 bears** at the first crossing and can lead expeditions into bear territory. [See all river conditions](idea.md#how-sol-changes-the-river).
 
@@ -26,7 +26,7 @@ Choose **Play → Proceed**. You have one minute to prepare once you move or int
 
 ### Get Mara across the river
 
-Free Mara’s sled from the ice and walk beside her. Leave her side too soon and the sled stops. Lower the ramp so she can finish crossing while you fight off the bears at the bridge.
+[Mara’s sled](art/screenshots/escort.jpg) carries the timber you need to defend the village. Free it from the ice and walk beside her. Leave her side too soon and the sled stops. Lower the ramp so she can finish crossing while you fight off the bears at the bridge.
 
 ### Rescue Iven
 
@@ -36,7 +36,7 @@ Iven, the village lookout, is stranded on a raft. Use the winch to pull him asho
 
 ### Hold both entrances
 
-Mara and Iven now fight alongside you at the [village barricades](art/screenshots/bridge.jpg). If the bridge held, you have **twelve logs**, enough to reinforce both entrances. If it broke, you have **six**. Choose one entrance to reinforce and defend the other yourself.
+Mara and Iven now fight alongside you at the village barricades. If the bridge held, you have **twelve logs**, enough to reinforce both entrances. If it broke, you have **six**. Choose one entrance to reinforce and defend the other yourself.
 
 ## Beyond East Bank
 
