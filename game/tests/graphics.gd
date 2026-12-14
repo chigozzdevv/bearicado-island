@@ -9,6 +9,15 @@ func _breakable_scenery() -> void:
 	var winter := preload("res://outpost/winter.gd").new()
 	winter._mobile = true
 	root.add_child(winter)
+	var stone: StandardMaterial3D = winter._materials.stone
+	var slate: StandardMaterial3D = winter._materials.slate
+	check(not stone.normal_texture and not slate.normal_texture,"Performance avoids loading unused normal maps")
+	Profile.data().set_value("graphics","mode",1)
+	winter.apply_graphics()
+	check(stone.normal_enabled and stone.normal_texture and slate.normal_texture and stone.normal_texture!=slate.normal_texture,"Balanced loads both normal maps on demand")
+	Profile.data().clear()
+	winter.apply_graphics()
+	check(not stone.normal_texture and not slate.normal_texture,"Returning to Performance releases both maps")
 	var gate := winter._gate_whole
 	var plank := winter._gate_pieces[0]
 	check(gate.visible and not plank.visible, "The closed gate draws once")

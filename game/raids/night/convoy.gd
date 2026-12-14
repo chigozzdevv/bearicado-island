@@ -122,7 +122,7 @@ func _log(parent: Node3D, start: Vector3, end: Vector3, radius: float) -> void:
 		material.set_shader_parameter("grain", _winter.TIMBER_SCAN)
 		material.set_shader_parameter("radius", radius)
 		if not _winter._mobile:
-			material.set_shader_parameter("bumps", _winter.TIMBER_NORMAL)
+			material.set_shader_parameter("bumps", load(_winter.TIMBER_NORMAL))
 			material.set_shader_parameter("seed", variation / 7.0)
 		_lumber[key] = material
 	var trunk: MeshInstance3D = _winter._cylinder(parent, (start + end) / 2.0, radius, radius, start.distance_to(end), "log", 12 if _winter._mobile else 26)

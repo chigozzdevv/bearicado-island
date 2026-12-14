@@ -9,14 +9,14 @@ const Geometry := preload("res://world/geometry.gd")
 const Landscape = preload("res://outpost/landscape.gd")
 const Architecture = preload("res://outpost/architecture.gd")
 const MASONRY = preload("res://assets/textures/masonry.jpg")
-const MASONRY_NORMAL = preload("res://assets/textures/masonry-normal.jpg")
+const MASONRY_NORMAL := "res://assets/textures/masonry-normal.jpg"
 const SLATE = preload("res://assets/textures/slate.jpg")
-const SLATE_NORMAL = preload("res://assets/textures/slate-normal.jpg")
+const SLATE_NORMAL := "res://assets/textures/slate-normal.jpg"
 const RIME = preload("res://assets/textures/rime.png")
 const CHOP = preload("res://assets/textures/chop.png")
 const SNOW_SCAN = preload("res://assets/textures/snow.jpg")
 const TIMBER_SCAN = preload("res://assets/textures/timber.jpg")
-const TIMBER_NORMAL = preload("res://assets/textures/timber-normal.jpg")
+const TIMBER_NORMAL := "res://assets/textures/timber-normal.jpg"
 const WINTER_SKY := "res://assets/textures/winter-sky.hdr"
 const BLUE_HOUR = preload("res://assets/materials/blue_hour.gdshader")
 const MobileScenery = preload("res://outpost/mobile_scenery.gd")
@@ -90,6 +90,8 @@ func apply_graphics() -> void:
 		for finish in ["stone","blue_stone","rock","slate"]:
 			var material: StandardMaterial3D = _materials[finish]
 			material.normal_enabled = mode!=0
+			material.normal_texture = (load(SLATE_NORMAL if finish=="slate" else MASONRY_NORMAL)
+				if mode!=0 else null)
 			material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX if mode==0 else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	var snow := get_node("Snowfall") as CPUParticles3D
 	snow.amount = [36,104,160][mode] if _mobile else [96,242,510][mode]
@@ -1144,12 +1146,12 @@ func _material(color: Color, roughness := 0.84, emission := 0.0) -> StandardMate
 	return material
 
 
-func _scanned_surface(albedo: Texture2D, normal: Texture2D, tint: Color,
+func _scanned_surface(albedo: Texture2D, normal: String, tint: Color,
 		tiles_per_meter: float, triplanar := false) -> StandardMaterial3D:
 	var material := _material(tint, 0.89)
 	material.albedo_texture = albedo
-	material.normal_enabled = true
-	material.normal_texture = normal
+	material.normal_enabled = not _mobile
+	if not _mobile: material.normal_texture = load(normal)
 	material.normal_scale = 0.76
 	material.uv1_scale = Vector3.ONE * tiles_per_meter
 	material.uv1_triplanar = triplanar
@@ -1169,7 +1171,7 @@ func _finish_board(material: ShaderMaterial, compact: bool) -> void:
 	material.shader = preload("res://assets/materials/mobile_timber.gdshader") if compact else TIMBER
 	material.set_shader_parameter("base_color",material.get_meta("stain"))
 	material.set_shader_parameter("grain",TIMBER_SCAN)
-	if not compact: material.set_shader_parameter("grain_normal",TIMBER_NORMAL)
+	if not compact: material.set_shader_parameter("grain_normal",load(TIMBER_NORMAL))
 
 
 func _shader(code: Shader) -> ShaderMaterial:
